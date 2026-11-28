@@ -152,7 +152,8 @@ NUTRIGUARD_MODEL=distil-lfm2-350m-v1 python ml/experiments/nutriscore-v2/serve_l
 # python ml/speech-to-text/serve.py
 # Same-origin offline demo feed (works with Wi-Fi physically OFF):
 # http://127.0.0.1:8787/demo-feed
-# Live in-memory inspection of recent browser classifications:
+# Live in-memory inspection of recent browser classifications (hidden while the
+# desktop app's lock is locked):
 # http://127.0.0.1:8787/live-log
 # Live local session stats + ClickHouse AggregatingMergeTree platform rollups:
 # http://127.0.0.1:8787/analytics/stats

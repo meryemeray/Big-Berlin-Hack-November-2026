@@ -53,10 +53,11 @@ describe('bridge lock file', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ng-bridge-'));
     const path = join(dir, 'nested', 'desktop-lock.json');
     const writer = new BridgeLockWriter(path);
-    await writer.write({ version: 1, strictMode: true, key: 'a'.repeat(64) });
+    await writer.write({ version: 1, strictMode: true, unlockedUntil: 0, key: 'a'.repeat(64) });
     expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({
       version: 1,
       strictMode: true,
+      unlockedUntil: 0,
       key: 'a'.repeat(64),
     });
     await writer.write(null);

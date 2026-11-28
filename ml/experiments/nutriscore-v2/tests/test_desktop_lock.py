@@ -1,4 +1,8 @@
-"""Strict mode from the desktop app: PUT /admin/diet only takes filters the app signed."""
+"""The desktop app's lock and strict mode, as the bridge enforces them.
+
+Locked ("logged out"): filters and recent posts are hidden and only signed filter changes are
+taken. Strict mode while unlocked: only signed filter changes. No lock: everything open.
+"""
 
 from __future__ import annotations
 
@@ -67,8 +71,14 @@ class DesktopLockTestCase(unittest.TestCase):
     def tearDown(self) -> None:
         self.lock_file.unlink(missing_ok=True)
 
-    def write_lock(self, strict: bool, key: str = KEY) -> None:
-        self.lock_file.write_text(json.dumps({"version": 1, "strictMode": strict, "key": key}))
+    def write_lock(self, strict: bool, unlocked: bool = True, key: str = KEY) -> None:
+        until = int(time.time()) + 90 if unlocked else 0
+        self.lock_file.write_text(
+            json.dumps({"version": 1, "strictMode": strict, "unlockedUntil": until, "key": key})
+        )
+
+    def signed(self) -> dict[str, str]:
+        return {UNLOCK_HEADER: make_token(BRIDGE_SCOPE, int(time.time()) + 60)}
 
     def test_token_from_node_verifies(self) -> None:
         self.assertTrue(verify_unlock_token(NODE_TOKEN, BRIDGE_SCOPE, KEY, now=4102444700))
@@ -79,7 +89,9 @@ class DesktopLockTestCase(unittest.TestCase):
         self.assertFalse(verify_unlock_token("not-a-token", BRIDGE_SCOPE, KEY))
 
     def test_no_lock_file_means_no_strict_mode(self) -> None:
-        self.assertEqual(read_lock(), {"strictMode": False, "key": None})
+        self.assertEqual(read_lock(), {"strictMode": False, "locked": False, "key": None})
+        self.assertEqual(self.client.get("/admin/diet").status_code, 200)
+        self.assertEqual(self.client.get("/live-log").status_code, 200)
         self.assertTrue(diet_change_allowed(None))
         res = self.client.put("/admin/diet", json=self.diet)
         self.assertEqual(res.status_code, 200)
@@ -115,7 +127,48 @@ class DesktopLockTestCase(unittest.TestCase):
     def test_broken_lock_file_fails_closed(self) -> None:
         self.lock_file.write_text("{not json")
         self.assertTrue(read_lock()["strictMode"])
+        self.assertTrue(read_lock()["locked"])
         self.assertEqual(self.client.put("/admin/diet", json=self.diet).status_code, 423)
+
+    def test_logged_out_hides_filters_and_recent_posts(self) -> None:
+        self.write_lock(strict=False, unlocked=False)
+        health = self.client.get("/health").json()
+        self.assertTrue(health["locked"])
+        self.assertFalse(health["strictMode"])
+
+        for path in ("/admin/diet", "/live-log"):
+            res = self.client.get(path)
+            self.assertEqual(res.status_code, 423, path)
+            self.assertIn("locked", res.json()["detail"])
+            # The app itself (signed) still gets through.
+            self.assertEqual(self.client.get(path, headers=self.signed()).status_code, 200, path)
+
+    def test_logged_out_takes_only_signed_filter_changes(self) -> None:
+        self.write_lock(strict=False, unlocked=False)
+        unsigned = self.client.put("/admin/diet", json=self.diet)
+        self.assertEqual(unsigned.status_code, 423)
+        self.assertIn("locked", unsigned.json()["detail"])
+        # The app keeps pushing your saved filters while locked, so they stay applied.
+        self.assertEqual(
+            self.client.put("/admin/diet", json=self.diet, headers=self.signed()).status_code, 200
+        )
+
+    def test_unlocked_lease_runs_out_when_the_app_is_gone(self) -> None:
+        self.lock_file.write_text(
+            json.dumps({"version": 1, "strictMode": False, "unlockedUntil": 1000, "key": KEY})
+        )
+        self.assertTrue(read_lock(now=999)["locked"] is False)
+        self.assertTrue(read_lock(now=1001)["locked"])
+        # Files from before the lease (no unlockedUntil) count as locked.
+        self.lock_file.write_text(json.dumps({"version": 1, "strictMode": False, "key": KEY}))
+        self.assertTrue(read_lock()["locked"])
+
+    def test_unlocked_strict_mode_shows_filters_but_guards_changes(self) -> None:
+        self.write_lock(strict=True, unlocked=True)
+        self.assertEqual(self.client.get("/admin/diet").status_code, 200)
+        res = self.client.put("/admin/diet", json=self.diet)
+        self.assertEqual(res.status_code, 423)
+        self.assertIn("Strict mode", res.json()["detail"])
 
 
 if __name__ == "__main__":

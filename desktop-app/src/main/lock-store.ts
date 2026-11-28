@@ -137,12 +137,17 @@ function parseAttempts(raw: unknown): AttemptState {
 }
 
 /**
- * What the local bridge reads to enforce strict mode (`~/.nutriguard/desktop-lock.json`):
- * whether it's on and the key to check the app's signed `PUT /admin/diet` requests.
+ * What the local bridge reads (`~/.nutriguard/desktop-lock.json`, see ml/desktop_lock.py):
+ * strict mode, whether the app is unlocked, and the key to check the app's signed requests.
  */
 export interface BridgeLockFile {
   version: 1;
   strictMode: boolean;
+  /**
+   * Epoch seconds until which the app counts as unlocked; 0 while locked. The app renews
+   * it while unlocked, so a quit or crashed app reads as locked ("logged out") soon after.
+   */
+  unlockedUntil: number;
   key: string;
 }
 

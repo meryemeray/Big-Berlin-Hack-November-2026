@@ -35,7 +35,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1]))  # ml/: desktop_lock is shared with the SLM bridges
 
 from clickhouse_sink import ClickHouseAnalyticsManager
-from desktop_lock import LOCKED_DETAIL, UNLOCK_HEADER, diet_change_allowed, strict_mode_on
+from desktop_lock import UNLOCK_HEADER, diet_change_refusal, private_read_refusal, read_lock
 from diet_store import DietStore, DietValidationError
 from heuristics import heuristic_dev_classifier, regex_baseline
 from media_augment import (
@@ -586,9 +586,22 @@ def health() -> dict[str, Any]:
         "clickhouseConfigured": state.analytics.configured,
         "telemetryOptIn": state.analytics.opt_in,
         "offline": True,
-        # The desktop app's strict mode: the extension popup locks its switches when on.
-        "strictMode": strict_mode_on(),
+        # The desktop app's lock and strict mode: the extension popup locks its looser switches.
+        **_lock_status(),
     }
+
+
+def _lock_status() -> dict[str, bool]:
+    lock = read_lock()
+    return {"strictMode": bool(lock["strictMode"]), "locked": bool(lock["locked"])}
+
+
+UnlockToken = Annotated[str | None, Header(alias=UNLOCK_HEADER)]
+
+
+def _refuse_if(reason: str | None) -> None:
+    if reason:
+        raise HTTPException(status_code=423, detail=reason)
 
 
 @app.get("/analytics/stats")
@@ -623,8 +636,9 @@ def flush_telemetry() -> dict[str, Any]:
 
 
 @app.get("/live-log")
-def live_log() -> dict[str, Any]:
+def live_log(unlock_token: UnlockToken = None) -> dict[str, Any]:
     """In-memory ring buffer of the last 50 local classifications (never written to disk)."""
+    _refuse_if(private_read_refusal(unlock_token))  # hidden while the desktop app is locked
     return {
         "count": len(state.live_log),
         "activeModel": state.active_model,
@@ -656,23 +670,23 @@ def clear_cache() -> dict[str, Any]:
 
 
 @app.get("/admin/diet")
-def get_diet() -> dict[str, Any]:
+def get_diet(unlock_token: UnlockToken = None) -> dict[str, Any]:
+    _refuse_if(private_read_refusal(unlock_token))  # hidden while the desktop app is locked
     return {"diet": state.diet_store.get(), "configVersion": state.config_version}
 
 
 @app.get("/admin/lock")
 def get_lock() -> dict[str, Any]:
-    return {"strictMode": strict_mode_on()}
+    return _lock_status()
 
 
 @app.put("/admin/diet")
 def put_diet(
     payload: dict[str, Any],
-    unlock_token: Annotated[str | None, Header(alias=UNLOCK_HEADER)] = None,
+    unlock_token: UnlockToken = None,
 ) -> dict[str, Any]:
-    # Strict mode: only filters signed by the desktop app (after a fresh code) are taken.
-    if not diet_change_allowed(unlock_token):
-        raise HTTPException(status_code=423, detail=LOCKED_DETAIL)
+    # Locked or strict mode: only filters signed by the desktop app are taken.
+    _refuse_if(diet_change_refusal(unlock_token))
     try:
         saved = state.diet_store.update(payload)
     except DietValidationError as exc:
