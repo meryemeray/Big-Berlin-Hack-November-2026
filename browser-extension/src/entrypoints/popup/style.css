@@ -1,0 +1,105 @@
+/* Colors, type, radii and shadows come from src/styles/tokens.css. */
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  width: 300px;
+  background: var(--ng-bg);
+  color: var(--ng-text);
+  font-family: var(--ng-font);
+}
+
+.popup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--ng-radius-sm);
+  background: linear-gradient(135deg, var(--ng-brand), var(--ng-brand-alt));
+}
+
+h1 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ng-muted);
+}
+
+.status {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--ng-radius-sm);
+  border: 1px solid var(--ng-border);
+  background: var(--ng-surface);
+  font-size: 13px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+}
+
+.stats[hidden] {
+  display: none;
+}
+
+.stats > div {
+  padding: 10px 12px;
+  border-radius: var(--ng-radius-sm);
+  border: 1px solid var(--ng-border);
+  background: var(--ng-surface);
+}
+
+.stats dt {
+  font-size: 11px;
+  color: var(--ng-muted);
+}
+
+.stats dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+#blocked-count {
+  color: var(--ng-health-fair);
+}
+
+.mode {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ng-muted);
+}
+
+.mode:empty {
+  display: none;
+}
+
+footer {
+  font-size: 11px;
+  color: var(--ng-muted);
+}

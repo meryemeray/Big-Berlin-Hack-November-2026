@@ -1,0 +1,11 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  // E2E tests run in Node and have their own config (e2e/tsconfig.json).
+  "exclude": ["node_modules", "dist", "e2e", "playwright.config.ts"]
+}
