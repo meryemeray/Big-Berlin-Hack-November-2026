@@ -201,6 +201,36 @@ class TestCustomTopics(unittest.TestCase):
         self.assertEqual(len(sanitize_topics([f"topic {i}" for i in range(50)])), 30)
 
 
+def graded(grade, flag="benign", sev=0):
+    return {"grade": grade, "flag": flag, "sev": sev, "sub": "none"}
+
+
+class TestNutriScoreLimit(unittest.TestCase):
+    def test_up_to_c_shows_a_to_c_and_blurs_d_and_e(self) -> None:
+        limit = {"maxGrade": "C"}
+        for grade in ("A", "B", "C"):
+            self.assertEqual(verdict_for(graded(grade), {"text": "x"}, limit)["action"], "allow", grade)
+        for grade in ("D", "E"):
+            v = verdict_for(graded(grade), {"text": "x"}, limit)
+            self.assertEqual(v["action"], "blur", grade)
+            self.assertEqual(v["reason"], f"Nutri-Score {grade}: you only show posts graded A–C.")
+
+    def test_e_or_no_limit_shows_everything(self) -> None:
+        for limit in ({"maxGrade": "E"}, {}, {"maxGrade": "nonsense"}):
+            self.assertEqual(verdict_for(graded("E"), {"text": "x"}, limit)["action"], "allow", limit)
+
+    def test_limit_only_makes_verdicts_stricter(self) -> None:
+        # A category rule that removes the post wins over the limit's blur.
+        v = verdict_for(graded("E", "scam_fomo", 3), {"text": "x"}, {"maxGrade": "C", "rules": {"scam_fomo": "skip"}})
+        self.assertEqual(v["action"], "skip")
+
+    def test_people_you_follow_skip_the_limit_but_not_your_topics(self) -> None:
+        followed = {"text": "my cat", "isFollowing": True}
+        self.assertEqual(verdict_for(graded("E"), followed, {"maxGrade": "B"})["action"], "allow")
+        topics = {"maxGrade": "B", "customTopics": ["cat"]}
+        self.assertEqual(verdict_for(graded("E"), followed, topics)["action"], "blur")
+
+
 class TestFollowingRule(unittest.TestCase):
     def test_posts_from_people_you_follow_are_shown(self) -> None:
         self.assertEqual(verdict_for(SCAM, {"text": "x", "isFollowing": True})["action"], "allow")
@@ -341,6 +371,13 @@ class TestLocalBridgeAPI(unittest.TestCase):
             second = classify(req)  # the model is back: asked again, not served from cache
         self.assertEqual((second["verdict"]["modelId"], second["action"]), ("distil-lfm2-350m-v2", "allow"))
         self.assertEqual(len(state.cache), 1)
+
+    def test_nutriscore_limit_is_saved_and_validated(self) -> None:
+        put_diet({"maxGrade": "c"})
+        self.assertEqual(state.diet_store.get()["maxGrade"], "C")
+        with self.assertRaises(HTTPException) as ctx:
+            put_diet({"maxGrade": "F"})
+        self.assertEqual(ctx.exception.status_code, 422)
 
     def test_following_flag_from_the_extension_is_honored(self) -> None:
         put_diet({"preset": "balanced"})

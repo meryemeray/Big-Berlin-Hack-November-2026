@@ -5,7 +5,7 @@ import {
   mockClassifier,
   parseSlmVerdict,
 } from './classifier';
-import { clampScore, healthBand } from './rules';
+import { clampScore, gradeBand, gradeFromHealth, healthBand, verdictGrade } from './rules';
 import type { PostSignal, Verdict } from './types';
 
 const post: PostSignal = {
@@ -158,5 +158,40 @@ describe('health bands', () => {
     expect(clampScore(-5)).toBe(0);
     expect(clampScore(140)).toBe(100);
     expect(clampScore(Number.NaN)).toBe(0);
+  });
+});
+
+describe('Nutri-Score grades', () => {
+  it('turns a health score into the grade the bridge would give', () => {
+    // The nutriscore-v2 bridge scores A 94, B 82, C 49–58, D 23–32, E 5–14.
+    for (const [score, grade] of [
+      [94, 'A'],
+      [82, 'B'],
+      [58, 'C'],
+      [49, 'C'],
+      [44, 'C'],
+      [32, 'D'],
+      [23, 'D'],
+      [14, 'E'],
+      [0, 'E'],
+      [Number.NaN, 'E'],
+    ] as const) {
+      expect(gradeFromHealth(score), String(score)).toBe(grade);
+    }
+  });
+
+  it('prefers the grade the model gave', () => {
+    expect(verdictGrade({ grade: 'B', healthScore: 10 })).toBe('B');
+    expect(verdictGrade({ healthScore: 10 })).toBe('E');
+  });
+
+  it('colours A–B good, C fair, D–E poor', () => {
+    expect(['A', 'B', 'C', 'D', 'E'].map((g) => gradeBand(g as 'A'))).toEqual([
+      'good',
+      'good',
+      'fair',
+      'poor',
+      'poor',
+    ]);
   });
 });

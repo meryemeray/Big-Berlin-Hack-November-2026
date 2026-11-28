@@ -213,6 +213,7 @@ describe('BridgeClient', () => {
         strictModeLocked: true,
         alwaysShowFollowing: false,
         customTopics: [{ term: 'cat', action: 'skip' as const }],
+        maxGrade: 'C' as const,
       };
       const fetchMock = vi.fn(async () => respond(200, { diet }));
       const result = await new BridgeClient(fetchMock).pushDiet(BRIDGE, diet);
@@ -233,6 +234,7 @@ describe('BridgeClient', () => {
         // The extension gets "people I follow" and your topics through the bridge too.
         alwaysShowFollowing: false,
         customTopics: [{ term: 'cat', action: 'skip' }],
+        maxGrade: 'C',
       });
       expect(sent).not.toHaveProperty('strictModeLocked');
     });

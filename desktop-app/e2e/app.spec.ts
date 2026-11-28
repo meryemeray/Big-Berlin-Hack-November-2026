@@ -116,6 +116,22 @@ test.describe('content filters', () => {
       .toBe(false);
   });
 
+  test('"Show posts graded A–C" is saved and reaches the bridge', async ({
+    launched: { page },
+    userDataDir,
+    bridge,
+  }) => {
+    const grades = page.getByRole('radiogroup', { name: 'Show posts graded' });
+    await expect(grades.getByRole('radio', { name: 'A–E' })).toBeChecked();
+    await expect(page.getByText('Every grade is shown')).toBeVisible();
+
+    await grades.getByRole('radio', { name: 'A–C' }).check();
+    await expect(page.getByText('D and E are blurred.')).toBeVisible();
+    await expect(page.locator('.save-state')).toHaveText('Saved');
+    expect((await readSettings(userDataDir)).diet.maxGrade).toBe('C');
+    await expect.poll(() => (bridge.diet as { maxGrade?: string } | null)?.maxGrade).toBe('C');
+  });
+
   test('your topics are normalized, deduplicated, editable and reach the bridge', async ({
     launched: { page },
     userDataDir,
@@ -203,10 +219,13 @@ test.describe('local model', () => {
     await page.getByRole('button', { name: 'Political rage bait' }).click();
 
     const verdict = page.locator('.verdict');
-    await expect(verdict.locator('.grade')).toHaveText('E');
+    // The Nutri-Score label sits where the health bar was; no 0–100 number anymore.
+    await expect(verdict.locator('.nutri-score')).toHaveAttribute('aria-label', 'Nutri-Score E');
+    await expect(verdict.locator('.nutri-letter')).toHaveText(['A', 'B', 'C', 'D', 'E']);
+    await expect(verdict.locator('.nutri-letter.is-active')).toHaveText('E');
     await expect(verdict).toContainText('Political Outrage Bait');
     await expect(verdict).toContainText('Removed from your feed');
-    await expect(verdict).toContainText('5/100 · Unhealthy');
+    await expect(verdict).not.toContainText('/100');
     await expect(page.getByText('4 posts classified and remembered')).toBeVisible();
 
     const classify = bridge.requests.find((r) => r.path === '/classify');
@@ -255,7 +274,9 @@ test.describe('local model', () => {
     const verdict = page.locator('.verdict');
     await expect(verdict).toContainText('Outrage bait');
     await expect(verdict).toContainText('Removed from your feed');
-    await expect(verdict).toContainText('12/100 · Unhealthy');
+    // This bridge only reports health (12/100): shown as the grade it maps to.
+    await expect(verdict.locator('.nutri-letter.is-active')).toHaveText('E');
+    await expect(verdict).not.toContainText('/100');
     const classify = slm.requests.find((r) => r.path === '/classify');
     expect(classify?.body).toMatchObject({ policy: { outrage_bait: 'skip' } });
 

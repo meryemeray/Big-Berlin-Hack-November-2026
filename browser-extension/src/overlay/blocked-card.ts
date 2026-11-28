@@ -1,5 +1,5 @@
 import type { SurfaceTheme } from '../core/color';
-import { clampScore, HEALTH_BAND_LABELS, healthBand, RULE_LABELS } from '../core/rules';
+import { gradeBand, NUTRI_GRADES, RULE_LABELS, verdictGrade } from '../core/rules';
 import type { PostKind, Verdict } from '../core/types';
 import { h } from './h';
 import overlayCss from './blocked-card.css?inline';
@@ -12,7 +12,7 @@ import { shadowStyle } from './shadow-style';
  * - `reel`: reels; a rounded, frosted surface fitted to the video.
  */
 export type OverlayLayout = 'strip' | 'reel';
-/** `ad`: a sponsored post the user chose to hide. No health score, it isn't a verdict. */
+/** `ad`: a sponsored post the user chose to hide. No Nutri-Score, it isn't a verdict. */
 export type OverlayVariant = 'content' | 'ad';
 
 export interface BlockedOverlayOptions {
@@ -65,23 +65,32 @@ export function createBlockedOverlay({
   });
   const shadow = host.attachShadow({ mode: 'open' });
 
-  const score = clampScore(verdict.healthScore);
-  const band = healthBand(score);
+  const grade = verdictGrade(verdict);
+  const band = gradeBand(grade);
 
-  // Set via CSSOM rather than a style attribute so strict page CSPs can't block it.
-  const meterFill = h('div', { class: 'meter-fill' });
-  meterFill.style.width = `${score}%`;
-  const meter = h(
+  // The European Nutri-Score label: all five grades, this post's raised and enlarged.
+  const nutriScore = h(
     'div',
     {
-      class: 'meter',
-      role: 'meter',
-      'aria-label': 'Content health',
-      'aria-valuemin': '0',
-      'aria-valuemax': '100',
-      'aria-valuenow': String(score),
+      class: 'nutri-score',
+      role: 'img',
+      'aria-label': `Nutri-Score ${grade}`,
+      'data-grade': grade,
     },
-    meterFill,
+    h('span', { class: 'nutri-label' }, 'Nutri-Score'),
+    h(
+      'span',
+      { class: 'nutri-scale', 'aria-hidden': 'true' },
+      ...NUTRI_GRADES.map((letter) =>
+        h(
+          'span',
+          {
+            class: `nutri-letter grade-${letter.toLowerCase()}${letter === grade ? ' is-active' : ''}`,
+          },
+          letter,
+        ),
+      ),
+    ),
   );
 
   const revealButton = h(
@@ -94,18 +103,6 @@ export function createBlockedOverlay({
     event.stopPropagation();
     onReveal();
   });
-
-  const gradePill = verdict.grade
-    ? h(
-        'span',
-        {
-          class: `grade-pill grade-${verdict.grade.toLowerCase()}`,
-          'data-grade': verdict.grade,
-          'aria-label': `Nutri-Score grade ${verdict.grade}`,
-        },
-        `Nutri-Score ${verdict.grade}`,
-      )
-    : null;
 
   const content = h(
     'div',
@@ -123,23 +120,10 @@ export function createBlockedOverlay({
         { class: 'heading' },
         h('div', { class: 'title' }, isAd ? 'Ad blocked' : 'Content blocked'),
         h('div', { class: 'brand' }, 'NutriGuard'),
-        gradePill,
       ),
     ),
     h('p', { class: 'reason' }, verdict.reason),
-    isAd
-      ? null
-      : h(
-          'div',
-          { class: 'health' },
-          h(
-            'div',
-            { class: 'health-row' },
-            h('span', { class: 'health-label' }, 'Health'),
-            h('span', { class: 'health-value' }, `${score}/100 · ${HEALTH_BAND_LABELS[band]}`),
-          ),
-          meter,
-        ),
+    isAd ? null : nutriScore,
     isAd
       ? null
       : h(

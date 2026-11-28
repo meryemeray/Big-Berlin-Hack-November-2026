@@ -6,11 +6,12 @@ import {
 } from '../../core/api.ts';
 import { BRIDGE_START_COMMAND, parseBridgeUrl } from '../../core/bridge-url.ts';
 import { actionOutcome } from '../../core/categories.ts';
-import { HEALTH_BAND_LABELS, healthBand } from '../../core/health.ts';
+import { gradeBand, gradeFromHealth, NUTRI_SCALE } from '../../core/health.ts';
 import { describeModel, FINE_TUNED_MODEL_ID, isFineTunedModel } from '../../core/models.ts';
 import { sectionHead } from '../components.ts';
 import { h, uid } from '../dom.ts';
 import { icon } from '../icons.ts';
+import type { NutriGrade } from '../../../../shared/contracts.ts';
 import type { ModelMonitor, ModelState, SettingsState } from '../state.ts';
 import type { View } from './view.ts';
 
@@ -451,7 +452,8 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
 }
 
 function renderVerdict(verdict: TestVerdict): HTMLElement {
-  const band = healthBand(verdict.healthScore);
+  const grade = verdict.grade ?? gradeFromHealth(verdict.healthScore);
+  const band = gradeBand(grade);
   const outcome = actionOutcome(verdict.action);
   return h(
     'div',
@@ -459,9 +461,7 @@ function renderVerdict(verdict: TestVerdict): HTMLElement {
     h(
       'div',
       { class: 'verdict-head' },
-      verdict.grade
-        ? h('span', { class: 'grade', 'aria-label': `Grade ${verdict.grade}` }, verdict.grade)
-        : h('span', { class: 'grade', 'aria-hidden': 'true' }, icon('shield')),
+      h('span', { class: 'grade', 'aria-hidden': 'true' }, icon('shield')),
       h(
         'div',
         {},
@@ -470,21 +470,7 @@ function renderVerdict(verdict: TestVerdict): HTMLElement {
       ),
     ),
     h('p', { class: 'verdict-reason' }, verdict.explanation),
-    h(
-      'div',
-      { class: 'health' },
-      h(
-        'div',
-        { class: 'health-row' },
-        h('span', { class: 'health-label' }, 'Health'),
-        h(
-          'span',
-          { class: 'health-value' },
-          `${verdict.healthScore}/100 · ${HEALTH_BAND_LABELS[band]}`,
-        ),
-      ),
-      meter(verdict.healthScore),
-    ),
+    nutriScore(grade),
     h(
       'div',
       { class: 'verdict-meta' },
@@ -496,19 +482,24 @@ function renderVerdict(verdict: TestVerdict): HTMLElement {
   );
 }
 
-function meter(score: number): HTMLElement {
-  const fill = h('div', { class: 'meter-fill' });
-  fill.style.width = `${score}%`;
+/** The European Nutri-Score label: all five grades, this post's raised and enlarged. */
+function nutriScore(grade: NutriGrade): HTMLElement {
   return h(
     'div',
-    {
-      class: 'meter',
-      role: 'meter',
-      'aria-label': 'Content health',
-      'aria-valuemin': 0,
-      'aria-valuemax': 100,
-      'aria-valuenow': score,
-    },
-    fill,
+    { class: 'nutri-score', role: 'img', 'aria-label': `Nutri-Score ${grade}` },
+    h('span', { class: 'nutri-label' }, 'Nutri-Score'),
+    h(
+      'span',
+      { class: 'nutri-scale', 'aria-hidden': 'true' },
+      ...NUTRI_SCALE.map((letter) =>
+        h(
+          'span',
+          {
+            class: `nutri-letter grade-${letter.toLowerCase()}${letter === grade ? ' is-active' : ''}`,
+          },
+          letter,
+        ),
+      ),
+    ),
   );
 }

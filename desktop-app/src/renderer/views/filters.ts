@@ -10,7 +10,9 @@ import {
   addTopic,
   applyPreset,
   removeTopic,
+  NUTRI_GRADES,
   setAlwaysShowFollowing,
+  setMaxGrade,
   setRule,
   setSensitivity,
   setTopicAction,
@@ -85,6 +87,17 @@ export function createFiltersView(state: SettingsState, navigate: Navigate): Vie
     onChange: (level) => void state.update({ diet: setSensitivity(state.current.diet, level) }),
   });
 
+  // ---- Nutri-Score limit ----------------------------------------------------
+  const gradeHint = h('div', { class: 'row-desc' });
+  const maxGrade = segmented({
+    label: 'Show posts graded',
+    options: NUTRI_GRADES.map((grade) => ({
+      value: grade,
+      label: grade === 'A' ? 'A' : `A–${grade}`,
+    })),
+    onChange: (grade) => void state.update({ diet: setMaxGrade(state.current.diet, grade) }),
+  });
+
   // ---- People you follow ----------------------------------------------------
   const following = segmented({
     label: 'Always show posts from people I follow',
@@ -147,6 +160,29 @@ export function createFiltersView(state: SettingsState, navigate: Navigate): Vie
         'div',
         { class: 'preset-grid' },
         presets.map((p) => p.card),
+      ),
+    ),
+    h(
+      'section',
+      { class: 'section' },
+      sectionHead(
+        'Nutri-Score',
+        'Every post gets a grade from A (healthy) to E (harmful), like the label on food.',
+      ),
+      h(
+        'div',
+        { class: 'group', 'data-glass': true },
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'div',
+            { class: 'row-text' },
+            h('div', { class: 'row-title' }, 'Show posts graded'),
+            gradeHint,
+          ),
+          maxGrade.el,
+        ),
       ),
     ),
     h(
@@ -236,6 +272,11 @@ export function createFiltersView(state: SettingsState, navigate: Navigate): Vie
       SENSITIVITY_OPTIONS.find((o) => o.level === diet.minSeverityToEnforce)?.hint ?? '';
 
     following.set(diet.alwaysShowFollowing ? 'on' : 'off');
+    maxGrade.set(diet.maxGrade);
+    const worse = NUTRI_GRADES.slice(NUTRI_GRADES.indexOf(diet.maxGrade) + 1);
+    gradeHint.textContent = worse.length
+      ? `${worse.join(' and ').replace(/ and (?=.* and )/g, ', ')} ${worse.length === 1 ? 'is' : 'are'} blurred. People you follow are always shown.`
+      : 'Every grade is shown; only the categories below apply.';
     topicList.replaceChildren(
       ...(diet.customTopics.length
         ? diet.customTopics.map(({ term, action }) => topicRow(term, action))
