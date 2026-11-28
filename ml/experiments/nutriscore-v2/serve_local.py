@@ -633,7 +633,10 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail=f"Unsupported backend: {backend}")
 
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
-    state.cache_set(cache_key, (perception, confidence))
+    # A keyword-rule stand-in (model server down or still loading) must not be cached under the
+    # model's key, or the post keeps the weaker verdict after the model is back.
+    if not model_id.endswith(":fallback"):
+        state.cache_set(cache_key, (perception, confidence))
     verdict = apply_policy(
         perception,
         author=post_dict["author"],
