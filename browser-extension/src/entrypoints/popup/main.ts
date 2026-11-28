@@ -49,19 +49,31 @@ for (const input of modeInputs) {
   });
 }
 
-void readBlockMode().then(renderMode);
-blockModeSetting.watch((mode) => {
-  if (isBlockMode(mode)) renderMode(mode);
-});
+void readBlockMode()
+  .then(renderMode)
+  .catch(() => renderMode('blur'));
+try {
+  blockModeSetting.watch((mode) => {
+    if (isBlockMode(mode)) renderMode(mode);
+  });
+} catch {
+  // Storage unavailable (e.g. stale extension state before reload); keep status polling alive.
+}
 
 // ---- Status of the active tab ---------------------------------------------
 
+const STATUS_TIMEOUT_MS = 1500;
+
 async function requestStatus(): Promise<GuardStatus | null> {
-  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id === undefined) return null;
   try {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id === undefined) return null;
     const request: GuardRequest = { type: 'guard:status' };
-    return (await browser.tabs.sendMessage(tab.id, request)) as GuardStatus;
+    const result = await Promise.race<GuardStatus | null>([
+      browser.tabs.sendMessage(tab.id, request).then((res) => (res as GuardStatus) ?? null),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), STATUS_TIMEOUT_MS)),
+    ]);
+    return result && typeof result === 'object' && 'platform' in result ? result : null;
   } catch {
     // No content script in this tab: unsupported site, or the page predates the install.
     return null;

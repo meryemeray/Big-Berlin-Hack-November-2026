@@ -1,0 +1,4 @@
+# Decodes Instagram's AAC-in-MP4 audio; ships its own FFmpeg, no system install needed.
+av==19.0.2
+# Local speech-to-text (Whisper, int8 on CPU). Models download once to ~/.cache/huggingface.
+faster-whisper==1.2.1

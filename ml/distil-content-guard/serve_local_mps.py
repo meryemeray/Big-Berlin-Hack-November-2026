@@ -428,9 +428,11 @@ class Handler(BaseHTTPRequestHandler):
         health_score = 100 - severity
 
         snippet = str(payload.get("caption") or "").replace("\n", " ")[:60]
+        has_img_url = bool(payload.get("imageUrl"))
+        vision_tag = "yes" if used_vision else ("err" if has_img_url else "no")
         print(
             f"[NutriGuard] {payload.get('platform', 'instagram')} {payload.get('author') or '@unknown'} "
-            f"| vision={'yes' if used_vision else 'no'} "
+            f"| vision={vision_tag} "
             f"| action={verdict['action']} health={health_score} flags={verdict['flags']} ({elapsed_ms}ms) "
             f':: "{snippet}"',
             flush=True,

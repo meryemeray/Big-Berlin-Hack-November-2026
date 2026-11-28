@@ -44,9 +44,28 @@ function extractFallbackCaption(post: HTMLElement): string {
   for (const el of post.querySelectorAll('span[dir="auto"], div[dir="auto"]')) {
     if (el.closest('header') || el.closest(OWN_UI_SELECTOR)) continue;
     const t = textOf(el, 800);
-    if (t.length > best.length && t.length >= 16) best = t;
+    if (t.length > best.length && t.length >= 8) best = t;
   }
   return best;
+}
+
+const NON_AUTHOR_PATH_RE = /^\/(?:p|reel|reels|explore|audio|direct|stories|accounts|legal)\b/i;
+
+function extractAuthor(post: HTMLElement): string | null {
+  const headerLink = post.querySelector<HTMLAnchorElement>('header a[href^="/"]');
+  if (headerLink) {
+    const text = textOf(headerLink, 60);
+    if (text) return text;
+  }
+  // Reels have no <header>; look for the first profile link inside the reel container.
+  for (const link of post.querySelectorAll<HTMLAnchorElement>('a[href^="/"]')) {
+    if (link.closest(OWN_UI_SELECTOR)) continue;
+    const href = link.getAttribute('href') ?? '';
+    if (href === '/' || NON_AUTHOR_PATH_RE.test(href)) continue;
+    const handle = href.replace(/^\/+|\/+$/g, '').split('/')[0];
+    if (handle && /^[A-Za-z0-9._]{2,40}$/.test(handle)) return `@${handle}`;
+  }
+  return null;
 }
 
 function extractPrimaryImageUrl(post: HTMLElement): string | undefined {
@@ -64,7 +83,15 @@ function extractPrimaryImageUrl(post: HTMLElement): string | undefined {
       bestUrl = src;
     }
   }
-  return bestUrl;
+  if (bestUrl) return bestUrl;
+
+  // Reels render <video poster="https://...cdninstagram.com/..."> rather than <img>.
+  for (const video of post.querySelectorAll<HTMLVideoElement>('video[poster]')) {
+    if (video.closest(OWN_UI_SELECTOR)) continue;
+    const poster = video.getAttribute('poster') || '';
+    if (SAFE_IG_CDN_RE.test(poster)) return poster;
+  }
+  return undefined;
 }
 
 export const instagramAdapter: FeedAdapter = {
@@ -90,7 +117,6 @@ export const instagramAdapter: FeedAdapter = {
 
   extractSignal(post, location) {
     const isReel = isReelsPage(location) || post.querySelector(REEL_LINK) !== null;
-    const authorLink = post.querySelector<HTMLAnchorElement>('header a[href^="/"]');
     const caption = extractFallbackCaption(post);
     const cleanedAlts = altTexts(post).filter((alt) => !PROFILE_ALT_RE.test(alt));
     const headerSnippet = textOf(post.querySelector('header'), 160);
@@ -98,7 +124,7 @@ export const instagramAdapter: FeedAdapter = {
     return {
       platform: 'instagram',
       kind: isReel ? 'reel' : 'post',
-      author: authorLink ? textOf(authorLink, 60) || null : null,
+      author: extractAuthor(post),
       caption,
       altText: cleanedAlts,
       isSponsored: isAd,
