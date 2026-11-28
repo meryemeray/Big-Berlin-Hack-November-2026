@@ -9,7 +9,7 @@ LLM agent can decide on what is *said* in a video, not just what is written in t
   only when `GRADIUM_API_KEY` is set and a request asks for it. The audio is sent to Gradium.
 
 Input is the `audioUrl` that the Instagram preload tap provides for every video
-(`extension/adapters/instagram-preload`, branch `feat/instagram-adapter`): Instagram's
+(`browser-extension/src/adapters/instagram-preload`): Instagram's
 audio-only track, AAC in MP4. It's decoded locally with PyAV (no `ffmpeg` install needed).
 
 ## Setup
