@@ -10,8 +10,9 @@ import type { PostSignal, Verdict } from '../core/types';
 
 const BRIDGE_BASE_URL = 'http://127.0.0.1:8787';
 const HEALTH_TIMEOUT_MS = 400;
-const CLASSIFY_TIMEOUT_MS = 10_000;
+const CLASSIFY_TIMEOUT_MS = 12_000;
 const HEALTH_CACHE_MS = 5_000;
+const MAX_VERDICT_CACHE = 300;
 
 interface CachedHealth {
   at: number;
@@ -22,7 +23,27 @@ let cachedHealth: CachedHealth | null = null;
 const verdictCache = new Map<string, { verdict: Verdict; model?: string; latencyMs?: number }>();
 
 function signalCacheKey(signal: PostSignal): string {
-  return `${signal.platform}|${signal.kind}|${signal.author ?? ''}|${signal.caption}|${signal.altText.join('|')}`;
+  return [
+    signal.platform,
+    signal.kind,
+    signal.author ?? '',
+    signal.caption,
+    signal.altText.join('|'),
+    signal.imageUrl ?? '',
+  ].join('|');
+}
+
+function setCachedVerdict(
+  key: string,
+  entry: { verdict: Verdict; model?: string; latencyMs?: number },
+): void {
+  if (verdictCache.has(key)) verdictCache.delete(key);
+  verdictCache.set(key, entry);
+  while (verdictCache.size > MAX_VERDICT_CACHE) {
+    const oldest = verdictCache.keys().next().value;
+    if (!oldest) break;
+    verdictCache.delete(oldest);
+  }
 }
 
 async function probeHealth(): Promise<SlmHealthResponse> {
@@ -67,9 +88,15 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
         platform: signal.platform,
         kind: signal.kind,
         author: signal.author ?? '@unknown',
-        isSponsored: false,
+        isSponsored: Boolean(signal.isSponsored || signal.isAd),
+        isAd: Boolean(signal.isAd),
+        isSuggested: Boolean(signal.isSuggested),
+        adLinkText: signal.adLinkText,
+        audioTitle: signal.audioTitle,
+        mediaType: signal.mediaType,
         caption: signal.caption,
         altText: signal.altText,
+        imageUrl: signal.imageUrl,
       }),
       signal: AbortSignal.timeout(CLASSIFY_TIMEOUT_MS),
     });
@@ -84,7 +111,7 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
       model: typeof raw.model === 'string' ? raw.model : undefined,
       latencyMs: typeof raw.latencyMs === 'number' ? raw.latencyMs : undefined,
     };
-    verdictCache.set(key, entry);
+    setCachedVerdict(key, entry);
     return { ok: true, ...entry };
   } catch {
     cachedHealth = { at: Date.now(), value: { online: false } };

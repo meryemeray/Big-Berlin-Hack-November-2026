@@ -1,9 +1,11 @@
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import type { FeedAdapter } from '../adapters';
+import { PreloadIndex, subscribePreloadedPosts } from '../adapters/instagram-preload/client';
+import type { PreloadedPost } from '../adapters/instagram-preload/types';
 import type { Classifier } from '../core/classifier';
 import type { GuardStatus } from '../core/messages';
 import { BLOCK_EVERY_NTH, MIN_POST_HEIGHT, shouldBlock } from '../core/policy';
-import type { PostKind, Verdict } from '../core/types';
+import type { PostKind, PostSignal, Verdict } from '../core/types';
 import { createBlockedCard } from '../overlay/blocked-card';
 
 /** Set to "blocked" on blocked posts; the content-script stylesheet keys the blur off it. */
@@ -29,16 +31,39 @@ interface BlockedEntry {
   kind: PostKind;
 }
 
+function toExtensionSignal(preloaded: PreloadedPost): PostSignal {
+  const { signal, media } = preloaded;
+  return {
+    platform: 'instagram',
+    kind: signal.mediaType === 'reel' ? 'reel' : 'post',
+    author: signal.author ? `@${signal.author.replace(/^@/, '')}` : null,
+    caption: signal.caption,
+    altText: signal.altText ? [signal.altText] : [],
+    isSponsored: signal.isSponsored,
+    isAd: signal.isAd,
+    isSuggested: signal.isSuggested,
+    adLinkText: signal.adLinkText,
+    audioTitle: signal.audioTitle,
+    mediaType: signal.mediaType,
+    imageUrl: media[0]?.imageUrl,
+  };
+}
+
 /**
  * Owns all DOM enforcement for one tab: counts feed items as they appear, classifies
- * them via the local Distil Labs SLM when online (or falls back to demo mode every Nth
- * item when offline), renders the overlay, and keeps overlays alive across SPA re-renders.
+ * them via the local Distil Labs SLM when online (using Instagram preload tap data +
+ * local image vision when available, or falling back to demo mode every Nth item when
+ * offline), renders the overlay, and keeps overlays alive across SPA re-renders.
  */
 export class FeedGuard {
   private seenCount = 0;
   private blockedCount = 0;
   private mode: 'slm' | 'demo' = 'demo';
   private modelName: string | undefined;
+  private readonly preloadIndex = new PreloadIndex();
+  private readonly preloadedVerdicts = new Map<string, Verdict>();
+  private readonly preclassifyQueue: PreloadedPost[] = [];
+  private preclassifyRunning = false;
   private readonly decisionsByKey = new Map<string, Decision>();
   private readonly decisionsByElement = new WeakMap<HTMLElement, Decision>();
   private readonly entries = new WeakMap<HTMLElement, BlockedEntry>();
@@ -60,8 +85,20 @@ export class FeedGuard {
       capture: true,
       passive: true,
     });
+
+    const stopPreload =
+      this.adapter.platform === 'instagram'
+        ? subscribePreloadedPosts((posts) => {
+            for (const post of posts) {
+              this.preloadIndex.add(post);
+              if (this.mode === 'slm') this.enqueuePreclassify(post);
+            }
+          })
+        : null;
+
     ctx.onInvalidated(() => {
       observer.disconnect();
+      stopPreload?.();
       for (const post of [...this.blocked]) this.unblock(post);
       document.querySelectorAll(`[${SEQ_ATTR}]`).forEach((el) => el.removeAttribute(SEQ_ATTR));
     });
@@ -97,6 +134,32 @@ export class FeedGuard {
     this.decisionsByKey.clear();
     this.seenCount = 0;
     this.blockedCount = 0;
+  }
+
+  private enqueuePreclassify(post: PreloadedPost): void {
+    const id = post.signal.id;
+    if (this.preloadedVerdicts.has(id)) return;
+    if (this.preclassifyQueue.some((p) => p.signal.id === id)) return;
+    this.preclassifyQueue.push(post);
+    if (!this.preclassifyRunning) void this.drainPreclassifyQueue();
+  }
+
+  /** Serializes background pre-classification so we don't stampede the single local GPU lock. */
+  private async drainPreclassifyQueue(): Promise<void> {
+    this.preclassifyRunning = true;
+    try {
+      while (this.preclassifyQueue.length > 0 && this.mode === 'slm') {
+        const next = this.preclassifyQueue.shift();
+        if (!next || this.preloadedVerdicts.has(next.signal.id)) continue;
+        const signal = toExtensionSignal(next);
+        if (!signal.caption && signal.altText.length === 0 && !signal.imageUrl) continue;
+        const verdict = await this.classifier.classify(signal);
+        this.preloadedVerdicts.set(next.signal.id, verdict);
+        this.scheduleScan();
+      }
+    } finally {
+      this.preclassifyRunning = false;
+    }
   }
 
   private scheduleScan(): void {
@@ -148,9 +211,11 @@ export class FeedGuard {
     return decision;
   }
 
-  /** Classifies a post via the live local Distil Labs SLM and blocks if flagged blur/skip. */
+  /** Classifies a post via the live local Distil Labs SLM (preferring preloaded IG data + vision). */
   private inspectWithSlm(post: HTMLElement): void {
-    const key = this.adapter.postKey(post);
+    const preloaded =
+      this.adapter.platform === 'instagram' ? this.preloadIndex.findForArticle(post) : null;
+    const key = preloaded?.signal.id ?? this.adapter.postKey(post);
     const known = key ? this.decisionsByKey.get(key) : undefined;
     if (known) {
       this.decisionsByElement.set(post, known);
@@ -167,19 +232,38 @@ export class FeedGuard {
     if (key) this.decisionsByKey.set(key, decision);
     post.setAttribute(SEQ_ATTR, String(seq));
 
-    const signal = this.adapter.extractSignal(post, location);
-    if (!signal.caption && signal.altText.length === 0) return;
+    const signal = preloaded
+      ? toExtensionSignal(preloaded)
+      : this.adapter.extractSignal(post, location);
+    if (!signal.caption && signal.altText.length === 0 && !signal.imageUrl) return;
+
+    // Instant 0ms path: verdict already computed during Instagram preload window.
+    const precomputed = preloaded ? this.preloadedVerdicts.get(preloaded.signal.id) : undefined;
+    if (precomputed) {
+      this.applyVerdictDecision(post, decision, precomputed, signal.kind);
+      return;
+    }
 
     void this.classifier.classify(signal).then((verdict) => {
-      if (!post.isConnected || decision.revealed) return;
-      decision.verdict = verdict;
-      decision.kind = signal.kind;
-      if (verdict.action === 'blur' || verdict.action === 'skip') {
-        decision.block = true;
-        this.blockedCount++;
-        this.applyBlockedVisual(post, decision, verdict, signal.kind);
-      }
+      if (preloaded) this.preloadedVerdicts.set(preloaded.signal.id, verdict);
+      this.applyVerdictDecision(post, decision, verdict, signal.kind);
     });
+  }
+
+  private applyVerdictDecision(
+    post: HTMLElement,
+    decision: Decision,
+    verdict: Verdict,
+    kind: PostKind,
+  ): void {
+    if (!post.isConnected || decision.revealed) return;
+    decision.verdict = verdict;
+    decision.kind = kind;
+    if (verdict.action === 'blur' || verdict.action === 'skip') {
+      decision.block = true;
+      this.blockedCount++;
+      this.applyBlockedVisual(post, decision, verdict, kind);
+    }
   }
 
   private applyBlockedVisual(

@@ -1,0 +1,153 @@
+/**
+ * Content-script side of the preload tap (ISOLATED world, the extension's normal content script).
+ *
+ *   const index = new PreloadIndex();
+ *   subscribePreloadedPosts((posts) => {
+ *     for (const post of posts) {
+ *       index.add(post);
+ *       classifyAhead(post.signal); // send to the local model now, seconds before the post is shown
+ *     }
+ *   });
+ *   // later, when a feed <article> appears:
+ *   const id = index.idForArticle(article); // look up the cached verdict by this id
+ */
+import { POSTS_EVENT, READY_EVENT } from './events';
+import { mediaKeyFromUrl } from './parse';
+import type { PreloadedPost } from './types';
+
+/**
+ * Calls `onPosts` with each new batch of preloaded posts, each post only once.
+ * Call it at document_start. Returns a function that stops listening.
+ */
+export function subscribePreloadedPosts(onPosts: (posts: PreloadedPost[]) => void): () => void {
+  const seen = new Set<string>();
+  const handler = (event: Event): void => {
+    const detail = (event as CustomEvent<unknown>).detail;
+    if (typeof detail !== 'string') return;
+    let data: unknown;
+    try {
+      data = JSON.parse(detail);
+    } catch {
+      return;
+    }
+    if (!Array.isArray(data)) return;
+    const fresh = data.filter(isPreloadedPost).filter((post) => {
+      if (seen.has(post.signal.id)) return false;
+      seen.add(post.signal.id);
+      return true;
+    });
+    if (fresh.length > 0) onPosts(fresh);
+  };
+  document.addEventListener(POSTS_EVENT, handler);
+  // Ask the tap to replay posts it saw before we started listening.
+  document.dispatchEvent(new CustomEvent(READY_EVENT));
+  return () => document.removeEventListener(POSTS_EVENT, handler);
+}
+
+/**
+ * Remembers preloaded posts and finds the post shown in a feed `<article>`.
+ *
+ * Instagram keeps only ~8 posts in the page: posts that scroll far away are removed and
+ * rebuilt as new elements when you scroll back. So key everything (verdicts, "Reveal anyway",
+ * Undo) by post id, never by element.
+ */
+const MAX_INDEX_POSTS = 200;
+
+export class PreloadIndex {
+  private readonly posts = new Map<string, PreloadedPost>();
+  private readonly idByMediaKey = new Map<string, string>();
+
+  add(post: PreloadedPost): void {
+    const id = post.signal.id;
+    if (this.posts.has(id)) this.posts.delete(id);
+    this.posts.set(id, post);
+    for (const key of post.mediaKeys) this.idByMediaKey.set(key, id);
+
+    // Evict oldest entries to prevent unbounded memory growth during long scroll sessions.
+    while (this.posts.size > MAX_INDEX_POSTS) {
+      const oldestKey = this.posts.keys().next().value;
+      if (!oldestKey) break;
+      const evicted = this.posts.get(oldestKey);
+      this.posts.delete(oldestKey);
+      if (evicted) {
+        for (const mKey of evicted.mediaKeys) {
+          if (this.idByMediaKey.get(mKey) === oldestKey) this.idByMediaKey.delete(mKey);
+        }
+      }
+    }
+  }
+
+  get(id: string): PreloadedPost | undefined {
+    return this.posts.get(id);
+  }
+
+  get size(): number {
+    return this.posts.size;
+  }
+
+  /**
+   * Post id for a feed `<article>`: from its /p/ or /reel/ link, or, for ads (which have no
+   * such link), from its image file names. Returns the link's code even when that post wasn't
+   * preloaded (e.g. on a single-post page), so callers can fall back to reading the page.
+   */
+  idForArticle(article: Element): string | null {
+    const code = postCodeFromArticle(article);
+    if (code && this.posts.has(code)) return code;
+    for (const key of mediaKeysFromArticle(article)) {
+      const id = this.idByMediaKey.get(key);
+      if (id) return id;
+    }
+    return code;
+  }
+
+  /** The preloaded post shown in `article`, or null if its data wasn't seen. */
+  findForArticle(article: Element): PreloadedPost | null {
+    const id = this.idForArticle(article);
+    return id ? (this.posts.get(id) ?? null) : null;
+  }
+}
+
+/** Shortcode from the first /p/<code> or /reel/<code> link inside the article. */
+export function postCodeFromArticle(article: Element): string | null {
+  for (const link of article.querySelectorAll('a[href*="/p/"], a[href*="/reel/"]')) {
+    const match = /\/(?:p|reel)\/([A-Za-z0-9_-]+)/.exec(link.getAttribute('href') ?? '');
+    if (match?.[1]) return match[1];
+  }
+  return null;
+}
+
+/** Image file names used inside the article (src and srcset). */
+export function mediaKeysFromArticle(article: Element): string[] {
+  const keys = new Set<string>();
+  for (const img of article.querySelectorAll('img')) {
+    const urls = [img.currentSrc, img.getAttribute('src') ?? ''];
+    for (const part of (img.getAttribute('srcset') ?? '').split(',')) {
+      urls.push(part.trim().split(/\s+/)[0] ?? '');
+    }
+    for (const url of urls) {
+      const key = url ? mediaKeyFromUrl(url) : null;
+      if (key) keys.add(key);
+    }
+  }
+  return [...keys];
+}
+
+function isPreloadedPost(value: unknown): value is PreloadedPost {
+  if (value === null || typeof value !== 'object') return false;
+  const post = value as Partial<PreloadedPost>;
+  const signal = post.signal;
+  return (
+    signal !== null &&
+    typeof signal === 'object' &&
+    typeof signal.id === 'string' &&
+    signal.id.length > 0 &&
+    typeof signal.author === 'string' &&
+    typeof signal.caption === 'string' &&
+    typeof signal.altText === 'string' &&
+    typeof signal.isSponsored === 'boolean' &&
+    Array.isArray(post.media) &&
+    post.media.every((item) => typeof item?.imageUrl === 'string') &&
+    Array.isArray(post.mediaKeys) &&
+    post.mediaKeys.every((key) => typeof key === 'string')
+  );
+}
