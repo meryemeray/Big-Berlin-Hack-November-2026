@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+browser-extension/node_modules/
 extension/node_modules/
 .venv/
 ml/.venv/
@@ -13,6 +14,8 @@ __pycache__/
 .next/
 out/
 dist/
+browser-extension/dist/
+browser-extension/.auth/
 extension/dist/
 coverage/
 playwright-report/
@@ -21,11 +24,14 @@ test-results/
 # Secrets & local environment (NEVER commit — Aikido scans git history)
 .env
 .env.local
-.env.*.local
+.env.*
+!.env.example
 *.pem
 *.key
+*.key.json
+nutriguard-key.json
 
-# Large ML weights & local model artifacts
+# Large ML weights & local Distil Labs artifacts (regenerate via distil CLI)
 *.gguf
 *.safetensors
 *.bin
@@ -35,6 +41,11 @@ test-results/
 ml/weights/
 ml/models/local/
 ml/distil-content-guard/model/
+ml/distil-content-guard/slm-artifact/
+ml/distil-content-guard/expanded-data/
+ml/distil-content-guard/*-predictions.jsonl
+ml/experiments/*/slm-artifact/
+ml/experiments/*/expanded-data/
 
 # OS & editor files
 .DS_Store
