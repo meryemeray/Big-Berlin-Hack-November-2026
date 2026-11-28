@@ -73,6 +73,17 @@ describe('BridgeKeeper', () => {
     expect(bridge.state.activeModel).toBe('base-lfm2-350m');
   });
 
+  it('tells the lock screen whether filtering keeps going', async () => {
+    const bridge = fakeBridge('heuristic-dev');
+    const keeper = new BridgeKeeper({ get: async () => settings(null) }, bridge, () => null);
+    expect(keeper.protection()).toBe('checking');
+    await keeper.check();
+    expect(keeper.protection()).toBe('on');
+    bridge.state.online = false;
+    await keeper.check();
+    expect(keeper.protection()).toBe('offline');
+  });
+
   it('keeps checking in the background, locked or not', async () => {
     const bridge = fakeBridge('heuristic-dev');
     const keeper = new BridgeKeeper({ get: async () => settings(null) }, bridge, () => null);

@@ -48,6 +48,7 @@ export function registerIpc({ store, bridge, downloader, lock, keeper, isAppUrl 
 
   // ---- App lock ---------------------------------------------------------------
   handle(IPC.lockStatus, async () => lock.status());
+  handle(IPC.lockProtection, async () => keeper.protection());
   handle(IPC.lockBeginSetup, () => lock.beginSetup());
   handle(IPC.lockDismissSetup, () => lock.dismissSetup());
   handle(IPC.lockSubmitSetup, (_event, password, phone) => lock.submitSetup(password, phone));

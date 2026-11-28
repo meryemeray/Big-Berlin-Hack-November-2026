@@ -1,4 +1,5 @@
 import type { ModelStatus, Result } from '../core/api.ts';
+import type { ProtectionState } from '../core/lock.ts';
 import type { AppSettings } from '../core/settings.ts';
 import type { BridgeClient } from './bridge-client.ts';
 
@@ -16,6 +17,7 @@ type Bridge = Pick<BridgeClient, 'status' | 'pushDiet' | 'selectModel'>;
 export class BridgeKeeper {
   private syncedBridgeUrl: string | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private online: boolean | null = null;
 
   constructor(
     private readonly settings: { get(): Promise<AppSettings> },
@@ -28,6 +30,7 @@ export class BridgeKeeper {
   async check(): Promise<Result<ModelStatus>> {
     const { model, diet } = await this.settings.get();
     const status = await this.bridge.status(model.bridgeUrl);
+    this.online = status.ok;
     if (!status.ok) {
       this.syncedBridgeUrl = null;
       return status;
@@ -49,6 +52,11 @@ export class BridgeKeeper {
       return this.bridge.selectModel(model.bridgeUrl, wanted);
     }
     return status;
+  }
+
+  /** For the lock screen: does filtering keep going? From the last check, nothing private. */
+  protection(): ProtectionState {
+    return this.online === null ? 'checking' : this.online ? 'on' : 'offline';
   }
 
   /** After a save: push right away, without blocking the save if the bridge is offline. */

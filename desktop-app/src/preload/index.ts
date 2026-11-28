@@ -23,6 +23,7 @@ const api: NutriGuardApi = {
   },
   lock: {
     status: () => ipcRenderer.invoke(IPC.lockStatus),
+    protection: () => ipcRenderer.invoke(IPC.lockProtection),
     beginSetup: () => ipcRenderer.invoke(IPC.lockBeginSetup),
     dismissSetup: () => ipcRenderer.invoke(IPC.lockDismissSetup),
     submitSetup: (password, phone) => ipcRenderer.invoke(IPC.lockSubmitSetup, password, phone),

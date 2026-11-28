@@ -1,5 +1,5 @@
 import type { EnforceAction, NutriGrade } from '../../../shared/contracts.ts';
-import type { CodeKind, LockCodesResult, LockResult, LockStatus } from './lock.ts';
+import type { CodeKind, LockCodesResult, LockResult, LockStatus, ProtectionState } from './lock.ts';
 import type { AppSettings, SettingsPatch } from './settings.ts';
 
 /** IPC channels between the renderer (through the preload bridge) and the main process. */
@@ -17,6 +17,8 @@ export const IPC = {
   showHelp: 'app:show-help',
 
   lockStatus: 'lock:status',
+  /** Allowed while locked: is the local model running, so filters stay applied? */
+  lockProtection: 'lock:protection',
   lockBeginSetup: 'lock:begin-setup',
   lockDismissSetup: 'lock:dismiss-setup',
   lockSubmitSetup: 'lock:submit-setup',
@@ -40,6 +42,7 @@ export const IPC = {
 /** Channels that work while the app is locked. Everything else is refused until unlock. */
 export const LOCK_CHANNELS: ReadonlySet<string> = new Set([
   IPC.lockStatus,
+  IPC.lockProtection,
   IPC.lockBeginSetup,
   IPC.lockDismissSetup,
   IPC.lockSubmitSetup,
@@ -124,6 +127,8 @@ export interface NutriGuardApi {
   /** The local app lock. Secrets never come back: only the status. */
   lock: {
     status(): Promise<LockStatus>;
+    /** Whether filtering keeps going while locked (the local model is running). */
+    protection(): Promise<ProtectionState>;
     /** From the App lock page, when no lock is set up yet. */
     beginSetup(): Promise<LockResult>;
     /** "Set up later". */
