@@ -1,0 +1,35 @@
+/*
+ * NutriGuard design tokens: the single source of truth for colors, type, radii and shadows.
+ * `:root` applies them in extension pages (popup); `:host` applies them inside every
+ * shadow-root UI injected into Instagram / LinkedIn.
+ */
+:root,
+:host {
+  --ng-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --ng-bg: #0f172a;
+  --ng-bg-translucent: rgb(15 23 42 / 0.92);
+  --ng-scrim: rgb(15 23 42 / 0.35);
+  --ng-surface: #1e293b;
+  --ng-text: #f8fafc;
+  --ng-text-soft: #cbd5e1;
+  --ng-muted: #94a3b8;
+  --ng-border: rgb(255 255 255 / 0.12);
+  --ng-border-strong: rgb(255 255 255 / 0.2);
+  --ng-hover: rgb(255 255 255 / 0.08);
+
+  --ng-brand: #22c55e;
+  --ng-brand-alt: #0ea5e9;
+  --ng-brand-text: #052e16;
+
+  --ng-health-poor: #ef4444;
+  --ng-health-fair: #f59e0b;
+  --ng-health-good: #22c55e;
+
+  --ng-radius-sm: 10px;
+  --ng-radius-lg: 16px;
+  --ng-radius-pill: 999px;
+
+  --ng-shadow-sm: 0 8px 24px rgb(0 0 0 / 0.35);
+  --ng-shadow-lg: 0 20px 50px rgb(0 0 0 / 0.45);
+}

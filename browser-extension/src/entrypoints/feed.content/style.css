@@ -1,0 +1,12 @@
+/* Global page styles injected by the feed content script. Overlay UI lives in shadow roots. */
+
+[data-nutriguard='blocked'] {
+  overflow: clip !important;
+}
+
+/* Blur targets are marked by FeedGuard (it skips `display: contents` wrappers). */
+[data-nutriguard='blocked'] [data-nutriguard-blur] {
+  filter: blur(32px) saturate(0.6) !important;
+  pointer-events: none !important;
+  user-select: none !important;
+}
