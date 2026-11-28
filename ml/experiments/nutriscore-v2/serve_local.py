@@ -1,0 +1,444 @@
+"""Local Offline Inference Bridge for NutriGuard (127.0.0.1:8787).
+
+Security & Reliability Guardrails:
+  - Binds strictly to 127.0.0.1 (never 0.0.0.0)
+  - Strict CORS origin allowlist (no wildcard `*`) + LNA Private-Network header
+  - Top-level `"think": false` and `"keep_alive": -1` for Ollama (prevents Qwen3 <think> bomb)
+  - Perception-level LRU cache so user diet changes re-apply in <0.1ms with zero re-inference
+  - Live `/admin/model` hot-swap between heuristic, base SLM, and Distil Labs variants
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import re
+import sys
+import time
+from collections import OrderedDict
+from pathlib import Path
+from typing import Any
+
+import httpx
+import yaml
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, ConfigDict, Field
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+from heuristics import heuristic_dev_classifier, regex_baseline
+from policy_engine import DIET_PRESETS, apply_policy
+from prompt_format import (
+    SYSTEM_PROMPT,
+    format_post_prompt,
+    load_verdict_schema,
+    validate_perception,
+)
+
+REGISTRY_PATH = HERE / "models" / "registry.yaml"
+THINK_TAG_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+JSON_OBJ_RE = re.compile(r"\{[^{}]*\}")
+
+
+class PostSignalModel(BaseModel):
+    """Accepts both canonical `shared/contracts.ts` PostSignal AND `browser-extension` PostSignal."""
+
+    model_config = ConfigDict(extra="ignore")
+    postId: str | None = Field(default=None, max_length=256)
+    platform: str = "other"
+    kind: str | None = None
+    url: str | None = None
+    author: str | None = Field(default="unknown", max_length=200)
+    text: str | None = Field(default=None, max_length=8000)
+    caption: str | None = Field(default=None, max_length=8000)
+    altText: str | list[str] | None = None
+    metadataSummary: str | None = Field(default="", max_length=2000)
+    mediaType: str | None = None
+    isSponsored: bool | None = False
+    extractedAt: str | None = None
+
+    def to_canonical_dict(self) -> dict[str, Any]:
+        merged_text = (self.text if self.text is not None else self.caption) or ""
+        if isinstance(self.altText, list):
+            merged_alt = " | ".join(s.strip() for s in self.altText if isinstance(s, str) and s.strip())
+        else:
+            merged_alt = (self.altText or "").strip()
+
+        media = self.mediaType
+        if not media:
+            if self.kind == "reel":
+                media = "video"
+            elif merged_alt:
+                media = "image"
+            else:
+                media = "text"
+
+        norm_author = (self.author or "unknown").strip() or "unknown"
+        post_dict: dict[str, Any] = {
+            "postId": (self.postId or "").strip(),
+            "platform": self.platform,
+            "url": self.url,
+            "author": norm_author,
+            "text": merged_text,
+            "altText": merged_alt[:4000],
+            "metadataSummary": (self.metadataSummary or "").strip(),
+            "mediaType": media,
+            "isSponsored": bool(self.isSponsored),
+            "extractedAt": self.extractedAt,
+        }
+        if not post_dict["postId"]:
+            post_dict["postId"] = f"auto-{compute_post_hash(post_dict)}"
+        return post_dict
+
+
+class ClassifyRequestModel(BaseModel):
+    """Accepts either `{ post, diet, modelOverride }` OR a flat browser-extension PostSignal."""
+
+    model_config = ConfigDict(extra="ignore")
+    post: PostSignalModel | None = None
+    diet: dict[str, Any] | None = None
+    modelOverride: str | None = None
+    # Flat PostSignal fields for direct browser-extension/src/core/types.ts compatibility
+    postId: str | None = None
+    platform: str | None = None
+    kind: str | None = None
+    url: str | None = None
+    author: str | None = None
+    text: str | None = None
+    caption: str | None = None
+    altText: str | list[str] | None = None
+    metadataSummary: str | None = None
+    mediaType: str | None = None
+    isSponsored: bool | None = None
+
+    def resolve_post(self) -> dict[str, Any]:
+        if self.post is not None:
+            return self.post.to_canonical_dict()
+        if self.platform is None and self.text is None and self.caption is None and self.altText is None:
+            raise HTTPException(status_code=422, detail="Request must include 'post' or flat PostSignal fields.")
+        flat = PostSignalModel(
+            postId=self.postId,
+            platform=self.platform or "other",
+            kind=self.kind,
+            url=self.url,
+            author=self.author,
+            text=self.text,
+            caption=self.caption,
+            altText=self.altText,
+            metadataSummary=self.metadataSummary,
+            mediaType=self.mediaType,
+            isSponsored=self.isSponsored,
+        )
+        return flat.to_canonical_dict()
+
+
+class ModelSwitchModel(BaseModel):
+    modelId: str = Field(min_length=1, max_length=128)
+
+
+def load_registry() -> dict[str, Any]:
+    return yaml.safe_load(REGISTRY_PATH.read_text(encoding="utf-8"))
+
+
+def compute_post_hash(post_dict: dict[str, Any]) -> str:
+    payload = "|".join(
+        [
+            str(post_dict.get("platform", "")),
+            str(post_dict.get("author", "")),
+            str(post_dict.get("text", "")),
+            str(post_dict.get("altText", "")),
+            str(post_dict.get("metadataSummary", "")),
+            "1" if post_dict.get("isSponsored") else "0",
+        ]
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:24]
+
+
+def parse_slm_output(raw_text: str) -> tuple[dict[str, Any] | None, bool, bool]:
+    """Parse raw SLM output. Returns (perception_or_none, json_valid, think_leaked)."""
+    think_leaked = "<think>" in raw_text.lower() or "</think>" in raw_text.lower()
+    cleaned = THINK_TAG_RE.sub("", raw_text).strip()
+    candidate: str | None = cleaned
+    try:
+        parsed = json.loads(candidate)
+    except json.JSONDecodeError:
+        match = JSON_OBJ_RE.search(cleaned)
+        if not match:
+            return None, False, think_leaked
+        try:
+            parsed = json.loads(match.group(0))
+        except json.JSONDecodeError:
+            return None, False, think_leaked
+
+    ok, _ = validate_perception(parsed)
+    if not ok:
+        return None, False, think_leaked
+    return parsed, True, think_leaked
+
+
+def infer_via_ollama(
+    post_dict: dict[str, Any],
+    profile: dict[str, Any],
+    *,
+    use_schema_grammar: bool = True,
+    timeout_s: float = 15.0,
+) -> tuple[dict[str, Any], int, bool, bool, str]:
+    """Call local Ollama `/api/chat` with top-level `think: false` and `keep_alive: -1`."""
+    base_url = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+    body: dict[str, Any] = {
+        "model": profile["ollama_model"],
+        "stream": False,
+        "think": bool(profile.get("think", False)),
+        "keep_alive": -1,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": format_post_prompt(post_dict)},
+        ],
+        "options": {
+            "temperature": float(profile.get("temperature", 0.0)),
+            "num_ctx": 1024,
+            "num_predict": int(profile.get("max_tokens", 48)),
+        },
+    }
+    if use_schema_grammar:
+        body["format"] = load_verdict_schema()
+
+    with httpx.Client(timeout=timeout_s) as client:
+        resp = client.post(f"{base_url}/api/chat", json=body)
+        resp.raise_for_status()
+        data = resp.json()
+
+    raw_text = str(data.get("message", {}).get("content", ""))
+    parsed, valid, think_leaked = parse_slm_output(raw_text)
+
+    # Extract calibrated confidence from logprobs if Ollama returned them
+    confidence = 90 if valid else 50
+    logprobs = data.get("logprobs")
+    if isinstance(logprobs, list) and logprobs:
+        vals = [float(item["logprob"]) for item in logprobs if isinstance(item, dict) and "logprob" in item]
+        if vals:
+            mean_lp = sum(vals) / len(vals)
+            confidence = max(1, min(99, int(round(math.exp(mean_lp) * 100))))
+
+    if parsed is None:
+        parsed = {"grade": "B", "flag": "benign", "sev": 0, "sub": "none"}
+    return parsed, confidence, valid, think_leaked, raw_text
+
+
+def infer_via_llama_server(
+    post_dict: dict[str, Any],
+    profile: dict[str, Any],
+    *,
+    use_schema_grammar: bool = True,
+    timeout_s: float = 15.0,
+) -> tuple[dict[str, Any], int, bool, bool, str]:
+    """Call local `llama-server` OpenAI-compatible endpoint."""
+    base_url = os.environ.get("LLAMA_SERVER_URL", "http://127.0.0.1:8080").rstrip("/")
+    body: dict[str, Any] = {
+        "model": profile.get("llama_model", "local"),
+        "temperature": float(profile.get("temperature", 0.0)),
+        "max_tokens": int(profile.get("max_tokens", 48)),
+        "logprobs": True,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": format_post_prompt(post_dict)},
+        ],
+    }
+    if use_schema_grammar:
+        body["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "SlmPerception",
+                "strict": True,
+                "schema": load_verdict_schema(),
+            },
+        }
+
+    with httpx.Client(timeout=timeout_s) as client:
+        resp = client.post(f"{base_url}/v1/chat/completions", json=body)
+        resp.raise_for_status()
+        data = resp.json()
+
+    choice = (data.get("choices") or [{}])[0]
+    raw_text = str(choice.get("message", {}).get("content", ""))
+    parsed, valid, think_leaked = parse_slm_output(raw_text)
+
+    confidence = 91 if valid else 50
+    lp_content = (choice.get("logprobs") or {}).get("content")
+    if isinstance(lp_content, list) and lp_content:
+        vals = [float(t["logprob"]) for t in lp_content if isinstance(t, dict) and "logprob" in t]
+        if vals:
+            confidence = max(1, min(99, int(round(math.exp(sum(vals) / len(vals)) * 100))))
+
+    if parsed is None:
+        parsed = {"grade": "B", "flag": "benign", "sev": 0, "sub": "none"}
+    return parsed, confidence, valid, think_leaked, raw_text
+
+
+class BridgeState:
+    def __init__(self, max_cache: int = 2048) -> None:
+        self.registry = load_registry()
+        env_model = os.environ.get("NUTRIGUARD_MODEL", "").strip()
+        default_model = self.registry.get("default_model", "heuristic-dev")
+        self.active_model = env_model if env_model in self.registry["models"] else default_model
+        self.max_cache = max_cache
+        self.cache: OrderedDict[str, tuple[dict[str, Any], int]] = OrderedDict()
+
+    def get_profile(self, model_id: str) -> dict[str, Any]:
+        models = self.registry["models"]
+        if model_id not in models:
+            raise HTTPException(status_code=404, detail=f"Unknown modelId: {model_id}")
+        return models[model_id]
+
+    def cache_get(self, key: str) -> tuple[dict[str, Any], int] | None:
+        if key not in self.cache:
+            return None
+        self.cache.move_to_end(key)
+        return self.cache[key]
+
+    def cache_set(self, key: str, value: tuple[dict[str, Any], int]) -> None:
+        self.cache[key] = value
+        self.cache.move_to_end(key)
+        while len(self.cache) > self.max_cache:
+            self.cache.popitem(last=False)
+
+
+state = BridgeState()
+
+app = FastAPI(title="NutriGuard Local Offline Inference Bridge", version="1.0.0")
+
+# Aikido-safe explicit origin allowlist (never wildcard `*`)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^(chrome-extension://[a-p]{32}|http://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?)$",
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
+
+
+@app.middleware("http")
+async def add_private_network_header(request: Request, call_next: Any) -> Any:
+    response = await call_next(request)
+    response.headers["Access-Control-Allow-Private-Network"] = "true"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@app.get("/health")
+def health() -> dict[str, Any]:
+    profile = state.get_profile(state.active_model)
+    return {
+        "status": "ok",
+        "activeModel": state.active_model,
+        "backend": profile["backend"],
+        "availableModels": list(state.registry["models"].keys()),
+        "cacheSize": len(state.cache),
+        "offline": True,
+    }
+
+
+@app.get("/presets")
+def presets() -> dict[str, Any]:
+    return {"presets": DIET_PRESETS}
+
+
+@app.post("/admin/model")
+def switch_model(req: ModelSwitchModel) -> dict[str, Any]:
+    _ = state.get_profile(req.modelId)
+    state.active_model = req.modelId
+    state.cache.clear()
+    return {"activeModel": state.active_model, "cacheCleared": True}
+
+
+@app.post("/admin/cache/clear")
+def clear_cache() -> dict[str, Any]:
+    state.cache.clear()
+    return {"cacheCleared": True, "cacheSize": 0}
+
+
+def _format_classify_response(verdict: dict[str, Any], perception: dict[str, Any]) -> dict[str, Any]:
+    """Return canonical `{ verdict, perception }` plus top-level fields matching browser-extension Verdict."""
+    return {
+        "verdict": verdict,
+        "perception": perception,
+        "action": verdict["action"],
+        "grade": verdict["grade"],
+        "flags": verdict["flags"],
+        "legacyFlags": verdict["legacyFlags"],
+        "reason": verdict["reason"],
+        "healthScore": verdict["healthScore"],
+    }
+
+
+@app.post("/classify")
+def classify(req: ClassifyRequestModel) -> dict[str, Any]:
+    model_id = req.modelOverride or state.active_model
+    profile = state.get_profile(model_id)
+    post_dict = req.resolve_post()
+    cache_key = f"{model_id}:{compute_post_hash(post_dict)}"
+
+    t0 = time.perf_counter()
+    cached = state.cache_get(cache_key)
+    if cached is not None:
+        perception, confidence = cached
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        verdict = apply_policy(
+            perception,
+            author=post_dict["author"],
+            confidence=confidence,
+            model_id=model_id,
+            inference_ms=elapsed_ms,
+            cache_hit=True,
+            diet_override=req.diet,
+        )
+        return _format_classify_response(verdict, perception)
+
+    backend = profile["backend"]
+    if backend == "heuristic":
+        perception, confidence = heuristic_dev_classifier(post_dict)
+    elif backend == "regex":
+        perception, confidence = regex_baseline(post_dict)
+    elif backend == "ollama":
+        try:
+            perception, confidence, _, _, _ = infer_via_ollama(post_dict, profile)
+        except Exception as exc:
+            # Fail-safe local fallback if Ollama daemon is restarting
+            perception, confidence = heuristic_dev_classifier(post_dict)
+            model_id = f"{model_id}:fallback"
+            _ = exc
+    elif backend == "llama_server":
+        try:
+            perception, confidence, _, _, _ = infer_via_llama_server(post_dict, profile)
+        except Exception:
+            perception, confidence = heuristic_dev_classifier(post_dict)
+            model_id = f"{model_id}:fallback"
+    else:
+        raise HTTPException(status_code=500, detail=f"Unsupported backend: {backend}")
+
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    state.cache_set(cache_key, (perception, confidence))
+    verdict = apply_policy(
+        perception,
+        author=post_dict["author"],
+        confidence=confidence,
+        model_id=model_id,
+        inference_ms=elapsed_ms,
+        cache_hit=False,
+        diet_override=req.diet,
+    )
+    return _format_classify_response(verdict, perception)
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    host = os.environ.get("NUTRIGUARD_BRIDGE_HOST", "127.0.0.1")
+    if host not in ("127.0.0.1", "localhost"):
+        raise ValueError("Refusing to bind local bridge outside loopback (127.0.0.1).")
+    port = int(os.environ.get("NUTRIGUARD_BRIDGE_PORT", "8787"))
+    uvicorn.run(app, host=host, port=port, log_level="info")

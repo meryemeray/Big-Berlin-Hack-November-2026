@@ -1,0 +1,320 @@
+/*
+ * The glass surface (.veil) catches clicks over the blocked area so nothing behind the
+ * blur can be triggered; the host itself is pointer-events: none, so outside the blocked
+ * area (e.g. beside a reel) the page is untouched. Wheel scrolling passes through.
+ */
+:host {
+  all: initial;
+  position: absolute;
+  inset: 0;
+  z-index: 2147483000;
+  display: block;
+  pointer-events: none;
+  font-family: var(--ng-font);
+  color: var(--ng-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- The glass surface: the whole blocked area ------------------------- */
+
+.veil {
+  --mx: 50%;
+  --my: 40%;
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: inherit;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 55%, var(--ng-surface-scrim), transparent 75%),
+    var(--ng-veil);
+  pointer-events: auto;
+  cursor: default;
+}
+
+/* A soft, wide light that follows the pointer. Deliberately faint. */
+.veil::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    520px circle at var(--mx) var(--my),
+    var(--ng-surface-specular),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 700ms ease;
+  pointer-events: none;
+}
+
+.veil.is-active::before {
+  opacity: 1;
+}
+
+/* ---- Text, straight on the surface ------------------------------------ */
+
+.content {
+  --accent: var(--ng-health-poor);
+  --px: 0px;
+  --py: 0px;
+
+  width: min(300px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  text-shadow: var(--ng-text-shadow);
+  transform: translate(var(--px), var(--py));
+  transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+
+.content.band-fair {
+  --accent: var(--ng-health-fair);
+}
+
+.content.band-good {
+  --accent: var(--ng-health-good);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon {
+  flex: none;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--ng-button-border);
+  background: var(--ng-button-bg);
+  backdrop-filter: blur(12px);
+  fill: none;
+  stroke: var(--ng-text);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.brand {
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--ng-muted);
+}
+
+.reason {
+  margin: 0;
+  max-width: 280px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ng-text-soft);
+}
+
+.health {
+  width: 220px;
+}
+
+.health-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+
+.health-label {
+  color: var(--ng-muted);
+}
+
+.health-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ng-text);
+  white-space: nowrap;
+}
+
+.meter {
+  height: 4px;
+  border-radius: var(--ng-radius-pill);
+  background: var(--ng-track);
+  overflow: hidden;
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 9px 3px 7px;
+  border-radius: var(--ng-radius-pill);
+  background: var(--ng-chip-bg);
+  backdrop-filter: blur(12px);
+  color: var(--ng-text-soft);
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+.flag::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.reveal {
+  margin-top: 4px;
+  padding: 8px 18px;
+  border: 1px solid var(--ng-button-border);
+  border-radius: var(--ng-radius-pill);
+  background: var(--ng-button-bg);
+  backdrop-filter: blur(14px);
+  color: var(--ng-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: none;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    background 200ms ease,
+    transform 200ms ease;
+}
+
+.reveal:hover {
+  background: var(--ng-button-hover);
+}
+
+.reveal:active {
+  transform: scale(0.97);
+}
+
+.reveal:focus-visible {
+  outline: 2px solid var(--ng-text);
+  outline-offset: 2px;
+}
+
+/* ---- Reel: a rounded, frosted pane fitted to the video ----------------- */
+
+:host([data-layout='reel']) .veil {
+  backdrop-filter: blur(24px) saturate(1.2);
+}
+
+/* ---- Strip: compact arrangement on a collapsed feed post --------------- */
+
+:host([data-layout='strip']) .veil {
+  /* Leave the author row (kept as an outline) visible above the text. */
+  padding: 50px 16px 26px;
+}
+
+:host([data-layout='strip']) .content {
+  width: min(440px, 100%);
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    'head head'
+    'reason reason'
+    'health flags'
+    'reveal reveal';
+  justify-content: center;
+  justify-items: center;
+  align-items: end;
+  column-gap: 14px;
+  row-gap: 7px;
+}
+
+:host([data-layout='strip']) .head {
+  grid-area: head;
+  flex-direction: row;
+  gap: 8px;
+}
+
+:host([data-layout='strip']) .icon {
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+}
+
+:host([data-layout='strip']) .heading {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+:host([data-layout='strip']) .title {
+  font-size: 15px;
+}
+
+:host([data-layout='strip']) .brand {
+  margin: 0;
+}
+
+:host([data-layout='strip']) .reason {
+  grid-area: reason;
+  max-width: 400px;
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+:host([data-layout='strip']) .health {
+  grid-area: health;
+  width: 210px;
+}
+
+:host([data-layout='strip']) .flags {
+  grid-area: flags;
+}
+
+:host([data-layout='strip']) .reveal {
+  grid-area: reveal;
+  margin-top: 3px;
+  padding: 6px 14px;
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content {
+    transform: none;
+    transition: none;
+  }
+}

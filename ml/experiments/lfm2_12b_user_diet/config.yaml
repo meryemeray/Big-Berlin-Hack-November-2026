@@ -1,0 +1,12 @@
+# Experiment 3: LFM2-1.2B Policy-Conditioned User-Diet SLM
+project: nutriguard-lfm2-1.2b-user-diet
+student_model: LFM2-1.2B
+task: structured_generation
+train_file: ./train_counterfactual.jsonl
+val_file: ../../distil-content-guard/data/distil_upload/test.jsonl
+job_description: ../../distil-content-guard/job_description.json
+epochs: 3
+quantization: Q4_K_M
+hypothesis: >
+  Prepends natural-language USER_DIET preferences (e.g., "strict ED recovery; allow finance;
+  mute F1 spoilers") using counterfactual pairs so one offline model adapts to arbitrary user diets.

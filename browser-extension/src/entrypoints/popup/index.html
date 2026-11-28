@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NutriGuard</title>
+  </head>
+  <body>
+    <main class="popup">
+      <header>
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>NutriGuard</h1>
+          <p class="subtitle">On-device feed guard</p>
+        </div>
+      </header>
+
+      <p id="status" class="status">Checking this tab…</p>
+
+      <dl id="stats" class="stats" hidden>
+        <div>
+          <dt>Blocked</dt>
+          <dd id="blocked-count">0</dd>
+        </div>
+        <div>
+          <dt id="seen-label">Posts seen</dt>
+          <dd id="seen-count">0</dd>
+        </div>
+      </dl>
+
+      <p id="mode" class="mode"></p>
+
+      <footer>Supports Instagram posts &amp; reels and LinkedIn posts.</footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

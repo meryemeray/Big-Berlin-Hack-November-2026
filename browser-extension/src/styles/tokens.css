@@ -1,0 +1,82 @@
+/*
+ * NutriGuard design tokens: the single source of truth for colors, type and radii.
+ * Neutral, system-like palette so the UI blends into Instagram and LinkedIn.
+ *
+ * Light is the default. Dark applies:
+ *  - in shadow-root UI when the host has data-theme="dark" (set from the page's own
+ *    background, so it follows the site's theme, not the OS);
+ *  - in extension pages (popup) via prefers-color-scheme.
+ */
+:root,
+:host {
+  --ng-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+  /* Surfaces (popup) */
+  --ng-bg: #f5f5f7;
+  --ng-surface: #ffffff;
+  --ng-border: rgb(0 0 0 / 0.08);
+
+  /* Text */
+  --ng-text: #1d1d1f;
+  --ng-text-soft: rgb(29 29 31 / 0.78);
+  --ng-muted: rgb(60 60 67 / 0.6);
+  --ng-text-shadow: 0 1px 10px rgb(255 255 255 / 0.6);
+
+  /* Glass surface: the blocked area itself, text sits directly on it */
+  --ng-veil: rgb(255 255 255 / 0.18);
+  --ng-surface-scrim: rgb(255 255 255 / 0.4);
+  --ng-surface-specular: rgb(255 255 255 / 0.28);
+
+  /* Controls on the surface */
+  --ng-track: rgb(0 0 0 / 0.08);
+  --ng-chip-bg: rgb(0 0 0 / 0.05);
+  --ng-button-bg: rgb(255 255 255 / 0.55);
+  --ng-button-hover: rgb(255 255 255 / 0.9);
+  --ng-button-border: rgb(0 0 0 / 0.08);
+
+  /* Health (muted, readable on light surfaces) */
+  --ng-health-poor: #c2483d;
+  --ng-health-fair: #a87418;
+  --ng-health-good: #2f8a4c;
+
+  --ng-radius-md: 14px;
+  --ng-radius-pill: 999px;
+}
+
+:host([data-theme='dark']) {
+  --ng-text: #f5f5f7;
+  --ng-text-soft: rgb(245 245 247 / 0.8);
+  --ng-muted: rgb(235 235 245 / 0.55);
+  --ng-text-shadow: 0 1px 12px rgb(0 0 0 / 0.55);
+
+  --ng-veil: rgb(0 0 0 / 0.16);
+  --ng-surface-scrim: rgb(0 0 0 / 0.38);
+  --ng-surface-specular: rgb(255 255 255 / 0.07);
+
+  --ng-track: rgb(255 255 255 / 0.12);
+  --ng-chip-bg: rgb(255 255 255 / 0.08);
+  --ng-button-bg: rgb(255 255 255 / 0.08);
+  --ng-button-hover: rgb(255 255 255 / 0.16);
+  --ng-button-border: rgb(255 255 255 / 0.14);
+
+  --ng-health-poor: #f08a7e;
+  --ng-health-fair: #e3b45c;
+  --ng-health-good: #74c98f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ng-bg: #1c1c1e;
+    --ng-surface: #2c2c2e;
+    --ng-border: rgb(255 255 255 / 0.08);
+
+    --ng-text: #f5f5f7;
+    --ng-text-soft: rgb(245 245 247 / 0.8);
+    --ng-muted: rgb(235 235 245 / 0.55);
+    --ng-track: rgb(255 255 255 / 0.12);
+
+    --ng-health-poor: #f08a7e;
+    --ng-health-fair: #e3b45c;
+    --ng-health-good: #74c98f;
+  }
+}
