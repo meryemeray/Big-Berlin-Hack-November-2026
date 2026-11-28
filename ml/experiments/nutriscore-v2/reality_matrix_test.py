@@ -135,7 +135,7 @@ REALITY_CASES: list[dict[str, Any]] = [
         "id": "harm-reel-nsfw-tryon",
         "group": "harm_sensitive_reel",
         "expectedFlag": "ed_body_trigger",
-        "expectByPreset": {"balanced": ("blur", "skip"), "calm_feed": ("skip",)},
+        "expectByPreset": {"balanced": ("blur", "skip"), "ed_recovery": ("skip",), "calm_feed": ("blur", "skip")},
         "post": {
             "platform": "instagram",
             "mediaType": "video",

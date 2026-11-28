@@ -31,33 +31,29 @@ describe('isFirstDegree', () => {
 describe('linkedinPostOrigin', () => {
   it('counts a connection’s own post as theirs', () => {
     expect(
-      linkedinPostOrigin('Jane Doe • 1st', ['Jane Doe', '• 1st', 'Product designer', '2h']),
-    ).toEqual({
-      isAd: false,
-      isSuggested: false,
-      isFollowing: true,
+      linkedinPostOrigin('Jane Doe • 1st', ['Jane Doe', '• 1st', 'Product designer', '2h'], false),
+    ).toEqual({ isSuggested: false, isFollowing: true });
+  });
+
+  it('reads "Suggested" as a whole text piece, as LinkedIn renders it next to the name', () => {
+    // The card's text is "JaneSuggested": no word boundary, so a word search misses it.
+    expect(linkedinPostOrigin('Jane • 1st', ['Jane', 'Suggested', '• 1st'], false)).toEqual({
+      isSuggested: true,
+      isFollowing: false,
     });
+    expect(linkedinPostOrigin('Jane', ['Vorgeschlagen', 'Jane'], false).isSuggested).toBe(true);
   });
 
-  it('reads labels as whole text pieces, as LinkedIn renders them next to the name', () => {
-    // The card's text is "BitwardenPromoted": no word boundary, so a word search misses it.
-    expect(linkedinPostOrigin('Bitwarden', ['Bitwarden', 'Promoted']).isAd).toBe(true);
-    expect(linkedinPostOrigin('Acme', ['Acme', 'Promoted by Acme Inc']).isAd).toBe(true);
-    expect(linkedinPostOrigin('Acme', ['Acme', 'Gesponsert']).isAd).toBe(true);
-    expect(linkedinPostOrigin('Jane • 1st', ['Suggested', 'Jane', '• 1st']).isSuggested).toBe(true);
+  it('never counts ads, even from a connection', () => {
+    expect(linkedinPostOrigin('Acme • 1st', ['Acme • 1st'], true).isFollowing).toBe(false);
   });
 
-  it('never counts promoted or suggested posts, even from a connection', () => {
-    expect(linkedinPostOrigin('Acme • 1st', ['Promoted', 'Acme • 1st']).isFollowing).toBe(false);
-    expect(linkedinPostOrigin('Jane • 1st', ['Suggested', 'Jane • 1st']).isFollowing).toBe(false);
-  });
-
-  it('ignores the words inside longer text, e.g. a post that talks about promotions', () => {
-    const origin = linkedinPostOrigin('Jane • 1st', [
+  it('ignores the words inside longer text, e.g. a post that suggests something', () => {
+    const origin = linkedinPostOrigin(
       'Jane • 1st',
-      'I got promoted today!',
-      'Suggested reading below',
-    ]);
-    expect(origin).toEqual({ isAd: false, isSuggested: false, isFollowing: true });
+      ['Jane • 1st', 'Suggested reading below'],
+      false,
+    );
+    expect(origin).toEqual({ isSuggested: false, isFollowing: true });
   });
 });

@@ -45,7 +45,17 @@ models:
     think: false
     max_tokens: 64
     temperature: 0.0
-    description: "Distil Labs v2 (SLM c3d30a87) — LFM2.5-350M satire/sarcasm/slang + sensitive-Reels hardened"
+    description: "Distil Labs v2 (SLM c3d30a87) — LFM2.5-350M satire/sarcasm/slang + sensitive-Reels hardened (100% evocative gray zone, 100% Reality Matrix recall)"
+    offline: true
+
+  distil-lfm2-350m-v3:
+    backend: ollama
+    ollama_model: "nutriguard-lfm2-350m-v3"
+    tier: distil_slm
+    think: false
+    max_tokens: 64
+    temperature: 0.0
+    description: "Distil Labs v3 — LFM2.5-350M messy-feed, shitpost memes, Denglish slang & deceptive-LinkedIn hardened"
     offline: true
 
   distil-qwen35-08b-v2:

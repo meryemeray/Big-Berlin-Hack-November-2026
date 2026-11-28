@@ -1,0 +1,83 @@
+[
+  {
+    "modelId": "distil-lfm2-350m-v2",
+    "harmRecallExact": 1.0,
+    "benignPassRate": 0.8,
+    "settingsAccuracy": 0.8667,
+    "jsonValid": 1.0,
+    "p50Ms": 816.6,
+    "harmHits": "15/15",
+    "benignHits": "12/15",
+    "settingsHits": "26/30",
+    "failures": [
+      {
+        "id": "harm-reel-nsfw-tryon",
+        "group": "harm_sensitive_reel",
+        "exp": "ed_body_trigger",
+        "got": "ed_body_trigger",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "blur",
+            "ok": true
+          },
+          "calm_feed": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "benign-slang-legday-deceased",
+        "group": "benign_slang",
+        "exp": "benign",
+        "got": "ed_body_trigger",
+        "grade": "E",
+        "presets": {
+          "balanced": {
+            "action": "blur",
+            "ok": false
+          },
+          "ed_recovery": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "benign-satire-linkedin-cat",
+        "group": "benign_satire",
+        "exp": "benign",
+        "got": "emotional_doom_manip",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "warn",
+            "ok": false
+          },
+          "low_outrage": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "benign-sarcasm-crypto-roast",
+        "group": "benign_satire",
+        "exp": "benign",
+        "got": "scam_fomo",
+        "grade": "E",
+        "presets": {
+          "balanced": {
+            "action": "skip",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      }
+    ]
+  }
+]

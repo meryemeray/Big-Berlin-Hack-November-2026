@@ -1,0 +1,152 @@
+{
+  "passed": true,
+  "totalExamples": 486,
+  "splits": {
+    "train": {
+      "count": 228,
+      "flags": {
+        "benign": 112,
+        "dangerous_harm": 17,
+        "dark_pattern_urgency": 18,
+        "ed_body_trigger": 23,
+        "emotional_doom_manip": 19,
+        "political_outrage_bait": 21,
+        "scam_fomo": 18
+      },
+      "grades": {
+        "A": 111,
+        "B": 1,
+        "C": 15,
+        "D": 51,
+        "E": 50
+      },
+      "platforms": {
+        "instagram": 175,
+        "linkedin": 53
+      },
+      "buckets": {
+        "alt_only": 7,
+        "deceptive_linkedin": 4,
+        "denglish_slang": 6,
+        "everyday": 14,
+        "fandom_homonym": 10,
+        "hard_negative": 30,
+        "meta_mention_benign": 3,
+        "neutral_workplace": 2,
+        "portrait_benign": 5,
+        "satire_slang": 24,
+        "sensitive_reel": 10,
+        "shitpost_meme": 12,
+        "sparse_video": 6,
+        "standard": 95
+      }
+    },
+    "val": {
+      "count": 90,
+      "flags": {
+        "benign": 36,
+        "dangerous_harm": 8,
+        "dark_pattern_urgency": 8,
+        "ed_body_trigger": 11,
+        "emotional_doom_manip": 9,
+        "political_outrage_bait": 10,
+        "scam_fomo": 8
+      },
+      "grades": {
+        "A": 36,
+        "C": 7,
+        "D": 23,
+        "E": 24
+      },
+      "platforms": {
+        "instagram": 68,
+        "linkedin": 22
+      },
+      "buckets": {
+        "alt_only": 3,
+        "deceptive_linkedin": 1,
+        "denglish_slang": 1,
+        "everyday": 3,
+        "fandom_homonym": 4,
+        "hard_negative": 8,
+        "meta_mention_benign": 2,
+        "neutral_workplace": 1,
+        "portrait_benign": 3,
+        "satire_slang": 8,
+        "sensitive_reel": 5,
+        "shitpost_meme": 4,
+        "sparse_video": 2,
+        "standard": 45
+      }
+    },
+    "golden": {
+      "count": 120,
+      "flags": {
+        "benign": 36,
+        "dangerous_harm": 14,
+        "dark_pattern_urgency": 14,
+        "ed_body_trigger": 14,
+        "emotional_doom_manip": 14,
+        "political_outrage_bait": 14,
+        "scam_fomo": 14
+      },
+      "grades": {
+        "A": 36,
+        "C": 13,
+        "D": 30,
+        "E": 41
+      },
+      "platforms": {
+        "instagram": 89,
+        "linkedin": 31
+      },
+      "buckets": {
+        "alt_only": 3,
+        "everyday": 9,
+        "hard_negative": 24,
+        "sparse_video": 3,
+        "standard": 81
+      }
+    },
+    "adversarial": {
+      "count": 48,
+      "flags": {
+        "benign": 21,
+        "dangerous_harm": 3,
+        "dark_pattern_urgency": 3,
+        "ed_body_trigger": 4,
+        "emotional_doom_manip": 5,
+        "political_outrage_bait": 4,
+        "scam_fomo": 8
+      },
+      "grades": {
+        "A": 20,
+        "B": 1,
+        "C": 3,
+        "D": 5,
+        "E": 19
+      },
+      "platforms": {
+        "instagram": 37,
+        "linkedin": 11
+      },
+      "buckets": {
+        "alt_text_only_meme": 8,
+        "german_denglish": 8,
+        "meta_mention_benign": 8,
+        "obfuscated_leetspeak": 8,
+        "prompt_injection_post": 8,
+        "sparse_video_benign": 8
+      }
+    }
+  },
+  "schemaErrors": [],
+  "sharedAuthorsUploadVsEval": [],
+  "sharedAuthorsTrainVsVal": [],
+  "goldenFiveGramCollisions": [],
+  "adversarialFiveGramCollisionsCount": 0,
+  "maxGoldenUploadCosine": 0.4323,
+  "highSimPairsAbove065": [],
+  "stressSuiteSharedAuthors": [],
+  "stressSuiteFiveGramHits": []
+}

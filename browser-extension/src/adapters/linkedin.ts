@@ -1,3 +1,4 @@
+import { hasAdLabel } from './ads';
 import { altTexts, outermost, textOf } from './dom';
 import type { FeedAdapter } from './types';
 
@@ -27,6 +28,16 @@ const COMMENTARY_SELECTORS = [
   '.feed-shared-update-v2__description',
 ].join(', ');
 
+/**
+ * Promoted posts carry an icon labelled "Sponsored Content …" (left in English even in the
+ * German UI) next to the "Anzeige" / "Promoted" label.
+ */
+const SPONSORED_MARKER = '[aria-label*="Sponsored Content" i]';
+
+function isLinkedInAd(post: HTMLElement): boolean {
+  return post.querySelector(SPONSORED_MARKER) !== null || hasAdLabel(post);
+}
+
 /** "Jane Doe • 2." / "Jane Doe Verified" → "Jane Doe" */
 function cleanAuthor(raw: string): string {
   return raw.split('•')[0]?.trim() ?? '';
@@ -41,21 +52,25 @@ export function isFirstDegree(actorText: string): boolean {
 }
 
 /**
- * Labels LinkedIn puts at the top of ads and of posts from outside your network. Each sits in
- * its own element, right after the name ("Bitwarden" + "Promoted"), so the card's text reads
- * "BitwardenPromoted": match whole text pieces, not words in the card's text.
+ * The label LinkedIn puts above posts from outside your network. It sits in its own element
+ * next to the name, so the card's text reads "JaneSuggested": match whole text pieces, not
+ * words in the card's text. (Ads are detected by isLinkedInAd.)
  */
-const PROMOTED_RE =
-  /^(?:Promoted|Sponsored|Gesponsert|Anzeige|Sponsoris[ée]|Promocionado)(?:\s+(?:by|von|par|por)\b.*)?$/i;
 const SUGGESTED_RE = /^(?:Suggested|Vorgeschlagen|Sugg[ée]r[ée]|Sugerido)$/i;
-/** The labels only appear among the card's first few text pieces, above the post text. */
+/** The label only appears among the card's first few text pieces, above the post text. */
 const HEADER_TEXT_PIECES = 40;
 
-/** What the top of a feed card says about whose post it is. */
-export function linkedinPostOrigin(actorText: string, headerPieces: readonly string[]) {
-  const isAd = headerPieces.some((piece) => PROMOTED_RE.test(piece));
+/**
+ * Whose post this is. A connection's own post counts as theirs; an ad or a suggested post
+ * never does, even from a connection.
+ */
+export function linkedinPostOrigin(
+  actorText: string,
+  headerPieces: readonly string[],
+  isAd: boolean,
+) {
   const isSuggested = headerPieces.some((piece) => SUGGESTED_RE.test(piece));
-  return { isAd, isSuggested, isFollowing: isFirstDegree(actorText) && !isAd && !isSuggested };
+  return { isSuggested, isFollowing: isFirstDegree(actorText) && !isAd && !isSuggested };
 }
 
 /**
@@ -72,7 +87,7 @@ function actorOf(post: HTMLElement): Element | null {
   );
 }
 
-/** The card's first non-empty text pieces, each trimmed ("Promoted", "Jane Doe", "• 2nd"…). */
+/** The card's first non-empty text pieces, each trimmed ("Suggested", "Jane Doe", "• 2nd"…). */
 function headerPieces(post: HTMLElement): string[] {
   const pieces: string[] = [];
   const walker = document.createTreeWalker(post, NodeFilter.SHOW_TEXT);
@@ -111,10 +126,12 @@ export const linkedinAdapter: FeedAdapter = {
     const actor = actorOf(post);
     const actorText = textOf(actor, 120);
     const author = cleanAuthor(actorText);
+    const isAd = isLinkedInAd(post);
     // Older markup keeps the degree next to the name instead of inside the link.
     const origin = linkedinPostOrigin(
       `${actorText} ${textOf(actor?.parentElement, 160)}`,
       headerPieces(post),
+      isAd,
     );
     return {
       platform: 'linkedin',
@@ -122,10 +139,12 @@ export const linkedinAdapter: FeedAdapter = {
       author: author || null,
       caption: textOf(post.querySelector(COMMENTARY_SELECTORS)),
       altText: altTexts(post),
-      isSponsored: origin.isAd,
-      isAd: origin.isAd,
+      isSponsored: isAd,
+      isAd,
       isSuggested: origin.isSuggested,
       isFollowing: origin.isFollowing,
     };
   },
+
+  isAd: isLinkedInAd,
 };

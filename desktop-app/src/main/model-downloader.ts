@@ -5,12 +5,12 @@ import { join } from 'node:path';
 import type { ModelDownloadProgress, Result } from '../core/api.ts';
 import { FINE_TUNED_MODEL_ID } from '../core/models.ts';
 
-export const FINE_TUNED_OLLAMA_MODEL = 'nutriguard-lfm2-350m-v1';
-export const FINE_TUNED_GGUF_FILENAME = 'nutriguard-lfm25-350m-v1-q4_k_m.gguf';
+export const FINE_TUNED_OLLAMA_MODEL = 'nutriguard-lfm2-350m-v2';
+export const FINE_TUNED_GGUF_FILENAME = 'nutriguard-lfm25-350m-v2-q4_k_m.gguf';
 
 /** Hardcoded official release artifact; never accepts a user-supplied URL (0 SSRF risk). */
 export const FINE_TUNED_MODEL_URL =
-  'https://github.com/meryemeray/Big-Berlin-Hack-November-2026/releases/download/v0.1-lfm25-350m/nutriguard-lfm25-350m-v1-q4_k_m.gguf';
+  'https://github.com/meryemeray/Big-Berlin-Hack-November-2026/releases/download/v0.2-lfm25-350m/nutriguard-lfm25-350m-v2-q4_k_m.gguf';
 
 /** Only GitHub and its official release-asset CDN hosts are permitted during redirects. */
 const ALLOWED_DOWNLOAD_HOSTS = new Set([

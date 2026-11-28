@@ -1,11 +1,11 @@
-# Download our post-trained Distil Labs LFM2.5-350M (229 MB Q4_K_M GGUF) from GitHub Releases
-# and register it directly into local Ollama as `nutriguard-lfm2-350m-v1`.
+# Download our post-trained Distil Labs LFM2.5-350M v2 (219 MB Q4_K_M GGUF) from GitHub Releases
+# and register it directly into local Ollama as `nutriguard-lfm2-350m-v2`.
 $ErrorActionPreference = "Stop"
 
 $Repo = if ($env:NUTRIGUARD_GH_REPO) { $env:NUTRIGUARD_GH_REPO } else { "meryemeray/Big-Berlin-Hack-November-2026" }
-$Tag = if ($env:NUTRIGUARD_RELEASE_TAG) { $env:NUTRIGUARD_RELEASE_TAG } else { "v0.1-lfm25-350m" }
-$Asset = "nutriguard-lfm25-350m-v1-q4_k_m.gguf"
-$ModelName = "nutriguard-lfm2-350m-v1"
+$Tag = if ($env:NUTRIGUARD_RELEASE_TAG) { $env:NUTRIGUARD_RELEASE_TAG } else { "v0.2-lfm25-350m" }
+$Asset = "nutriguard-lfm25-350m-v2-q4_k_m.gguf"
+$ModelName = "nutriguard-lfm2-350m-v2"
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $OutDir = Join-Path $RepoRoot "ml\experiments\nutriscore-v2\slm-artifact"
@@ -29,4 +29,4 @@ try {
 }
 
 Write-Host "[NutriGuard] Ready! Start bridge with:" -ForegroundColor Green
-Write-Host '  $env:NUTRIGUARD_MODEL = "distil-lfm2-350m-v1"; python ml/experiments/nutriscore-v2/serve_local.py' -ForegroundColor Green
+Write-Host '  $env:NUTRIGUARD_MODEL = "distil-lfm2-350m-v2"; python ml/experiments/nutriscore-v2/serve_local.py' -ForegroundColor Green

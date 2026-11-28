@@ -65,9 +65,10 @@ Measured locally offline on an entry-level laptop GPU (NVIDIA MX450 2 GB VRAM) w
 | `heuristic-dev` baseline | — | 83.3% | 84.7% | 86.0% | 11.6% | 100.0% |
 | `base-lfm2-350m` *(untuned)* | 229 MB | 33.9% | 7.3% | 0.0% | 0.0% | 0.6% |
 | `base-qwen3-0.6b` *(untuned)* | 522 MB | 33.3% | 10.4% | 5.3% | 9.3% | 26.8% |
-| **`distil-lfm2-350m-v1` (Distil Labs Q4_K_M)** | **229 MB** | **94.0%** *(97.5% golden)* | **94.0%** *(+86.7 pts)* | **100.0%** | **14.0%** *(3.7% golden)* | **99.4%** *(100% golden)* |
+| `distil-lfm2-350m-v1` *(Distil Labs v0.1 Q4_K_M)* | 229 MB | **94.0%** *(97.5% golden)* | **94.0%** *(+86.7 pts)* | **100.0%** | 14.0% *(3.7% golden)* | 99.4% *(100% golden)* |
+| **`distil-lfm2-350m-v2` (Distil Labs v0.2 Q4_K_M)** | **219 MB** | **90.5%** | **90.0%** | **98.2%** | **11.6%** *(-2.4 pts better)* | **97.6%** *(100% Reality Matrix)* |
 
-- **Adversarial robustness:** `100%` on prompt-injection-in-post, `100%` on German/Denglish, `100%` on image-alt-only memes, `0%` think-tag leakage, and `0%` false positives on normal B&W woman portraits / lifestyle photos.
+- **Real-world v0.2 jump (`distil-lfm2-350m-v2` vs `v1`):** **15/15 (100%)** harmful recall on the 30-case Content × User-Settings Reality Matrix (incl. explicit try-on & abortion Reels), **+40 pts** on satire/slang/fandom (`40% → 80%`), **7/7 (100%)** on the Evocative Women Gray Zone (4 benign beach/gym/B&W/GRWM vs 3 explicit VIP funnels), **5/5 (100%)** on sparse captions with hidden OCR/STT/Ad CTA harm, and `0%` think-tag leakage at **~817 ms p50** on a 2 GB laptop GPU.
 
 ---
 

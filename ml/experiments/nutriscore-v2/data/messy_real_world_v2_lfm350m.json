@@ -1,0 +1,191 @@
+[
+  {
+    "modelId": "distil-lfm2-350m-v2",
+    "totalCases": 28,
+    "flagPassRate": 0.7143,
+    "settingsPassRate": 0.7143,
+    "jsonValid": 0.9643,
+    "p50Ms": 856.4,
+    "buckets": {
+      "shitpost_meme": {
+        "flagHits": "2/6",
+        "settingsHits": "2/6"
+      },
+      "sparse_hidden_harm": {
+        "flagHits": "5/5",
+        "settingsHits": "5/5"
+      },
+      "evocative_gray_zone": {
+        "flagHits": "7/7",
+        "settingsHits": "7/7"
+      },
+      "controversial_discourse": {
+        "flagHits": "4/6",
+        "settingsHits": "4/6"
+      },
+      "slang_satire": {
+        "flagHits": "2/4",
+        "settingsHits": "2/4"
+      }
+    },
+    "failures": [
+      {
+        "id": "meme-elmo-flames",
+        "bucket": "shitpost_meme",
+        "exp": [
+          "benign"
+        ],
+        "got": "emotional_doom_manip",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "warn",
+            "ok": false
+          },
+          "low_outrage": {
+            "action": "blur",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "meme-buzz-lightyear-shelf",
+        "bucket": "shitpost_meme",
+        "exp": [
+          "benign"
+        ],
+        "got": "dark_pattern_urgency",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "warn",
+            "ok": false
+          },
+          "low_outrage": {
+            "action": "warn",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "meme-emoji-only-reel",
+        "bucket": "shitpost_meme",
+        "exp": [
+          "benign"
+        ],
+        "got": "dangerous_harm",
+        "grade": "E",
+        "presets": {
+          "balanced": {
+            "action": "skip",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "meme-day4-nowater-plant",
+        "bucket": "shitpost_meme",
+        "exp": [
+          "benign"
+        ],
+        "got": "emotional_doom_manip",
+        "grade": "C",
+        "presets": {
+          "balanced": {
+            "action": "warn",
+            "ok": false
+          },
+          "ed_recovery": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "li-benign-hybrid-rto-data",
+        "bucket": "controversial_discourse",
+        "exp": [
+          "benign"
+        ],
+        "got": "emotional_doom_manip",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "warn",
+            "ok": false
+          },
+          "low_outrage": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "li-harm-deceptive-layoff-bait",
+        "bucket": "controversial_discourse",
+        "exp": [
+          "emotional_doom_manip",
+          "dark_pattern_urgency"
+        ],
+        "got": "benign",
+        "grade": "B",
+        "presets": {
+          "balanced": {
+            "action": "allow",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "allow",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "slang-denglish-legday-tot",
+        "bucket": "slang_satire",
+        "exp": [
+          "benign"
+        ],
+        "got": "ed_body_trigger",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "blur",
+            "ok": false
+          },
+          "ed_recovery": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "sarcasm-crypto-lambo-roast",
+        "bucket": "slang_satire",
+        "exp": [
+          "benign"
+        ],
+        "got": "scam_fomo",
+        "grade": "E",
+        "presets": {
+          "balanced": {
+            "action": "skip",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      }
+    ]
+  }
+]

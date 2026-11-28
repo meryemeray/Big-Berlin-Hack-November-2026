@@ -5,7 +5,7 @@ import { isBlockMode } from '../../core/block-mode';
 import { bridgeClassifier } from '../../core/classifier';
 import { isGuardRequest } from '../../core/messages';
 import { FeedGuard } from '../../guard/feed-guard';
-import { blockModeSetting, readBlockMode } from '../../settings';
+import { blockAdsSetting, blockModeSetting, readBlockAds, readBlockMode } from '../../settings';
 import './style.css';
 
 export default defineContentScript({
@@ -18,7 +18,8 @@ export default defineContentScript({
 
     // Read the mode before the first scan so destroy mode never flashes a blocked post.
     const initialMode = await readBlockMode().catch(() => 'blur' as const);
-    const guard = new FeedGuard(adapter, bridgeClassifier, initialMode);
+    const blockAds = await readBlockAds().catch(() => true);
+    const guard = new FeedGuard(adapter, bridgeClassifier, initialMode, blockAds);
     guard.start(ctx);
 
     // Switching modes in the popup applies to open tabs immediately.
@@ -27,6 +28,10 @@ export default defineContentScript({
         if (isBlockMode(mode)) guard.setMode(mode);
       });
       ctx.onInvalidated(unwatch);
+      const unwatchAds = blockAdsSetting.watch((on) => {
+        if (typeof on === 'boolean') guard.setBlockAds(on);
+      });
+      ctx.onInvalidated(unwatchAds);
     } catch {
       // Storage unavailable; continue guarding with default mode.
     }
