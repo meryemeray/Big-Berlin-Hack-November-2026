@@ -1,6 +1,8 @@
-fastapi==0.163.2
-uvicorn==0.34.0
-pydantic==2.10.4
-httpx==0.28.1
-PyYAML==6.0.2
-starlette>=1.0.1 # transitive dependency pinned by Aikido Autofix to remediate a vulnerability
+fastapi==0.165.0
+# Pinned explicitly: fastapi 0.115.x pulled in starlette 0.41.3 with 7 known vulnerabilities
+# (fixed up to 1.3.1). Keep this >= 1.3.1 when upgrading.
+starlette==1.10.0
+uvicorn==0.55.0
+pydantic==2.14.4
+httpx==0.29.0
+PyYAML==6.0.4

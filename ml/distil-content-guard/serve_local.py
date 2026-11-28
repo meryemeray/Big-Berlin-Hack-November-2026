@@ -30,6 +30,18 @@ OPENAI_API_KEY = os.environ.get("DISTIL_API_KEY", "EMPTY")
 OPENAI_MODEL = os.environ.get("DISTIL_MODEL", "model")
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+
+
+def _require_http_url(name: str, url: str) -> str:
+    """urllib also opens file:// and ftp:// URLs; a model server is only ever http(s)."""
+    scheme = url.split("://", 1)[0].lower() if "://" in url else ""
+    if scheme not in ("http", "https"):
+        raise SystemExit(f"{name} must be an http:// or https:// URL, got {url!r}")
+    return url
+
+
+_require_http_url("DISTIL_BASE_URL", OPENAI_BASE_URL)
+_require_http_url("OLLAMA_URL", OLLAMA_URL)
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "nutriguard")
 
 # Exact system prompt from slm-metadata/model_client.py (matches Distil Labs training)

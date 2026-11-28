@@ -156,7 +156,8 @@ async function requestTranscript(audioUrl: string): Promise<string> {
     const data = (await res.json()) as { text?: unknown };
     const text = typeof data.text === 'string' ? data.text.trim() : '';
     console.info(
-      `[NutriGuard] transcript in ${Date.now() - started} ms:`,
+      '[NutriGuard] transcript in %d ms:',
+      Date.now() - started,
       text ? text.slice(0, 120) : '(no speech)',
     );
     return text;
