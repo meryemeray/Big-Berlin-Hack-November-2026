@@ -34,11 +34,31 @@ async function expectBlocked(post: Locator, kind: 'post' | 'reel', theme: Theme 
   await expect(card.locator('.title')).toHaveCSS('color', TOKENS[theme].text);
   await expect(card.locator('.meter-fill')).toHaveCSS('background-color', TOKENS[theme].fair);
   await expect(card).toHaveCSS('filter', 'none');
-  // The overlay lets clicks through; only the glass card takes pointer events.
+  // No card window: text sits on the surface. The surface catches clicks over the blocked
+  // area, and everything blurred underneath is inert (no clicks, no keyboard focus).
+  await expect(card.locator('.card')).toHaveCount(0);
   await expect(card).toHaveCSS('pointer-events', 'none');
-  await expect(card.locator('.card')).toHaveCSS('pointer-events', 'auto');
+  await expect(card.locator('.veil')).toHaveCSS('pointer-events', 'auto');
+  await expect(card.locator('.content')).toHaveCSS('pointer-events', 'none');
+  await expect(card.locator('.reveal')).toHaveCSS('pointer-events', 'auto');
+  await expect(post.locator('[data-nutriguard-blur]').first()).toHaveAttribute('inert', '');
   // The post structure underneath is softened to outlines.
   await expect(post.locator('[data-nutriguard-blur]').first()).toHaveCSS('filter', /blur\(6px\)/);
+
+  if (kind === 'reel') {
+    // Reels: a rounded frosted pane; the blurred video is rounded to match.
+    await expect(card).toHaveAttribute('data-layout', 'reel');
+    await expect(card).toHaveCSS('border-radius', '18px');
+    await expect(post.locator('[data-nutriguard-media]').first()).toHaveCSS(
+      'clip-path',
+      'inset(0px round 18px)',
+    );
+  } else {
+    // Feed posts collapse to a short strip.
+    await expect(card).toHaveAttribute('data-layout', 'strip');
+    await expect(post).toHaveAttribute('data-nutriguard-compact', '');
+    await expect.poll(async () => (await post.boundingBox())?.height).toBeLessThanOrEqual(234); // 230 + borders
+  }
 }
 
 async function expectNotBlocked(post: Locator) {
@@ -88,6 +108,31 @@ test.describe('Instagram feed', () => {
     await screenshot(page, testInfo, 'instagram-feed', igPosts(page).nth(2));
   });
 
+  test('links behind the blur cannot be clicked or focused', async ({ page }) => {
+    const post = igPosts(page).nth(2);
+    await post.scrollIntoViewIfNeeded();
+    const urlBefore = page.url();
+
+    // Every link in the blocked post: a click at its position doesn't navigate.
+    for (const link of await post.locator('a[href]').all()) {
+      const box = await link.boundingBox();
+      if (!box) continue; // clipped away by the collapsed strip
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(150);
+      expect(page.url()).toBe(urlBefore);
+    }
+
+    // Keyboard users can't tab into it either.
+    const focused = await post
+      .locator('a[href]')
+      .first()
+      .evaluate((el) => {
+        (el as HTMLElement).focus();
+        return document.activeElement === el;
+      });
+    expect(focused).toBe(false);
+  });
+
   test('obscures content media but keeps the avatar as an outline', async ({ page }) => {
     const post = igPosts(page).nth(2);
     await expect(post.locator('img[alt^="Photo"]')).toHaveAttribute('data-nutriguard-media', '');
@@ -95,20 +140,22 @@ test.describe('Instagram feed', () => {
     await expect(post.locator('img.avatar')).not.toHaveAttribute('data-nutriguard-media', /.*/);
   });
 
-  test('glass card reacts to the pointer', async ({ page }, testInfo) => {
-    const card = overlay(igPosts(page).nth(2)).locator('.card');
-    await card.scrollIntoViewIfNeeded();
-    const box = await card.boundingBox();
-    if (!box) throw new Error('card not visible');
+  test('the blocked strip lights up softly under the pointer', async ({ page }, testInfo) => {
+    const post = igPosts(page).nth(2);
+    await post.scrollIntoViewIfNeeded();
+    const box = await post.boundingBox();
+    if (!box) throw new Error('post not visible');
 
-    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.2);
-    await expect(card).toHaveClass(/is-active/);
-    const mx = await card.evaluate((el) => el.style.getPropertyValue('--mx'));
-    expect(parseFloat(mx)).toBeGreaterThan(60);
-    await screenshot(page, testInfo, 'instagram-hover', card);
+    // Anywhere on the strip, not just over the text.
+    await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.2);
+    const veil = overlay(post).locator('.veil');
+    await expect(veil).toHaveClass(/is-active/);
+    const mx = await veil.evaluate((el) => el.style.getPropertyValue('--mx'));
+    expect(parseFloat(mx)).toBeGreaterThan(80);
+    await screenshot(page, testInfo, 'instagram-hover', post);
 
     await page.mouse.move(5, 5);
-    await expect(card).not.toHaveClass(/is-active/);
+    await expect(veil).not.toHaveClass(/is-active/);
   });
 
   test('keeps counting as the feed loads more posts', async ({ page }) => {
@@ -137,6 +184,10 @@ test.describe('Instagram feed', () => {
     await overlay(post).locator('.reveal').click();
     await expectNotBlocked(post);
     await expect(post.locator('img[alt^="Photo"]')).toHaveCSS('filter', 'none');
+    // Expands back to its full height, and its links work again.
+    await expect(post).not.toHaveAttribute('data-nutriguard-compact', /.*/);
+    await expect.poll(async () => (await post.boundingBox())?.height).toBeGreaterThan(450);
+    await expect(post.locator('[inert]')).toHaveCount(0);
 
     await page.evaluate((html) => {
       const third = document.querySelectorAll('article:has(img)')[2];
@@ -160,12 +211,54 @@ test.describe('Instagram reels', () => {
     await screenshot(page, testInfo, 'instagram-reel', reels.nth(2));
   });
 
-  test("the reel's own buttons stay clickable while it is blocked", async ({ page }) => {
-    const like = page.locator('.reel-slot').nth(2).locator('button.like');
-    await like.scrollIntoViewIfNeeded();
-    // Playwright only clicks if the button itself receives the pointer event.
-    await like.click();
-    await expect(like).toHaveAttribute('data-clicked', 'true');
+  test('the glass surface fits the video and lights up under the pointer', async ({
+    page,
+  }, testInfo) => {
+    const reel = page.locator('.reel-slot').nth(2);
+    await reel.scrollIntoViewIfNeeded();
+    const host = overlay(reel);
+    const hostBox = await host.boundingBox();
+    const videoBox = await reel.locator('video').boundingBox();
+    expect(hostBox).not.toBeNull();
+    expect(videoBox).not.toBeNull();
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      expect(Math.abs(hostBox![key] - videoBox![key])).toBeLessThan(1.5);
+    }
+
+    // Anywhere on the reel, not just over the text.
+    await page.mouse.move(videoBox!.x + 40, videoBox!.y + 40);
+    const veil = host.locator('.veil');
+    await expect(veil).toHaveClass(/is-active/);
+    const mx = await veil.evaluate((el) => el.style.getPropertyValue('--mx'));
+    expect(parseFloat(mx)).toBeLessThan(20);
+    await screenshot(page, testInfo, 'instagram-reel-hover', reel);
+
+    await page.mouse.move(2, 2);
+    await expect(veil).not.toHaveClass(/is-active/);
+  });
+
+  test('blurred reel controls are inert, page controls outside it keep working', async ({
+    page,
+  }) => {
+    const reel = page.locator('.reel-slot').nth(2);
+    await reel.scrollIntoViewIfNeeded();
+
+    // The like button sits behind the blur: a click at its position must not reach it.
+    const like = reel.locator('button.like');
+    const box = await like.boundingBox();
+    if (!box) throw new Error('like button not laid out');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(like).not.toHaveAttribute('data-clicked', /.*/);
+
+    // Clicking on the blurred video itself is caught by the glass surface.
+    const video = await reel.locator('video').boundingBox();
+    if (!video) throw new Error('video not laid out');
+    await page.mouse.click(video.x + 30, video.y + 30);
+    await expect(reel).toHaveAttribute('data-nutriguard', 'blocked');
+
+    // Instagram's next/previous buttons live outside the reel and are not blurred.
+    await page.locator('#next-reel').click();
+    await expect(page.locator('#next-reel')).toHaveAttribute('data-clicked', 'true');
   });
 });
 

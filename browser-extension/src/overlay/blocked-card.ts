@@ -2,27 +2,62 @@ import type { SurfaceTheme } from '../core/color';
 import { clampScore, HEALTH_BAND_LABELS, healthBand, RULE_LABELS } from '../core/rules';
 import type { PostKind, Verdict } from '../core/types';
 import { h } from './h';
-import cardCss from './blocked-card.css?inline';
+import overlayCss from './blocked-card.css?inline';
 import { shadowStyle } from './shadow-style';
 
-export interface BlockedCardOptions {
+/**
+ * No card window in either layout: the text sits directly on the blurred content and
+ * the whole blocked area acts as the glass surface for the hover light.
+ * - `strip`: feed posts, collapsed to a short strip; compact text arrangement.
+ * - `reel`: reels; a rounded, frosted surface fitted to the video.
+ */
+export type OverlayLayout = 'strip' | 'reel';
+
+export interface BlockedOverlayOptions {
   verdict: Verdict;
   kind: PostKind;
   theme: SurfaceTheme;
+  layout: OverlayLayout;
+  /** Element whose pointer movement drives the hover light (the blocked post). */
+  pointerTarget: HTMLElement;
   onReveal: () => void;
 }
 
-/** Max tilt in degrees while the pointer moves over the glass. */
-const MAX_TILT = 5;
+export interface BlockedOverlay {
+  host: HTMLElement;
+  /** Removes the overlay and any listeners it put on the page. */
+  destroy: () => void;
+}
 
-/** Renders the "Content blocked" glass card into an isolated shadow root and returns its host. */
-export function createBlockedCard({
+/** Max parallax shift of the text, in px. Kept small on purpose. */
+const MAX_PARALLAX = 3;
+
+const SWALLOWED_EVENTS = [
+  'pointerdown',
+  'pointerup',
+  'mousedown',
+  'mouseup',
+  'click',
+  'dblclick',
+  'auxclick',
+  'touchstart',
+  'touchend',
+] as const;
+
+/** Renders the "Content blocked" overlay into an isolated shadow root. */
+export function createBlockedOverlay({
   verdict,
   kind,
   theme,
+  layout,
+  pointerTarget,
   onReveal,
-}: BlockedCardOptions): HTMLElement {
-  const host = h('div', { 'data-nutriguard-ui': 'overlay', 'data-theme': theme });
+}: BlockedOverlayOptions): BlockedOverlay {
+  const host = h('div', {
+    'data-nutriguard-ui': 'overlay',
+    'data-theme': theme,
+    'data-layout': layout,
+  });
   const shadow = host.attachShadow({ mode: 'open' });
 
   const score = clampScore(verdict.healthScore);
@@ -51,9 +86,13 @@ export function createBlockedCard({
     onReveal();
   });
 
-  const card = h(
+  const content = h(
     'div',
-    { class: `card band-${band}`, role: 'group', 'aria-label': 'Content blocked by NutriGuard' },
+    {
+      class: `content band-${band}`,
+      role: 'group',
+      'aria-label': 'Content blocked by NutriGuard',
+    },
     h(
       'div',
       { class: 'head' },
@@ -85,35 +124,63 @@ export function createBlockedCard({
     revealButton,
   );
 
-  // The card itself must not trigger the post underneath (links, double-tap like).
-  for (const type of ['click', 'dblclick'] as const) {
-    card.addEventListener(type, (event) => event.stopPropagation());
+  const veil = h('div', { class: 'veil' }, content);
+  shadow.append(shadowStyle(overlayCss), veil);
+  // The surface catches presses over the blocked area; keep them from bubbling to the
+  // post's own handlers (open post, double-tap like, tap to pause). Wheel and hover pass.
+  for (const type of SWALLOWED_EVENTS) {
+    veil.addEventListener(type, (event) => event.stopPropagation(), { passive: true });
   }
-  trackPointer(card);
 
-  shadow.append(shadowStyle(cardCss), h('div', { class: 'veil' }, card));
-  return host;
+  const listeners = new AbortController();
+  trackPointer(pointerTarget, veil, content, listeners.signal);
+
+  return {
+    host,
+    destroy: () => {
+      listeners.abort();
+      host.remove();
+    },
+  };
 }
 
-/** Liquid-glass hover: specular highlight and rim light follow the pointer, card tilts gently. */
-function trackPointer(card: HTMLElement): void {
-  const set = (name: string, value: string) => card.style.setProperty(name, value);
-
-  card.addEventListener('pointerenter', () => card.classList.add('is-active'));
-  card.addEventListener('pointermove', (event) => {
-    const rect = card.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width;
-    const y = (event.clientY - rect.top) / rect.height;
-    set('--mx', `${(x * 100).toFixed(1)}%`);
-    set('--my', `${(y * 100).toFixed(1)}%`);
-    set('--tilt-x', `${((0.5 - y) * MAX_TILT).toFixed(2)}deg`);
-    set('--tilt-y', `${((x - 0.5) * MAX_TILT).toFixed(2)}deg`);
-  });
-  card.addEventListener('pointerleave', () => {
-    card.classList.remove('is-active');
-    set('--tilt-x', '0deg');
-    set('--tilt-y', '0deg');
-  });
+/**
+ * The blocked area is the glass: a soft light follows the pointer and the text drifts a
+ * few px. We listen on the post itself (the overlay is pointer-events: none so the
+ * site's own buttons keep working) and only light up while the pointer is over the
+ * overlay's box, which can be smaller than the post (reels).
+ */
+function trackPointer(
+  target: HTMLElement,
+  veil: HTMLElement,
+  content: HTMLElement,
+  signal: AbortSignal,
+): void {
+  const deactivate = () => {
+    veil.classList.remove('is-active');
+    content.style.setProperty('--px', '0px');
+    content.style.setProperty('--py', '0px');
+  };
+  target.addEventListener(
+    'pointermove',
+    (event) => {
+      const rect = veil.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = (event.clientX - rect.left) / rect.width;
+      const y = (event.clientY - rect.top) / rect.height;
+      if (x < 0 || x > 1 || y < 0 || y > 1) {
+        deactivate();
+        return;
+      }
+      veil.classList.add('is-active');
+      veil.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+      veil.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+      content.style.setProperty('--px', `${((0.5 - x) * MAX_PARALLAX).toFixed(1)}px`);
+      content.style.setProperty('--py', `${((0.5 - y) * MAX_PARALLAX).toFixed(1)}px`);
+    },
+    { signal },
+  );
+  target.addEventListener('pointerleave', deactivate, { signal });
 }
 
 function shieldIcon(): SVGSVGElement {

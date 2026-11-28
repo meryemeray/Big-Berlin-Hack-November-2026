@@ -29,13 +29,20 @@ one of the two at a time.
 
 ## Usage
 
-- Scroll Instagram (feed or Reels) or the LinkedIn feed. Every 3rd item gets a liquid-glass
-  "Content blocked" card: its image/video is fully obscured, while the post's structure
-  (author, avatar, text lines, like/comment row) stays visible as soft outlines.
-- The card follows the site's theme (light or dark) and reacts to the mouse pointer.
-- The site's own buttons keep working while an item is blocked (e.g. Reels like, mute,
-  next); only the card itself takes clicks.
-- **Show post anyway** reveals it, and it stays revealed even if the site re-renders it.
+- Scroll Instagram (feed or Reels) or the LinkedIn feed. Every 3rd item is blocked: its
+  image/video is fully obscured, while the post's structure (author, avatar, text lines,
+  like/comment row) stays visible as soft outlines.
+- There is no card window: the text sits directly on the blurred content, and the blocked
+  area itself acts as frosted glass with a faint light that follows the mouse pointer.
+- **Feed posts** (Instagram feed, LinkedIn) collapse to a short 230px strip, so blocked
+  posts take little space.
+- **Reels** keep their size; the frosted pane is fitted to the video with rounded corners.
+- Everything follows the site's theme (light or dark).
+- Nothing behind the blur can be clicked or tabbed to (links, likes, the video); the reveal
+  button is the only way in. Controls outside the blocked item, like Instagram's
+  next/previous reel buttons, keep working.
+- **Show post anyway** expands and reveals it, and it stays revealed even if the site
+  re-renders it.
 - The toolbar popup shows how many items were seen and blocked on the current tab.
 
 ## Scripts
@@ -108,11 +115,22 @@ e2e/live/               # Playwright checks against the real sites (npm run test
   picks its theme from the page's actual background (`src/overlay/theme.ts`), so it follows
   Instagram's / LinkedIn's own dark mode; the popup follows `prefers-color-scheme`. Change
   a token there, not in component CSS.
-- **Liquid glass.** The card is `backdrop-filter` glass with a static sheen; on hover a
-  specular highlight and a rim light follow the pointer and the card tilts slightly
-  (disabled under `prefers-reduced-motion`).
-- **Never in the way.** The overlay host is `pointer-events: none`; only the card takes
-  events, and blurred content keeps its pointer events, so the site stays usable.
+- **Glass surface, two layouts** (`src/overlay/blocked-card.ts`). No card in either: text
+  sits on the blocked area, which shows a faint, wide light under the pointer and a 3px
+  text parallax (no edge highlight, no tilt). `strip` (feed posts): compact text
+  arrangement on the collapsed post. `reel`: the overlay is fitted to the video box with
+  18px rounded corners and a frosted `backdrop-filter`; the blurred video is clipped to the
+  same radius. Pointer tracking listens on the post, since the overlay itself doesn't take
+  events. Motion is disabled under `prefers-reduced-motion`.
+- **Compact posts** (`src/guard/compact.ts`). A `data-nutriguard-compact` attribute clamps
+  the post to 230px (with a soft fade at the bottom) via the content-script stylesheet, so
+  the clamp survives React re-renders. Collapse/expand animate from the real height.
+- **Blurred means untouchable.** FeedGuard sets `inert` on every blur target (no clicks, no
+  keyboard focus, hidden from screen readers; `pointer-events: none` as a CSS fallback) and
+  removes only the `inert` it added on reveal. The glass surface catches presses over the
+  blocked area and stops them bubbling to the post's own handlers, while wheel scrolling
+  and the hover light pass through. The overlay host stays `pointer-events: none`, so it
+  never covers anything outside the blocked item (e.g. beside a reel).
 - **Two blur levels.** `data-nutriguard-blur` softens the post's structure to outlines
   (6px, desaturated); `data-nutriguard-media` fully obscures content-sized images/videos
   (36px, clipped to their box). Avatars and icons are too small to count as media.

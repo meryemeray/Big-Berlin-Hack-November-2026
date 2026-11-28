@@ -36,6 +36,11 @@ function instagramReel(i: number): string {
 </div>`;
 }
 
+/** Instagram's next-reel button lives outside the reels, fixed to the right edge. */
+const instagramReelNav = `
+<button id="next-reel" aria-label="Next" onclick="this.dataset.clicked = 'true'"
+        style="position:fixed;z-index:10;right:24px;top:50%;width:40px;height:40px;border-radius:50%">↓</button>`;
+
 /** Current LinkedIn markup: hashed classes, componentkey ids, display:contents wrappers. */
 export function linkedinCard(i: number, height = 320): string {
   return `
@@ -80,7 +85,7 @@ export async function routeMockFeeds(context: BrowserContext): Promise<void> {
     if (pathname.startsWith('/reels/')) {
       return route.fulfill({
         contentType: 'text/html',
-        body: page(range(7).map(instagramReel).join(''), '#000'),
+        body: page(instagramReelNav + range(7).map(instagramReel).join(''), '#000'),
       });
     }
     const posts = range(7).map(instagramPost);

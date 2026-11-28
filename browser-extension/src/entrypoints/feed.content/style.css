@@ -4,13 +4,24 @@
  *  - data-nutriguard-blur: the post's structure (author, text, like/comment row) is kept
  *    as soft, desaturated outlines, so the post still reads as a post;
  *  - data-nutriguard-media: content images/videos are fully obscured.
- * Pointer events are left alone so the site's own buttons (e.g. Reels like / mute / next)
- * keep working while an item is blocked.
+ * Blurred content is also made inert (FeedGuard sets `inert`; pointer-events here as a
+ * fallback), so nothing behind the blur can be clicked or focused. Controls outside the
+ * blocked post, like Instagram's next/previous reel buttons, keep working.
  */
+
+/* Compact feed posts: collapse to a short strip (height kept in sync with guard/compact.ts). */
+[data-nutriguard='blocked'][data-nutriguard-compact] {
+  max-height: 230px !important;
+  overflow: hidden !important;
+  transition: max-height 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Soft cut-off instead of a hard edge through the blurred media. */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+}
 
 [data-nutriguard='blocked'] [data-nutriguard-blur] {
   filter: blur(6px) grayscale(0.7) opacity(0.6) !important;
   user-select: none !important;
+  pointer-events: none !important;
   transition: filter 300ms ease;
 }
 
@@ -18,4 +29,9 @@
   filter: blur(36px) saturate(0.5) !important;
   /* Keep the heavy blur inside the media's own box instead of bleeding over the post. */
   clip-path: inset(0) !important;
+}
+
+/* Reels: round the blurred video to match the overlay pane (radius in guard/feed-guard.ts). */
+[data-nutriguard='blocked'][data-nutriguard-layout='reel'] [data-nutriguard-media] {
+  clip-path: inset(0 round 18px) !important;
 }

@@ -4,8 +4,13 @@ import type { Classifier } from '../core/classifier';
 import type { GuardStatus } from '../core/messages';
 import { BLOCK_EVERY_NTH, MIN_POST_HEIGHT, shouldBlock } from '../core/policy';
 import type { PostKind, Verdict } from '../core/types';
-import { createBlockedCard } from '../overlay/blocked-card';
+import {
+  type BlockedOverlay,
+  createBlockedOverlay,
+  type OverlayLayout,
+} from '../overlay/blocked-card';
 import { detectSurfaceTheme } from '../overlay/theme';
+import { collapse, expand } from './compact';
 
 /** Set to "blocked" on blocked posts; the content-script stylesheet keys the blur off it. */
 export const BLOCKED_ATTR = 'data-nutriguard';
@@ -15,7 +20,13 @@ export const SEQ_ATTR = 'data-nutriguard-seq';
 export const BLUR_ATTR = 'data-nutriguard-blur';
 /** Marks large images / videos inside a blocked post: fully obscured. */
 export const MEDIA_ATTR = 'data-nutriguard-media';
+/** Set on blur targets we made `inert`, so we only undo what we did. */
+const INERT_ATTR = 'data-nutriguard-inert';
+/** "strip" or "reel": lets the page stylesheet style blocked posts per layout. */
+export const LAYOUT_ATTR = 'data-nutriguard-layout';
 const POSITIONED_ATTR = 'data-nutriguard-positioned';
+/** Corner radius of the reel pane. Keep in sync with entrypoints/feed.content/style.css. */
+const REEL_RADIUS = 18;
 
 /** Images/videos at least this big count as content media; smaller ones (avatars, icons) stay outlines. */
 const MEDIA_MIN_WIDTH = 140;
@@ -31,6 +42,7 @@ interface Decision {
 interface BlockedEntry {
   verdict: Verdict;
   kind: PostKind;
+  layout: OverlayLayout;
 }
 
 /**
@@ -43,7 +55,7 @@ export class FeedGuard {
   private readonly decisionsByKey = new Map<string, Decision>();
   private readonly decisionsByElement = new WeakMap<HTMLElement, Decision>();
   private readonly entries = new WeakMap<HTMLElement, BlockedEntry>();
-  private readonly overlays = new WeakMap<HTMLElement, HTMLElement>();
+  private readonly overlays = new WeakMap<HTMLElement, BlockedOverlay>();
   private readonly blocked = new Set<HTMLElement>();
   private scanScheduled = false;
 
@@ -135,10 +147,15 @@ export class FeedGuard {
     post.addEventListener('play', pauseMedia, true);
     post.querySelectorAll('video, audio').forEach((media) => (media as HTMLMediaElement).pause());
 
+    // Reels keep their size and get a rounded frosted pane; feed posts collapse to a strip.
+    const layout: OverlayLayout = this.adapter.pageKind(location) === 'reel' ? 'reel' : 'strip';
+    post.setAttribute(LAYOUT_ATTR, layout);
+    if (layout === 'strip') collapse(post);
+
     const signal = this.adapter.extractSignal(post, location);
     const verdict = await this.classifier.classify(signal);
     if (!this.blocked.has(post)) return; // revealed while classifying
-    this.entries.set(post, { verdict, kind: signal.kind });
+    this.entries.set(post, { verdict, kind: signal.kind, layout });
     this.ensureOverlay(post, decision);
   }
 
@@ -150,12 +167,18 @@ export class FeedGuard {
   private unblock(post: HTMLElement): void {
     this.blocked.delete(post);
     this.entries.delete(post);
-    this.overlays.get(post)?.remove();
+    this.overlays.get(post)?.destroy();
     this.overlays.delete(post);
+    expand(post);
     post.removeAttribute(BLOCKED_ATTR);
+    post.removeAttribute(LAYOUT_ATTR);
     post.querySelectorAll(`[${BLUR_ATTR}], [${MEDIA_ATTR}]`).forEach((el) => {
       el.removeAttribute(BLUR_ATTR);
       el.removeAttribute(MEDIA_ATTR);
+      if (el.hasAttribute(INERT_ATTR)) {
+        el.removeAttribute(INERT_ATTR);
+        el.removeAttribute('inert');
+      }
     });
     post.removeEventListener('play', pauseMedia, true);
     if (post.hasAttribute(POSITIONED_ATTR)) {
@@ -166,15 +189,50 @@ export class FeedGuard {
 
   private ensureOverlay(post: HTMLElement, decision = this.decisionsByElement.get(post)): void {
     const entry = this.entries.get(post);
-    if (!entry || !decision || this.overlays.get(post)?.parentElement === post) return;
-    const overlay = createBlockedCard({
+    const existing = this.overlays.get(post);
+    if (entry?.layout === 'reel' && existing) alignToMedia(post, existing.host);
+    if (!entry || !decision || existing?.host.parentElement === post) return;
+    existing?.destroy();
+    const overlay = createBlockedOverlay({
       ...entry,
       theme: detectSurfaceTheme(post),
+      pointerTarget: post,
       onReveal: () => this.reveal(post, decision),
     });
     this.overlays.set(post, overlay);
-    post.append(overlay);
+    post.append(overlay.host);
+    if (entry.layout === 'reel') alignToMedia(post, overlay.host);
   }
+}
+
+/**
+ * Fits the reel overlay to the post's main video instead of the whole post, with
+ * rounded corners (the stylesheet rounds the blurred video to match). Instagram's reel
+ * container spans the full viewport width (caption left, buttons right); the glass
+ * should only cover the reel itself.
+ */
+function alignToMedia(post: HTMLElement, host: HTMLElement): void {
+  let media: Element | undefined;
+  let largest = 0;
+  for (const candidate of post.querySelectorAll(`[${MEDIA_ATTR}]`)) {
+    const { width, height } = candidate.getBoundingClientRect();
+    if (width * height > largest) {
+      largest = width * height;
+      media = candidate;
+    }
+  }
+  if (!media) return;
+
+  const p = post.getBoundingClientRect();
+  const m = media.getBoundingClientRect();
+  Object.assign(host.style, {
+    inset: 'auto',
+    left: `${m.left - p.left}px`,
+    top: `${m.top - p.top}px`,
+    width: `${m.width}px`,
+    height: `${m.height}px`,
+    borderRadius: `${REEL_RADIUS}px`,
+  });
 }
 
 function markBlockedContent(post: HTMLElement): void {
@@ -183,15 +241,24 @@ function markBlockedContent(post: HTMLElement): void {
 }
 
 /**
- * Marks the post's top-level rendered children for blurring. Wrappers with
- * `display: contents` (LinkedIn uses many) have no box, so `filter` on them does
- * nothing; we descend through them to the first elements that actually render.
+ * Marks the post's top-level rendered children for blurring and makes them `inert`:
+ * what's blurred can't be clicked, tabbed to or read out by screen readers. Things
+ * outside the blocked post (e.g. Instagram's next/previous reel buttons) stay usable.
+ * Wrappers with `display: contents` (LinkedIn uses many) have no box, so `filter` on
+ * them does nothing; we descend through them to the first elements that actually render.
  */
 function markBlurTargets(root: Element): void {
   for (const child of root.children) {
     if (child.hasAttribute('data-nutriguard-ui')) continue;
-    if (getComputedStyle(child).display === 'contents') markBlurTargets(child);
-    else if (!child.hasAttribute(BLUR_ATTR)) child.setAttribute(BLUR_ATTR, '');
+    if (getComputedStyle(child).display === 'contents') {
+      markBlurTargets(child);
+      continue;
+    }
+    if (!child.hasAttribute(BLUR_ATTR)) child.setAttribute(BLUR_ATTR, '');
+    if (!child.hasAttribute('inert')) {
+      child.setAttribute('inert', '');
+      child.setAttribute(INERT_ATTR, '');
+    }
   }
 }
 
