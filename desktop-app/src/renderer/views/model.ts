@@ -1,8 +1,13 @@
-import { MAX_TEST_TEXT, type ModelStatus, type TestVerdict } from '../../core/api.ts';
+import {
+  MAX_TEST_TEXT,
+  type ModelDownloadProgress,
+  type ModelStatus,
+  type TestVerdict,
+} from '../../core/api.ts';
 import { BRIDGE_START_COMMAND, parseBridgeUrl } from '../../core/bridge-url.ts';
-import { ACTION_OPTIONS } from '../../core/categories.ts';
+import { actionOutcome } from '../../core/categories.ts';
 import { HEALTH_BAND_LABELS, healthBand } from '../../core/health.ts';
-import { describeModel } from '../../core/models.ts';
+import { describeModel, FINE_TUNED_MODEL_ID, isFineTunedModel } from '../../core/models.ts';
 import { sectionHead } from '../components.ts';
 import { h, uid } from '../dom.ts';
 import { icon } from '../icons.ts';
@@ -85,6 +90,17 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
   );
 
   // ---- Models ---------------------------------------------------------------
+  const untunedWarning = h(
+    'div',
+    { class: 'model-warning', role: 'status', hidden: true },
+    icon('alert'),
+    h(
+      'p',
+      { class: 'model-warning-text' },
+      'No post-trained model active — running fast rules / untuned base model (higher false positives on satire & nuanced posts). Select or download our fine-tuned LFM2.5-350M below.',
+    ),
+  );
+
   const modelName = uid('model');
   const modelList = h('div', {
     class: 'group',
@@ -94,6 +110,76 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
   });
   const modelError = h('p', { class: 'field-error', role: 'alert' });
   let renderedModels = '';
+  let isDownloading = false;
+
+  const downloadDesc = h(
+    'div',
+    { class: 'row-desc', 'aria-live': 'polite' },
+    'Downloads our fine-tuned 4-bit GGUF and imports it into Ollama locally.',
+  );
+  const downloadBtn = h(
+    'button',
+    { class: 'button primary', type: 'button' },
+    icon('download'),
+    'Download Fine-Tuned LFM2.5-350M (229 MB)',
+  );
+  const downloadFill = h('div', { class: 'meter-fill' });
+  const downloadMeter = h(
+    'div',
+    {
+      class: 'meter',
+      role: 'progressbar',
+      'aria-label': 'Model download progress',
+      'aria-valuemin': 0,
+      'aria-valuemax': 100,
+      'aria-valuenow': 0,
+    },
+    downloadFill,
+  );
+  const downloadProgress = h('div', { class: 'download-progress', hidden: true }, downloadMeter);
+  const downloadError = h('p', { class: 'field-error', role: 'alert' });
+  const downloadGroup = h(
+    'div',
+    { class: 'group download-group', 'data-glass': true, hidden: true },
+    h(
+      'div',
+      { class: 'row' },
+      h(
+        'div',
+        { class: 'row-text' },
+        h('div', { class: 'row-title' }, 'Fine-tuned LFM2.5-350M'),
+        downloadDesc,
+      ),
+      downloadBtn,
+    ),
+    downloadProgress,
+    downloadError,
+  );
+
+  function applyDownloadProgress(progress: ModelDownloadProgress): void {
+    downloadDesc.textContent = progress.message;
+    if (progress.phase === 'downloading') {
+      const pct = Math.min(100, Math.max(0, Math.round(progress.percent ?? 0)));
+      downloadProgress.hidden = false;
+      delete downloadProgress.dataset.indeterminate;
+      downloadFill.style.width = `${pct}%`;
+      downloadMeter.setAttribute('aria-valuenow', String(pct));
+    } else if (progress.phase === 'importing' || progress.phase === 'switching') {
+      downloadProgress.hidden = false;
+      downloadProgress.dataset.indeterminate = 'true';
+    } else if (progress.phase === 'ready') {
+      downloadProgress.hidden = false;
+      delete downloadProgress.dataset.indeterminate;
+      downloadFill.style.width = '100%';
+      downloadMeter.setAttribute('aria-valuenow', '100');
+    } else {
+      downloadProgress.hidden = true;
+      delete downloadProgress.dataset.indeterminate;
+    }
+  }
+
+  window.nutriguard.model.onDownloadProgress(applyDownloadProgress);
+  downloadBtn.addEventListener('click', () => void downloadFineTuned());
 
   const modelHead = sectionHead('Model', 'Models installed on this computer.');
   const modelDesc = modelHead.querySelector('.section-desc') ?? h('p');
@@ -184,7 +270,9 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
       'section',
       { class: 'section' },
       modelHead,
+      untunedWarning,
       modelList,
+      downloadGroup,
       modelError,
       h(
         'div',
@@ -229,7 +317,15 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
   });
 
   function renderStatus(state: ModelState): void {
-    statusDot.dataset.state = state === null ? 'checking' : state.ok ? 'ok' : 'down';
+    statusDot.dataset.state =
+      state === null
+        ? 'checking'
+        : state.ok
+          ? isFineTunedModel(state.data.activeModel)
+            ? 'ok'
+            : 'warn'
+          : 'down';
+    untunedWarning.hidden = !(state?.ok && !isFineTunedModel(state.data.activeModel));
     startHint.hidden = state === null || state.ok;
     clearCache.disabled = !state?.ok;
     run.disabled = !state?.ok;
@@ -256,8 +352,18 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
     }
   }
 
+  function updateDownloadVisibility(status: ModelStatus | null): void {
+    const needsDownload =
+      status?.kind === 'registry' &&
+      !status.availableModels.includes(FINE_TUNED_MODEL_ID) &&
+      status.activeModel !== FINE_TUNED_MODEL_ID;
+    downloadGroup.hidden = !isDownloading && !needsDownload;
+    downloadBtn.disabled = isDownloading;
+  }
+
   function renderModels(state: ModelState): void {
     const status: ModelStatus | null = state?.ok ? state.data : null;
+    updateDownloadVisibility(status);
     const key = status
       ? `${status.kind}:${status.availableModels.join('|')}>${status.activeModel}`
       : 'none';
@@ -299,6 +405,36 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
     );
   }
 
+  async function downloadFineTuned(): Promise<void> {
+    if (isDownloading) return;
+    isDownloading = true;
+    downloadError.textContent = '';
+    downloadBtn.disabled = true;
+    applyDownloadProgress({
+      phase: 'downloading',
+      message: 'Downloading…',
+      percent: 0,
+    });
+    try {
+      const result = await window.nutriguard.model.downloadFineTuned();
+      if (result.ok) {
+        applyDownloadProgress({ phase: 'ready', message: 'Ready!', percent: 100 });
+        await settings.reload();
+        renderedModels = '';
+        await monitor.refresh();
+      } else {
+        downloadError.textContent = result.error;
+        downloadProgress.hidden = true;
+      }
+    } catch {
+      downloadError.textContent = 'Couldn’t download the fine-tuned model.';
+      downloadProgress.hidden = true;
+    } finally {
+      isDownloading = false;
+      updateDownloadVisibility(monitor.state?.ok ? monitor.state.data : null);
+    }
+  }
+
   async function selectModel(id: string): Promise<void> {
     modelError.textContent = '';
     const result = await monitor.run(() => window.nutriguard.model.select(id));
@@ -316,7 +452,7 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
 
 function renderVerdict(verdict: TestVerdict): HTMLElement {
   const band = healthBand(verdict.healthScore);
-  const outcome = ACTION_OPTIONS.find((o) => o.action === verdict.action)?.outcome ?? '';
+  const outcome = actionOutcome(verdict.action);
   return h(
     'div',
     { class: `verdict band-${band}` },

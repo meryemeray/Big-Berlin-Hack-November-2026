@@ -123,6 +123,35 @@
   color: var(--ng-muted);
 }
 
+.grade-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 3px;
+  padding: 2px 8px;
+  border-radius: var(--ng-radius-pill);
+  background: var(--ng-chip-bg);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+.grade-pill.grade-a,
+.grade-pill.grade-b {
+  color: var(--ng-health-good);
+}
+
+.grade-pill.grade-c {
+  color: var(--ng-health-fair);
+}
+
+.grade-pill.grade-d,
+.grade-pill.grade-e {
+  color: var(--ng-health-poor);
+}
+
 .reason {
   margin: 0;
   max-width: 280px;
@@ -284,6 +313,10 @@
 
 :host([data-layout='strip']) .brand {
   margin: 0;
+}
+
+:host([data-layout='strip']) .grade-pill {
+  margin-top: 0;
 }
 
 :host([data-layout='strip']) .reason {

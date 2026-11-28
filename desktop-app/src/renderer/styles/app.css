@@ -253,6 +253,11 @@ html[data-platform='darwin'] .sidebar {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ng-health-good) 20%, transparent);
 }
 
+.dot[data-state='warn'] {
+  background: var(--ng-health-fair);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ng-health-fair) 20%, transparent);
+}
+
 .dot[data-state='down'] {
   background: var(--ng-health-poor);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ng-health-poor) 20%, transparent);
@@ -805,6 +810,61 @@ textarea.input {
   color: var(--ng-text-soft);
 }
 
+.tag-distil {
+  background: color-mix(in srgb, var(--ng-health-good) 14%, transparent);
+  color: var(--ng-health-good);
+}
+
+.model-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--ng-health-fair) 38%, transparent);
+  border-radius: var(--ng-radius-md);
+  background: color-mix(in srgb, var(--ng-health-fair) 11%, var(--ng-surface));
+  color: var(--ng-text);
+  box-shadow: var(--ng-shadow);
+}
+
+.model-warning[hidden] {
+  display: none;
+}
+
+.model-warning .icon {
+  margin-top: 1px;
+  color: var(--ng-health-fair);
+}
+
+.model-warning-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ng-text-soft);
+}
+
+.download-group[hidden] {
+  display: none;
+}
+
+.download-progress {
+  padding: 0 16px 14px;
+}
+
+.download-progress[hidden] {
+  display: none;
+}
+
+.download-progress .meter-fill {
+  background: var(--ng-primary);
+  transition: width 180ms ease;
+}
+
+.download-progress[data-indeterminate='true'] .meter-fill {
+  width: 45% !important;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
 /* ---- Try your filters ---------------------------------------------------- */
 
 .try {
@@ -1073,19 +1133,6 @@ textarea.input {
   height: 34px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--ng-muted) 40%, transparent);
-}
-
-.mini-pill {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  padding: 2px 7px;
-  border: 1px solid color-mix(in srgb, var(--ng-health-fair) 35%, transparent);
-  border-radius: var(--ng-radius-pill);
-  background: color-mix(in srgb, var(--ng-health-fair) 14%, var(--ng-surface));
-  color: var(--ng-health-fair);
-  font-size: 9.5px;
-  font-weight: 600;
 }
 
 .preview-blur .mini-post {

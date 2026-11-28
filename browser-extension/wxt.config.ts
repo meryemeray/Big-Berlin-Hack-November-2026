@@ -17,6 +17,11 @@ export default defineConfig({
     permissions: ['storage'],
     // Allows the background service worker to query the local Distil Labs SLM bridge
     // from HTTPS Instagram and LinkedIn tabs without mixed-content or CORS errors.
-    host_permissions: ['http://127.0.0.1:8787/*', 'http://localhost:8787/*'],
+    // 8788 is the local speech-to-text service that turns Reel audio into text.
+    host_permissions: [
+      'http://127.0.0.1:8787/*',
+      'http://localhost:8787/*',
+      'http://127.0.0.1:8788/*',
+    ],
   },
 });

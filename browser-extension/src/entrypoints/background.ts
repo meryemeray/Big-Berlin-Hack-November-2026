@@ -6,12 +6,23 @@ import {
   type SlmClassifyResponse,
   type SlmHealthResponse,
 } from '../core/messages';
+import { createLimiter } from '../core/limiter';
+import { captionWithTranscript } from '../core/transcript';
 import type { PostSignal, Verdict } from '../core/types';
 
 const BRIDGE_BASE_URL = 'http://127.0.0.1:8787';
+/** Local speech-to-text service (ml/speech-to-text/serve.py). Optional: videos are still
+ * classified from their caption when it isn't running. */
+const STT_BASE_URL = 'http://127.0.0.1:8788';
+/** Audio download (≤5 s on the server) + Whisper (~1–2 s on a laptop CPU). Counted from when
+ * the request is sent, not while it waits for a free slot. */
+const TRANSCRIBE_TIMEOUT_MS = 8_000;
+/** Whisper works through one clip at a time. Sending more at once only makes the last ones in
+ * line time out (seen in Firefox: 7 of the first ~40 videos after a page load). */
+const MAX_PARALLEL_TRANSCRIPTIONS = 2;
 const HEALTH_TIMEOUT_MS = 400;
 const CLASSIFY_TIMEOUT_MS = 12_000;
-const HEALTH_CACHE_MS = 5_000;
+const HEALTH_CACHE_MS = 2_000;
 const MAX_VERDICT_CACHE = 300;
 
 interface CachedHealth {
@@ -20,7 +31,16 @@ interface CachedHealth {
 }
 
 let cachedHealth: CachedHealth | null = null;
+let lastBridgeSignature: string | null = null;
 const verdictCache = new Map<string, { verdict: Verdict; model?: string; latencyMs?: number }>();
+
+function syncBridgeSignature(model: string | undefined, configVersion: number | undefined): void {
+  const sig = `${model ?? ''}@${configVersion ?? 0}`;
+  if (lastBridgeSignature !== null && lastBridgeSignature !== sig) {
+    verdictCache.clear();
+  }
+  lastBridgeSignature = sig;
+}
 
 function signalCacheKey(signal: PostSignal): string {
   return [
@@ -29,7 +49,13 @@ function signalCacheKey(signal: PostSignal): string {
     signal.author ?? '',
     signal.caption,
     signal.altText.join('|'),
+    signal.isSponsored ? '1' : '0',
+    signal.isAd ? '1' : '0',
+    signal.isSuggested ? '1' : '0',
+    signal.adLinkText ?? '',
+    signal.audioTitle ?? '',
     signal.imageUrl ?? '',
+    signal.audioUrl ?? '',
   ].join('|');
 }
 
@@ -54,6 +80,7 @@ async function probeHealth(): Promise<SlmHealthResponse> {
   try {
     const res = await fetch(`${BRIDGE_BASE_URL}/health`, {
       method: 'GET',
+      redirect: 'error',
       signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
     });
     if (!res.ok) {
@@ -61,10 +88,25 @@ async function probeHealth(): Promise<SlmHealthResponse> {
       cachedHealth = { at: now, value };
       return value;
     }
-    const data = (await res.json()) as { configuredModel?: unknown };
+    const data = (await res.json()) as {
+      activeModel?: unknown;
+      configuredModel?: unknown;
+      configVersion?: unknown;
+    };
+    const rawModel = data.activeModel ?? data.configuredModel;
+    const model =
+      typeof rawModel === 'string' && rawModel.trim().length > 0
+        ? rawModel.trim()
+        : 'Qwen3.5-0.8B-LoRA';
+    const configVersion =
+      typeof data.configVersion === 'number' && Number.isFinite(data.configVersion)
+        ? data.configVersion
+        : undefined;
+    syncBridgeSignature(model, configVersion);
     const value: SlmHealthResponse = {
       online: true,
-      model: typeof data.configuredModel === 'string' ? data.configuredModel : 'Qwen3.5-0.8B-LoRA',
+      model,
+      ...(configVersion !== undefined ? { configVersion } : {}),
     };
     cachedHealth = { at: now, value };
     return value;
@@ -75,15 +117,65 @@ async function probeHealth(): Promise<SlmHealthResponse> {
   }
 }
 
+const limitTranscriptions = createLimiter(MAX_PARALLEL_TRANSCRIPTIONS);
+/** The same video is often asked for twice at once (preloaded + on screen): share one request. */
+const pendingTranscripts = new Map<string, Promise<string>>();
+
+/** Spoken words of a video, or '' when there's no speech or the service isn't running. */
+function transcribe(audioUrl: string | undefined): Promise<string> {
+  if (!audioUrl) return Promise.resolve('');
+  const key = audioUrl.split('?')[0] ?? audioUrl; // the query string holds expiring signatures
+  const pending = pendingTranscripts.get(key);
+  if (pending) return pending;
+  const request = limitTranscriptions(() => requestTranscript(audioUrl)).finally(() =>
+    pendingTranscripts.delete(key),
+  );
+  pendingTranscripts.set(key, request);
+  return request;
+}
+
+async function requestTranscript(audioUrl: string): Promise<string> {
+  const started = Date.now();
+  try {
+    const res = await fetch(`${STT_BASE_URL}/transcribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audioUrl }),
+      signal: AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      console.warn(`[NutriGuard] speech-to-text answered ${res.status}; using the caption only`);
+      return '';
+    }
+    const data = (await res.json()) as { text?: unknown };
+    const text = typeof data.text === 'string' ? data.text.trim() : '';
+    console.info(
+      `[NutriGuard] transcript in ${Date.now() - started} ms:`,
+      text ? text.slice(0, 120) : '(no speech)',
+    );
+    return text;
+  } catch (error) {
+    console.warn('[NutriGuard] speech-to-text unreachable; using the caption only:', error);
+    return '';
+  }
+}
+
 async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyResponse> {
+  // Check bridge health/configVersion (cached <= 2s) so Desktop App diet/model switches
+  // immediately invalidate stale cached verdicts without requiring a page reload.
+  const health = await probeHealth();
+  if (!health.online) return { ok: false };
+
   const key = signalCacheKey(signal);
   const cached = verdictCache.get(key);
-  if (cached) return { ok: true, ...cached };
+  if (cached) return { ok: true, ...cached, configVersion: health.configVersion };
 
+  const transcript = await transcribe(signal.audioUrl);
   try {
     const res = await fetch(`${BRIDGE_BASE_URL}/classify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      redirect: 'error',
       body: JSON.stringify({
         platform: signal.platform,
         kind: signal.kind,
@@ -94,26 +186,51 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
         adLinkText: signal.adLinkText,
         audioTitle: signal.audioTitle,
         mediaType: signal.mediaType,
-        caption: signal.caption,
+        caption: captionWithTranscript(signal.caption, transcript),
         altText: signal.altText,
         imageUrl: signal.imageUrl,
+        audioUrl: transcript ? undefined : signal.audioUrl,
       }),
       signal: AbortSignal.timeout(CLASSIFY_TIMEOUT_MS),
     });
-    if (!res.ok) return { ok: false };
+    if (!res.ok) {
+      // The content script then shows the demo verdict, so say why here.
+      console.warn(`[NutriGuard] classifier answered ${res.status}; showing the demo verdict`);
+      return { ok: false };
+    }
 
     const raw = (await res.json()) as Record<string, unknown>;
     const verdict = parseSlmVerdict(raw);
-    if (!verdict) return { ok: false };
+    if (!verdict) {
+      console.warn('[NutriGuard] classifier sent an unreadable verdict:', raw);
+      return { ok: false };
+    }
 
+    const nested =
+      typeof raw.verdict === 'object' && raw.verdict !== null
+        ? (raw.verdict as Record<string, unknown>)
+        : undefined;
+    const modelRaw = raw.model ?? nested?.modelId;
+    const latencyRaw = raw.latencyMs ?? nested?.inferenceMs;
+    const configVersion =
+      typeof raw.configVersion === 'number' && Number.isFinite(raw.configVersion)
+        ? raw.configVersion
+        : health.configVersion;
+    const model = typeof modelRaw === 'string' ? modelRaw : health.model;
+    syncBridgeSignature(model, configVersion);
     const entry = {
       verdict,
-      model: typeof raw.model === 'string' ? raw.model : undefined,
-      latencyMs: typeof raw.latencyMs === 'number' ? raw.latencyMs : undefined,
+      model,
+      latencyMs: typeof latencyRaw === 'number' ? latencyRaw : undefined,
     };
     setCachedVerdict(key, entry);
-    return { ok: true, ...entry };
-  } catch {
+    return {
+      ok: true,
+      ...entry,
+      ...(configVersion !== undefined ? { configVersion } : {}),
+    };
+  } catch (error) {
+    console.warn('[NutriGuard] classifier unreachable; showing the demo verdict:', error);
     cachedHealth = { at: Date.now(), value: { online: false } };
     return { ok: false };
   }

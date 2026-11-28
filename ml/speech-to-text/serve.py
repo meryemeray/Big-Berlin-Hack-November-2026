@@ -17,6 +17,7 @@ GRADIUM_API_KEY is set, and sends the audio to Gradium.
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 import urllib.parse
@@ -40,6 +41,12 @@ from stt import (
 HOST = "127.0.0.1"
 MAX_BODY_BYTES = 16 * 1024
 CACHE_SIZE = 500
+# Browser extensions may call us; web pages may not. Chrome extension ids are 32 letters a-p,
+# Firefox gives each installed extension a random UUID origin.
+EXTENSION_ORIGIN_RE = re.compile(
+    r"chrome-extension://[a-p]{32}"
+    r"|moz-extension://[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+)
 
 
 class _TranscriptCache:
@@ -112,14 +119,33 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "default": self.default_engine, "engines": engines})
         self._send(404, {"error": "not found"})
 
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        """CORS preflight. Firefox sends one for every extension request; we approve it only
+        for browser extensions, so web pages still can't use this endpoint."""
+        if not self._host_ok():
+            return self._send(403, {"error": "forbidden host"})
+        origin = self._extension_origin()
+        if self.path != "/transcribe" or origin is None:
+            return self._send(403, {"error": "forbidden origin"})
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", origin)
+        self.send_header("Access-Control-Allow-Methods", "POST")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        if self.headers.get("Access-Control-Request-Private-Network") == "true":
+            self.send_header("Access-Control-Allow-Private-Network", "true")  # Chrome
+        self.send_header("Access-Control-Max-Age", "600")
+        self.send_header("Vary", "Origin")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_POST(self) -> None:  # noqa: N802
         started = time.perf_counter()
         if not self._host_ok():
             return self._send(403, {"error": "forbidden host"})
         if self.path != "/transcribe":
             return self._send(404, {"error": "not found"})
-        # Requiring JSON makes browsers send a CORS preflight, which we never answer, so web
-        # pages can't use this endpoint through the user's browser.
+        # Requiring JSON makes browsers send a CORS preflight, which we approve only for
+        # browser extensions (do_OPTIONS), so web pages can't use this endpoint.
         content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if content_type != "application/json":
             return self._send(415, {"error": "Content-Type must be application/json"})
@@ -156,12 +182,20 @@ class Handler(BaseHTTPRequestHandler):
         port = self.server.server_port
         return host in {f"127.0.0.1:{port}", f"localhost:{port}"}
 
+    def _extension_origin(self) -> str | None:
+        origin = self.headers.get("Origin") or ""
+        return origin if EXTENSION_ORIGIN_RE.fullmatch(origin) else None
+
     def _send(self, status: int, payload: dict) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        origin = self._extension_origin()
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
         self.end_headers()
         self.wfile.write(body)
 

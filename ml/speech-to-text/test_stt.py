@@ -104,6 +104,9 @@ class HallucinationFilterTest(unittest.TestCase):
     def test_low_confidence_non_speech_is_dropped(self):
         self.assertTrue(stt.is_hallucination("Hello there", no_speech_prob=0.8, avg_logprob=-1.4))
 
+    def test_repetition_loops_are_dropped(self):
+        self.assertTrue(stt.is_hallucination("O" * 200, 0.55, -0.12, compression_ratio=18.6))
+
     def test_real_speech_is_kept(self):
         self.assertFalse(stt.is_hallucination("Guaranteed 10x returns, DM me now", 0.1, -0.3))
 
@@ -174,16 +177,30 @@ class ServerTest(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
 
-    def request(self, method, path, body=None, headers=None):
+    FIREFOX_EXTENSION = "moz-extension://0f6c2a4e-1d2b-4c3d-9e8f-1234567890ab"
+
+    def raw_request(self, method, path, body=None, headers=None):
+        """→ (status, response headers, body bytes)"""
         req = urllib.request.Request(
             f"http://127.0.0.1:{self.port}{path}", data=body, method=method, headers=headers or {}
         )
         try:
             with urllib.request.urlopen(req, timeout=5) as resp:
-                return resp.status, json.loads(resp.read())
+                return resp.status, resp.headers, resp.read()
         except urllib.error.HTTPError as err:
             with err:
-                return err.code, json.loads(err.read())
+                return err.code, err.headers, err.read()
+
+    def request(self, method, path, body=None, headers=None):
+        status, _, data = self.raw_request(method, path, body, headers)
+        return status, json.loads(data)
+
+    def preflight(self, origin):
+        return self.raw_request("OPTIONS", "/transcribe", headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        })
 
     def post(self, payload, content_type="application/json", host=None):
         headers = {"Content-Type": content_type}
@@ -226,6 +243,30 @@ class ServerTest(unittest.TestCase):
 
     def test_rejects_foreign_host_header(self):
         self.assertEqual(self.post({"audioUrl": self.URL}, host="evil.example")[0], 403)
+
+    def test_preflight_is_approved_for_browser_extensions(self):
+        for origin in (self.FIREFOX_EXTENSION, "chrome-extension://" + "a" * 32):
+            status, headers, _ = self.preflight(origin)
+            self.assertEqual(status, 204, origin)
+            self.assertEqual(headers["Access-Control-Allow-Origin"], origin)
+            self.assertIn("Content-Type", headers["Access-Control-Allow-Headers"])
+
+    def test_preflight_is_refused_for_web_pages(self):
+        for origin in ("https://www.instagram.com", "https://evil.example", "null", "moz-extension://x"):
+            status, headers, _ = self.preflight(origin)
+            self.assertEqual(status, 403, origin)
+            self.assertNotIn("Access-Control-Allow-Origin", headers)
+
+    def test_cors_header_only_for_extensions(self):
+        with mock.patch.object(serve, "transcribe_url", return_value=stt.Transcript("", [], 1.0, "any", None, "x")):
+            url = self.URL.replace("a.mp4", "cors.mp4")
+            body = json.dumps({"audioUrl": url}).encode()
+            _, from_extension, _ = self.raw_request("POST", "/transcribe", body, {
+                "Content-Type": "application/json", "Origin": self.FIREFOX_EXTENSION})
+            _, from_page, _ = self.raw_request("POST", "/transcribe", body, {
+                "Content-Type": "application/json", "Origin": "https://evil.example"})
+        self.assertEqual(from_extension["Access-Control-Allow-Origin"], self.FIREFOX_EXTENSION)
+        self.assertNotIn("Access-Control-Allow-Origin", from_page)
 
 
 if __name__ == "__main__":

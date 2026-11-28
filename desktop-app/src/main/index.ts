@@ -4,6 +4,7 @@ import { app, BrowserWindow, Menu, type MenuItemConstructorOptions, nativeTheme 
 import { IPC } from '../core/api.ts';
 import { BridgeClient } from './bridge-client.ts';
 import { registerIpc } from './ipc.ts';
+import { ModelDownloader } from './model-downloader.ts';
 import { createAppUrlCheck, denyAllPermissions, lockDownWebContents } from './security.ts';
 import { SettingsStore } from './settings-store.ts';
 
@@ -107,6 +108,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc({
       store: new SettingsStore(join(app.getPath('userData'), 'settings.json')),
       bridge: new BridgeClient(),
+      downloader: new ModelDownloader({ modelsDir: join(app.getPath('userData'), 'models') }),
       isAppUrl,
     });
     mainWindow = createWindow();

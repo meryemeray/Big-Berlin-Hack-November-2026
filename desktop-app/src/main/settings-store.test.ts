@@ -25,10 +25,10 @@ describe('SettingsStore', () => {
   });
 
   it('persists updates and reloads them', async () => {
-    const diet = setRule(defaultSettings().diet, 'political_outrage_bait', 'skip');
+    const diet = setRule(defaultSettings().diet, 'scam_fomo', 'allow');
     await new SettingsStore(file).update({ diet });
     const reloaded = await new SettingsStore(file).get();
-    expect(reloaded.diet.rules.political_outrage_bait).toBe('skip');
+    expect(reloaded.diet.rules.scam_fomo).toBe('allow');
     expect(reloaded.diet.preset).toBe('custom');
     // No temp files left behind.
     expect(await readdir(join(dir, 'nested'))).toEqual(['settings.json']);

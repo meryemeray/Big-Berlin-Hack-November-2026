@@ -9,8 +9,9 @@
  * blocked post, like Instagram's next/previous reel buttons, keep working.
  */
 
-/* Destroy mode: flagged posts and reels are removed from the feed entirely. */
-html[data-nutriguard-mode='destroy'] [data-nutriguard='blocked'] {
+/* Destroy mode or per-category Desktop App Remove (`action: 'skip'`) removes flagged posts. */
+html[data-nutriguard-mode='destroy'] [data-nutriguard='blocked'],
+[data-nutriguard='blocked'][data-nutriguard-action='skip'] {
   display: none !important;
 }
 

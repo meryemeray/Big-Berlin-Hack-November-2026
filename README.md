@@ -133,12 +133,24 @@ npm run check     # typecheck + lint + Vitest + Playwright Electron E2E
 npm run dev       # content filters & local model settings
 ```
 
-### 3. Run the Local Offline Inference Bridge (`127.0.0.1:8787`)
+### 3. Pull the Fine-Tuned Model & Run the Canonical Local Bridge (`127.0.0.1:8787`)
+Pull our published post-trained **Distil Labs `LFM2.5-350M` (229 MB Q4_K_M)** directly into Ollama (or use the 1-click download button inside `desktop-app/`):
+```bash
+# macOS / Linux
+bash scripts/pull-model.sh
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File scripts/pull-model.ps1
+```
+Then launch the single canonical bridge (serves Extension + Desktop App + RapidOCR + optional Reel STT `:8788` + offline demo feed):
 ```bash
 pip install -r ml/experiments/nutriscore-v2/requirements.txt
-python ml/experiments/nutriscore-v2/serve_local.py
+NUTRIGUARD_MODEL=distil-lfm2-350m-v1 python ml/experiments/nutriscore-v2/serve_local.py
+# Optional offline Reel speech-to-text service (127.0.0.1:8788):
+# python ml/speech-to-text/serve.py
 # Same-origin offline demo feed (works with Wi-Fi physically OFF):
 # http://127.0.0.1:8787/demo-feed
+# Live in-memory inspection of recent browser classifications:
+# http://127.0.0.1:8787/live-log
 ```
 
 ### 4. Run All Automated Checks & Aikido Security Gate
