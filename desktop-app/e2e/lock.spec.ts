@@ -80,7 +80,7 @@ async function setUpLock(page: Page, vonage: FakeVonage): Promise<string[]> {
 }
 
 async function enterPassword(page: Page, password = PASSWORD): Promise<void> {
-  await expect(heading(page)).toHaveText('NutriGuard is locked');
+  await expect(heading(page)).toHaveText('NutriGuard is running');
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Continue' }).click();
 }
@@ -167,10 +167,13 @@ test.describe('app lock', () => {
     await withLock(userDataDir, vonage);
     const { app, page } = await launchLocked(userDataDir, { vonageUrl: vonage.url });
     await expectSettingsBlocked(page);
+    // No local model in this test: the lock screen says filtering has stopped.
+    await expect(page.locator('.run-status')).toHaveText('Local model offline');
+    await expect(page.locator('.lock-text')).toContainText('Start the local model');
 
     await enterPassword(page, 'not my password');
     await expect(page.getByRole('alert')).toHaveText('Wrong password.');
-    await expect(heading(page)).toHaveText('NutriGuard is locked');
+    await expect(heading(page)).toHaveText('NutriGuard is running');
 
     await page.getByLabel('Password').fill(PASSWORD);
     await page.getByRole('button', { name: 'Continue' }).click();
@@ -238,7 +241,7 @@ test.describe('app lock', () => {
     await expect(page.locator('.topbar-title')).toHaveText('Content filters');
 
     // No input for a while: back to the lock screen, filters gone from the window.
-    await expect(heading(page)).toHaveText('NutriGuard is locked', { timeout: 8000 });
+    await expect(heading(page)).toHaveText('NutriGuard is running', { timeout: 8000 });
     await expectSettingsBlocked(page);
     await app.close();
   });
@@ -301,7 +304,9 @@ test.describe('app lock', () => {
     bridge.activeModel = 'heuristic-dev';
 
     const { app, page } = await launchLocked(userDataDir, { vonageUrl: vonage.url });
-    await expect(heading(page)).toHaveText('NutriGuard is locked');
+    await expect(heading(page)).toHaveText('NutriGuard is running');
+    await expect(page.locator('.run-status')).toHaveText('Filters on · local model running');
+    await expect(page.locator('.lock-text')).toContainText('Your feeds stay filtered');
     // Without unlocking, the app puts your filters and model back on the bridge.
     await expect.poll(() => bridge.activeModel).toBe('base-lfm2-350m');
     await expect.poll(() => bridge.diet).not.toBeNull();
@@ -319,7 +324,7 @@ test.describe('app lock', () => {
     await expect.poll(readLease).toBeGreaterThan(Date.now() / 1000);
 
     await page.getByRole('button', { name: 'Lock NutriGuard' }).click();
-    await expect(heading(page)).toHaveText('NutriGuard is locked');
+    await expect(heading(page)).toHaveText('NutriGuard is running');
     await expect.poll(readLease).toBe(0);
     await app.close();
   });

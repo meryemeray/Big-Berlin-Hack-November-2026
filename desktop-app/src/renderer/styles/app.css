@@ -1358,6 +1358,125 @@ html[data-platform='darwin'] .lock-drag {
   user-select: text;
 }
 
+/* Locked, the app keeps filtering: a smaller card that says so, not a sign-in form. */
+.lock-card.is-running {
+  width: min(340px, 100%);
+  gap: 18px;
+  padding: 30px 26px 24px;
+}
+
+.logo-wrap {
+  position: relative;
+  margin-bottom: 6px;
+}
+
+.logo-wrap .lock-logo {
+  margin-bottom: 0;
+}
+
+.logo-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ng-surface);
+  box-shadow:
+    0 0 0 1px var(--ng-border),
+    0 1px 2px rgb(0 0 0 / 0.12);
+  color: var(--ng-text-soft);
+}
+
+.logo-badge .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.run-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 2px;
+  padding: 5px 12px 5px 10px;
+  border: 1px solid var(--ng-border);
+  border-radius: var(--ng-radius-pill);
+  background: var(--ng-chip-bg);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ng-text-soft);
+}
+
+.run-status[data-state='on'] {
+  border-color: color-mix(in srgb, var(--ng-health-good) 35%, transparent);
+  background: color-mix(in srgb, var(--ng-health-good) 9%, transparent);
+  color: var(--ng-text);
+}
+
+.run-status[data-state='offline'] {
+  border-color: color-mix(in srgb, var(--ng-health-fair) 35%, transparent);
+  background: color-mix(in srgb, var(--ng-health-fair) 9%, transparent);
+}
+
+.run-status .dot {
+  width: 7px;
+  height: 7px;
+}
+
+.lock-form.is-compact {
+  align-items: center;
+  gap: 8px;
+}
+
+.lock-form.is-compact .field-error {
+  text-align: center;
+}
+
+.password-row {
+  position: relative;
+  display: flex;
+  width: 240px;
+}
+
+.password-input {
+  height: 32px;
+  padding: 0 38px 0 14px;
+  border-radius: var(--ng-radius-pill);
+}
+
+.password-go {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ng-primary);
+  color: var(--ng-primary-text);
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+
+.password-go:hover {
+  opacity: 0.85;
+}
+
+.password-go:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.password-go .icon {
+  width: 14px;
+  height: 14px;
+}
+
 .lock-head {
   display: flex;
   flex-direction: column;

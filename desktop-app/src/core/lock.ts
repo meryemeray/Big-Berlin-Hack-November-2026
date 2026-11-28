@@ -11,6 +11,13 @@
  * - `unlocked`: the app is open (also when no lock is set up and setup was skipped).
  */
 export type LockPhase = 'setup' | 'locked' | 'verify' | 'unlocked';
+
+/**
+ * Whether filtering keeps going while the app is locked: the local model answered the
+ * app's last background check (`on`), didn't (`offline`), or hasn't been checked yet.
+ * Shown on the lock screen; says nothing about your filters.
+ */
+export type ProtectionState = 'checking' | 'on' | 'offline';
 export type SetupStep = 'details' | 'verify-phone';
 export type CodeKind = 'sms' | 'backup';
 

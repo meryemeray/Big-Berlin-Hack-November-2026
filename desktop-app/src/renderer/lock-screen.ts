@@ -6,6 +6,7 @@ import {
   type LockResult,
   type LockStatus,
   normalizePhone,
+  type ProtectionState,
   PASSWORD_MIN,
 } from '../core/lock.ts';
 import { type CodeForm, createCodeForm } from './code-form.ts';
@@ -32,6 +33,7 @@ export function createLockScreen(
   let backupCodes: string[] | null = null;
   let notice = '';
   let codeForm: CodeForm | null = null;
+  let pollTimer: number | undefined;
 
   const card = h('div', { class: 'lock-card', 'data-glass': true });
   const el = h(
@@ -53,6 +55,9 @@ export function createLockScreen(
     shownKey = viewKey(status);
     codeForm?.dispose();
     codeForm = null;
+    window.clearInterval(pollTimer);
+    // Locked, the app still filters: a compact "running" card instead of a sign-in form.
+    card.classList.toggle('is-running', status.phase === 'locked' && !backupCodes);
     if (backupCodes) {
       card.replaceChildren(...backupCodesStep(backupCodes));
     } else if (status.phase === 'setup') {
@@ -229,15 +234,25 @@ export function createLockScreen(
   // ---- Locked: password -------------------------------------------------------------
 
   function passwordStep(): HTMLElement[] {
-    const password = field('Password', { type: 'password', autocomplete: 'current-password' });
+    const input = h('input', {
+      class: 'input password-input',
+      type: 'password',
+      autocomplete: 'current-password',
+      placeholder: 'Password',
+      'aria-label': 'Password',
+      spellcheck: 'false',
+    });
+    const submit = h(
+      'button',
+      { class: 'password-go', type: 'submit', 'aria-label': 'Continue', title: 'Continue' },
+      icon('arrow'),
+    );
     const error = h('p', { class: 'field-error', role: 'alert' });
-    const submit = h('button', { class: 'button primary', type: 'submit' }, 'Continue');
     const form = h(
       'form',
-      { class: 'lock-form', novalidate: true },
-      password.el,
+      { class: 'lock-form is-compact', novalidate: true },
+      h('div', { class: 'password-row' }, input, submit),
       error,
-      h('div', { class: 'lock-actions' }, submit),
     );
     const holdOff = (seconds: number) => {
       if (seconds <= 0) return;
@@ -246,11 +261,11 @@ export function createLockScreen(
     };
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      if (!password.input.value) return showError(error, password.input, 'Enter your password.');
-      void act(form, error, () => api.lock.unlock(password.input.value)).then((result) => {
+      if (!input.value) return showError(error, input, 'Enter your password.');
+      void act(form, error, () => api.lock.unlock(input.value)).then((result) => {
         if (result?.ok) return render();
-        password.input.value = '';
-        password.input.focus();
+        input.value = '';
+        input.focus();
         holdOff(status.passwordRetryInSeconds);
       });
     });
@@ -258,7 +273,29 @@ export function createLockScreen(
       error.textContent = 'Too many wrong tries. Wait a moment before the next one.';
       holdOff(status.passwordRetryInSeconds);
     }
-    return [head('NutriGuard is locked', 'Enter your password to open your filters.'), form];
+
+    // Is filtering really still going? Ask the main process, which checks the local model.
+    const running = runningStatus();
+    const refresh = () => void api.lock.protection().then(running.set, () => undefined);
+    refresh();
+    pollTimer = window.setInterval(refresh, PROTECTION_POLL_MS);
+
+    return [
+      h(
+        'div',
+        { class: 'lock-head' },
+        h(
+          'div',
+          { class: 'logo-wrap', 'aria-hidden': 'true' },
+          h('div', { class: 'logo lock-logo' }, icon('shield', 'icon logo-icon')),
+          h('span', { class: 'logo-badge' }, icon('lock')),
+        ),
+        h('h1', { class: 'lock-title' }, 'NutriGuard is running'),
+        running.el,
+        running.lead,
+      ),
+      form,
+    ];
   }
 
   // ---- Locked: second step ----------------------------------------------------------
@@ -297,6 +334,46 @@ export function createLockScreen(
       if (viewKey(next) !== shownKey) render();
     },
   };
+}
+
+const PROTECTION_POLL_MS = 3000;
+
+const PROTECTION_TEXT: Record<ProtectionState, { dot: string; text: string; lead: string }> = {
+  checking: {
+    dot: 'checking',
+    text: 'Checking the local model…',
+    lead: 'Enter your password to change your filters.',
+  },
+  on: {
+    dot: 'ok',
+    text: 'Filters on · local model running',
+    lead: 'Your feeds stay filtered while it’s locked. Enter your password to change your filters.',
+  },
+  offline: {
+    dot: 'warn',
+    text: 'Local model offline',
+    lead: 'Start the local model to filter your feeds again. Your filters are saved.',
+  },
+};
+
+/** "● Filters on" pill and the line under it, on the lock screen. */
+function runningStatus(): {
+  el: HTMLElement;
+  lead: HTMLElement;
+  set(state: ProtectionState): void;
+} {
+  const dot = h('span', { class: 'dot', 'aria-hidden': 'true' });
+  const text = h('span', {});
+  const el = h('p', { class: 'run-status', role: 'status' }, dot, text);
+  const lead = h('p', { class: 'lock-text' });
+  const set = (state: ProtectionState) => {
+    dot.dataset.state = PROTECTION_TEXT[state].dot;
+    text.textContent = PROTECTION_TEXT[state].text;
+    lead.textContent = PROTECTION_TEXT[state].lead;
+    el.dataset.state = state;
+  };
+  set('checking');
+  return { el, lead, set };
 }
 
 function head(title: string, text: string): HTMLElement {

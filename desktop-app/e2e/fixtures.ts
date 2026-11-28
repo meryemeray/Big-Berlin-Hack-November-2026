@@ -5,6 +5,8 @@ import { _electron as electron, type ElectronApplication, type Page } from '@pla
 const MAIN_ENTRY = resolve(import.meta.dirname, '../out/main/index.js');
 /** Nothing listens on the discard port: Vonage is "offline" unless a test starts a fake. */
 const NO_VONAGE = 'http://127.0.0.1:9';
+/** Same for the bridge: a test never talks to a real bridge running on 127.0.0.1:8787. */
+const NO_BRIDGE = 'http://127.0.0.1:9';
 
 export interface LaunchedApp {
   app: ElectronApplication;
@@ -31,6 +33,7 @@ export async function launchApp(
 ): Promise<LaunchedApp> {
   const lock = options.lock ?? 'skip';
   if (lock === 'skip') await skipLockSetup(userDataDir);
+  await avoidRealBridge(userDataDir);
   const keys = options.vonageKeys ?? true;
   const app = await electron.launch({
     args: [MAIN_ENTRY],
@@ -66,6 +69,18 @@ export function lockPath(userDataDir: string): string {
 /** What the local bridge reads to enforce strict mode (~/.nutriguard/desktop-lock.json). */
 export function bridgeLockPath(userDataDir: string): string {
   return join(userDataDir, 'desktop-lock.json');
+}
+
+/**
+ * The app syncs filters to its bridge in the background, even while locked. Without a
+ * settings file it would use the default 127.0.0.1:8787, which may be your real bridge.
+ */
+async function avoidRealBridge(userDataDir: string): Promise<void> {
+  try {
+    await access(settingsPath(userDataDir));
+  } catch {
+    await seedSettings(userDataDir, { model: { bridgeUrl: NO_BRIDGE } });
+  }
 }
 
 /** As if "Set up later" was chosen on the first launch. */
