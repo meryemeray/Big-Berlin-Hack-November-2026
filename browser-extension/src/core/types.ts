@@ -1,7 +1,7 @@
 /**
  * Shared domain types for the extension.
  * Mirrors the `PostSignal` / `LocalVerdict` contract from MASTER_PLAN.md so the
- * mock classifier can later be swapped for the local SLM bridge without UI changes.
+ * mock classifier can be swapped for the local SLM bridge without UI changes.
  */
 
 export type Platform = 'instagram' | 'linkedin';
@@ -13,13 +13,21 @@ export type GuardAction = 'allow' | 'warn' | 'blur' | 'skip';
 export type RuleFlag =
   'scam_fomo' | 'dangerous_harm' | 'outrage_bait' | 'body_image_pressure' | 'dark_pattern_urgency';
 
-/** Text-only signal scraped from a post. Never leaves the device. */
+/** Local post signal scraped from preload JSON or DOM. Never leaves the device. */
 export interface PostSignal {
   platform: Platform;
   kind: PostKind;
   author: string | null;
   caption: string;
   altText: string[];
+  isSponsored?: boolean;
+  isAd?: boolean;
+  isSuggested?: boolean;
+  adLinkText?: string;
+  audioTitle?: string;
+  mediaType?: string;
+  /** Signed Instagram CDN image/cover URL for local VLM vision inspection (never leaves device). */
+  imageUrl?: string;
 }
 
 export interface Verdict {

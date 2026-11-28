@@ -1,0 +1,36 @@
+{
+  "dataset": "nutriguard-instagram-heldout-v1",
+  "seedDatasetId": "641f871c-4f54-4543-a811-c56f9737f112",
+  "expandedDatasetId": "4194f056-fa01-44cf-8983-98e6681d7964",
+  "slmId": "fd206df0-7899-47f6-9781-bd35c8898c87",
+  "teacherEvalId": "e3a5400d-7986-46d9-86ce-e6b3d39be67f",
+  "trainRows": 493,
+  "heldOutTestRows": 24,
+  "totalTrainingCostUsd": 1.09,
+  "models": {
+    "base": {
+      "name": "Qwen3.5-0.8B (Base, Untuned)",
+      "judgeScore": 0.3854,
+      "refFreeJudgeScore": 0.4271,
+      "rouge": 0.307
+    },
+    "tuned": {
+      "name": "Qwen3.5-0.8B (Distil Labs Fine-Tuned LoRA)",
+      "judgeScore": 0.9271,
+      "refFreeJudgeScore": 0.8854,
+      "rouge": 0.5051,
+      "jsonValidityPct": 100.0,
+      "exactActionAccuracyPct": 87.5,
+      "flagMatchPct": 91.7
+    },
+    "teacher": {
+      "name": "zai.glm-5.3-low-thinking (Frontier Teacher)",
+      "judgeScore": 0.9479,
+      "refFreeJudgeScore": 0.9583,
+      "rouge": 0.5742,
+      "jsonValidityPct": 100.0,
+      "exactActionAccuracyPct": 87.5,
+      "flagMatchPct": 100.0
+    }
+  }
+}

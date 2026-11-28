@@ -1,10 +1,12 @@
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import type { FeedAdapter } from '../adapters';
+import { PreloadIndex, subscribePreloadedPosts } from '../adapters/instagram-preload/client';
+import type { PreloadedPost } from '../adapters/instagram-preload/types';
 import type { BlockMode } from '../core/block-mode';
 import type { Classifier } from '../core/classifier';
 import type { GuardStatus } from '../core/messages';
 import { BLOCK_EVERY_NTH, MIN_POST_HEIGHT, shouldBlock } from '../core/policy';
-import type { PostKind, Verdict } from '../core/types';
+import type { PostKind, PostSignal, Verdict } from '../core/types';
 import {
   type BlockedOverlay,
   createBlockedOverlay,
@@ -40,6 +42,9 @@ interface Decision {
   block: boolean;
   /** User clicked "Show anyway"; survives the post being re-mounted. */
   revealed: boolean;
+  /** Cached verdict from live SLM mode so re-mounted posts stay blocked without re-querying. */
+  verdict?: Verdict;
+  kind?: PostKind;
 }
 
 interface BlockedEntry {
@@ -48,13 +53,40 @@ interface BlockedEntry {
   layout: OverlayLayout;
 }
 
+function toExtensionSignal(preloaded: PreloadedPost): PostSignal {
+  const { signal, media } = preloaded;
+  return {
+    platform: 'instagram',
+    kind: signal.mediaType === 'reel' ? 'reel' : 'post',
+    author: signal.author ? `@${signal.author.replace(/^@/, '')}` : null,
+    caption: signal.caption,
+    altText: signal.altText ? [signal.altText] : [],
+    isSponsored: signal.isSponsored,
+    isAd: signal.isAd,
+    isSuggested: signal.isSuggested,
+    adLinkText: signal.adLinkText,
+    audioTitle: signal.audioTitle,
+    mediaType: signal.mediaType,
+    imageUrl: media[0]?.imageUrl,
+  };
+}
+
 /**
- * Owns all DOM enforcement for one tab: counts feed items as they appear, blocks
- * every Nth one, renders the overlay, and keeps overlays alive across SPA re-renders.
+ * Owns all DOM enforcement for one tab: counts feed items as they appear, classifies
+ * them via the local Distil Labs SLM when online (using Instagram preload tap + local
+ * image vision when available, or falling back to demo mode every Nth item when
+ * offline), renders the glass overlay or removes posts in destroy mode, and keeps
+ * overlays alive across SPA re-renders.
  */
 export class FeedGuard {
   private seenCount = 0;
   private blockedCount = 0;
+  private engine: 'slm' | 'demo' = 'demo';
+  private modelName: string | undefined;
+  private readonly preloadIndex = new PreloadIndex();
+  private readonly preloadedVerdicts = new Map<string, Verdict>();
+  private readonly preclassifyQueue: PreloadedPost[] = [];
+  private preclassifyRunning = false;
   private readonly decisionsByKey = new Map<string, Decision>();
   private readonly decisionsByElement = new WeakMap<HTMLElement, Decision>();
   private readonly entries = new WeakMap<HTMLElement, BlockedEntry>();
@@ -79,13 +111,37 @@ export class FeedGuard {
       capture: true,
       passive: true,
     });
+
+    const stopPreload =
+      this.adapter.platform === 'instagram'
+        ? subscribePreloadedPosts((posts) => {
+            for (const post of posts) {
+              this.preloadIndex.add(post);
+              if (this.engine === 'slm') this.enqueuePreclassify(post);
+            }
+          })
+        : null;
+
     ctx.onInvalidated(() => {
       observer.disconnect();
+      stopPreload?.();
       for (const post of [...this.blocked]) this.unblock(post);
       document.querySelectorAll(`[${SEQ_ATTR}]`).forEach((el) => el.removeAttribute(SEQ_ATTR));
       document.documentElement.removeAttribute(MODE_ATTR);
     });
-    this.scan();
+
+    if (this.classifier.checkHealth) {
+      void this.classifier.checkHealth().then((health) => {
+        if (health.online) {
+          this.engine = 'slm';
+          this.modelName = health.model;
+          this.resetForLiveSlm();
+        }
+        this.scan();
+      });
+    } else {
+      this.scan();
+    }
   }
 
   /** Switches between blurring and removing blocked posts, live, for posts already blocked. */
@@ -113,7 +169,42 @@ export class FeedGuard {
       seenCount: this.seenCount,
       blockedCount: this.blockedCount,
       everyNth: BLOCK_EVERY_NTH,
+      engine: this.engine,
+      modelName: this.modelName,
     };
+  }
+
+  private resetForLiveSlm(): void {
+    for (const post of [...this.blocked]) this.unblock(post);
+    this.decisionsByKey.clear();
+    this.seenCount = 0;
+    this.blockedCount = 0;
+  }
+
+  private enqueuePreclassify(post: PreloadedPost): void {
+    const id = post.signal.id;
+    if (this.preloadedVerdicts.has(id)) return;
+    if (this.preclassifyQueue.some((p) => p.signal.id === id)) return;
+    this.preclassifyQueue.push(post);
+    if (!this.preclassifyRunning) void this.drainPreclassifyQueue();
+  }
+
+  /** Serializes background pre-classification so we don't stampede the single local GPU lock. */
+  private async drainPreclassifyQueue(): Promise<void> {
+    this.preclassifyRunning = true;
+    try {
+      while (this.preclassifyQueue.length > 0 && this.engine === 'slm') {
+        const next = this.preclassifyQueue.shift();
+        if (!next || this.preloadedVerdicts.has(next.signal.id)) continue;
+        const signal = toExtensionSignal(next);
+        if (!signal.caption && signal.altText.length === 0 && !signal.imageUrl) continue;
+        const verdict = await this.classifier.classify(signal);
+        this.preloadedVerdicts.set(next.signal.id, verdict);
+        this.scheduleScan();
+      }
+    } finally {
+      this.preclassifyRunning = false;
+    }
   }
 
   private scheduleScan(): void {
@@ -140,15 +231,20 @@ export class FeedGuard {
       if (this.decisionsByElement.has(post)) continue;
       if (post.getBoundingClientRect().height < MIN_POST_HEIGHT) continue;
 
-      const decision = this.decide(post);
+      if (this.engine === 'slm') {
+        this.inspectWithSlm(post);
+        continue;
+      }
+
+      const decision = this.decideDemo(post);
       this.decisionsByElement.set(post, decision);
       post.setAttribute(SEQ_ATTR, String(decision.seq));
       if (decision.block && !decision.revealed) void this.block(post, decision);
     }
   }
 
-  /** Re-uses the decision for a re-mounted post, otherwise counts it as a new one. */
-  private decide(post: HTMLElement): Decision {
+  /** Re-uses the decision for a re-mounted post, otherwise counts it as a new one (demo mode). */
+  private decideDemo(post: HTMLElement): Decision {
     const key = this.adapter.postKey(post);
     const known = key ? this.decisionsByKey.get(key) : undefined;
     if (known) return known;
@@ -158,6 +254,85 @@ export class FeedGuard {
     if (decision.block) this.blockedCount++;
     if (key) this.decisionsByKey.set(key, decision);
     return decision;
+  }
+
+  /** Classifies a post via the live local Distil Labs SLM (preferring preloaded IG data + vision). */
+  private inspectWithSlm(post: HTMLElement): void {
+    const preloaded =
+      this.adapter.platform === 'instagram' ? this.preloadIndex.findForArticle(post) : null;
+    const key = preloaded?.signal.id ?? this.adapter.postKey(post);
+    const known = key ? this.decisionsByKey.get(key) : undefined;
+    if (known) {
+      this.decisionsByElement.set(post, known);
+      post.setAttribute(SEQ_ATTR, String(known.seq));
+      if (known.block && !known.revealed && known.verdict && known.kind) {
+        this.applyBlockedVisual(post, known, known.verdict, known.kind);
+      }
+      return;
+    }
+
+    const seq = ++this.seenCount;
+    const decision: Decision = { seq, block: false, revealed: false };
+    this.decisionsByElement.set(post, decision);
+    if (key) this.decisionsByKey.set(key, decision);
+    post.setAttribute(SEQ_ATTR, String(seq));
+
+    const signal = preloaded
+      ? toExtensionSignal(preloaded)
+      : this.adapter.extractSignal(post, location);
+    if (!signal.caption && signal.altText.length === 0 && !signal.imageUrl) return;
+
+    // Instant 0ms path: verdict already computed during Instagram preload window.
+    const precomputed = preloaded ? this.preloadedVerdicts.get(preloaded.signal.id) : undefined;
+    if (precomputed) {
+      this.applyVerdictDecision(post, decision, precomputed, signal.kind);
+      return;
+    }
+
+    void this.classifier.classify(signal).then((verdict) => {
+      if (preloaded) this.preloadedVerdicts.set(preloaded.signal.id, verdict);
+      this.applyVerdictDecision(post, decision, verdict, signal.kind);
+    });
+  }
+
+  private applyVerdictDecision(
+    post: HTMLElement,
+    decision: Decision,
+    verdict: Verdict,
+    kind: PostKind,
+  ): void {
+    if (!post.isConnected || decision.revealed) return;
+    decision.verdict = verdict;
+    decision.kind = kind;
+    if (verdict.action === 'blur' || verdict.action === 'skip') {
+      decision.block = true;
+      this.blockedCount++;
+      this.applyBlockedVisual(post, decision, verdict, kind);
+    }
+  }
+
+  private applyBlockedVisual(
+    post: HTMLElement,
+    decision: Decision,
+    verdict: Verdict,
+    kind: PostKind,
+  ): void {
+    this.blocked.add(post);
+    post.setAttribute(BLOCKED_ATTR, 'blocked');
+    markBlockedContent(post);
+    if (getComputedStyle(post).position === 'static') {
+      post.setAttribute(POSITIONED_ATTR, '');
+      post.style.position = 'relative';
+    }
+    post.addEventListener('play', pauseMedia, true);
+    post.querySelectorAll('video, audio').forEach((media) => (media as HTMLMediaElement).pause());
+
+    const layout: OverlayLayout = this.adapter.pageKind(location) === 'reel' ? 'reel' : 'strip';
+    post.setAttribute(LAYOUT_ATTR, layout);
+    if (layout === 'strip' && this.mode === 'blur') collapse(post);
+
+    this.entries.set(post, { verdict, kind, layout });
+    this.ensureOverlay(post, decision);
   }
 
   private async block(post: HTMLElement, decision: Decision): Promise<void> {

@@ -12,8 +12,11 @@ export default defineConfig({
   manifest: {
     name: 'NutriGuard',
     description: 'On-device content guard for Instagram and LinkedIn feeds.',
-    // Only `storage`, for the blur/destroy setting. The popup talks to our own content
+    // `storage` persists the blur/destroy setting. The popup talks to our own content
     // script via tabs.sendMessage, which needs no permission.
     permissions: ['storage'],
+    // Allows the background service worker to query the local Distil Labs SLM bridge
+    // from HTTPS Instagram and LinkedIn tabs without mixed-content or CORS errors.
+    host_permissions: ['http://127.0.0.1:8787/*', 'http://localhost:8787/*'],
   },
 });

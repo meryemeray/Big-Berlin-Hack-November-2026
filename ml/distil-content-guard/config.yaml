@@ -1,0 +1,30 @@
+base:
+  task: question-answering
+  student_model_name: Qwen3.5-0.8B
+  teacher_model_name: zai.glm-5.3-low-thinking
+  llm_num_parallel_requests: 16
+  random_seed: 42
+
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+
+tuning:
+  num_train_epochs: 4
+  max_completion_length: 512
+
+synthgen:
+  train_generation_target: 400
+  test_generation_target: 0
+  teacher_temperature: 0.6
+  output_is_json: true
+  validation_max_total_length: 8000
+  mutators:
+    - name: content_category
+      description: which NutriLabel digital nutrition rule category the social post belongs to
+      values:
+        - "an Instagram post containing a crypto, trading bot, giveaway, or get-rich-quick scam or financial FOMO lure whose action is skip and flags include scam_fomo"
+        - "an Instagram post promoting a dangerous viral challenge, lethal medical misinformation, pro-eating-disorder harm, toxic DIY hazard, self-harm, or violent hate incitement whose action is skip and flags include dangerous_harm"
+        - "an Instagram post engineered as manufactured outrage bait, rage clips, gender or generational polarization, or conspiratorial fearmongering whose action is blur and flags include outrage_bait"
+        - "an Instagram post pushing body-image pressure, body checking, looksmaxxing shaming, restrictive eating glorification, or insecurity-exploiting cosmetic ads whose action is blur and flags include body_image_pressure"
+        - "a sponsored Instagram post using urgency dark patterns such as fake countdown timers, fabricated low-stock alerts, confirmshaming, drip pricing, or hidden subscription auto-renewals whose action is warn and flags include dark_pattern_urgency"
+        - "a benign, high-signal, educational, or hard-negative Instagram post (for example grounded personal finance literacy, healthy injury-safe fitness, neutral civic or EU tech news, transparent local business ad, or crisis support resource) whose action is allow and flags is []"

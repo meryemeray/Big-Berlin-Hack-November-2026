@@ -1,12 +1,33 @@
-import type { PostSignal, Verdict } from './types';
+import { browser } from 'wxt/browser';
+import type { SlmClassifyResponse, SlmHealthResponse } from './messages';
+import { clampScore } from './rules';
+import type { GuardAction, PostSignal, RuleFlag, Verdict } from './types';
 
 export interface Classifier {
   classify(signal: PostSignal): Promise<Verdict>;
+  /** Optional health probe for live local SLM bridges. */
+  checkHealth?(): Promise<SlmHealthResponse>;
 }
 
+const VALID_ACTIONS: ReadonlySet<string> = new Set<GuardAction>(['allow', 'warn', 'blur', 'skip']);
+const VALID_FLAGS: ReadonlySet<string> = new Set<RuleFlag>([
+  'scam_fomo',
+  'dangerous_harm',
+  'outrage_bait',
+  'body_image_pressure',
+  'dark_pattern_urgency',
+]);
+
+/** Maps nutriscore-v2 7-class flags onto the extension's 5 canonical RuleFlag badges. */
+const FLAG_ALIASES: Record<string, RuleFlag> = {
+  ed_body_trigger: 'body_image_pressure',
+  political_outrage_bait: 'outrage_bait',
+  emotional_doom_manip: 'outrage_bait',
+};
+
 /**
- * Made-up verdict used for every blocked post and reel until the local SLM bridge
- * (127.0.0.1:8787/classify) is wired in.
+ * Made-up verdict used for every blocked post and reel when the local SLM bridge
+ * (127.0.0.1:8787/classify) is not running.
  */
 export const MOCK_VERDICT: Readonly<Verdict> = Object.freeze({
   action: 'blur',
@@ -21,3 +42,81 @@ export const mockClassifier: Classifier = {
     return { ...MOCK_VERDICT, flags: [...MOCK_VERDICT.flags] };
   },
 };
+
+/** Validates and normalizes a raw JSON payload returned by the local Distil Labs SLM bridge. */
+export function parseSlmVerdict(raw: unknown): Verdict | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const data = raw as Record<string, unknown>;
+  if (typeof data.action !== 'string' || !VALID_ACTIONS.has(data.action)) return null;
+
+  const rawFlags = Array.isArray(data.flags)
+    ? data.flags
+    : typeof data.flag === 'string' && data.flag !== 'benign'
+      ? [data.flag]
+      : [];
+  const flags = [
+    ...new Set(
+      rawFlags
+        .map((f) => (typeof f === 'string' ? (FLAG_ALIASES[f] ?? f) : ''))
+        .filter((f): f is RuleFlag => VALID_FLAGS.has(f)),
+    ),
+  ];
+
+  let healthScore: number;
+  if (typeof data.healthScore === 'number' && !Number.isNaN(data.healthScore)) {
+    healthScore = clampScore(data.healthScore);
+  } else if (typeof data.severity === 'number' && !Number.isNaN(data.severity)) {
+    healthScore = clampScore(100 - data.severity);
+  } else {
+    healthScore = data.action === 'allow' ? 92 : 35;
+  }
+
+  const reason =
+    typeof data.reason === 'string' && data.reason.trim().length > 0
+      ? data.reason.trim()
+      : 'Flagged by local NutriGuard model.';
+
+  return {
+    action: data.action as GuardAction,
+    flags,
+    reason,
+    healthScore,
+  };
+}
+
+export interface BridgeTransport {
+  health(): Promise<SlmHealthResponse>;
+  classify(signal: PostSignal): Promise<SlmClassifyResponse>;
+}
+
+/**
+ * Classifier backed by the background service worker -> local Distil Labs SLM bridge.
+ * Falls back to `mockClassifier` if the local bridge is unreachable.
+ */
+export function createBridgeClassifier(transport: BridgeTransport): Classifier {
+  return {
+    async checkHealth() {
+      try {
+        return await transport.health();
+      } catch {
+        return { online: false };
+      }
+    },
+
+    async classify(signal) {
+      try {
+        const response = await transport.classify(signal);
+        if (response.ok) return response.verdict;
+      } catch {
+        // Bridge unreachable: fall back to deterministic mock verdict.
+      }
+      return mockClassifier.classify(signal);
+    },
+  };
+}
+
+export const bridgeClassifier: Classifier = createBridgeClassifier({
+  health: () => browser.runtime.sendMessage({ type: 'slm:health' }) as Promise<SlmHealthResponse>,
+  classify: (signal) =>
+    browser.runtime.sendMessage({ type: 'slm:classify', signal }) as Promise<SlmClassifyResponse>,
+});
