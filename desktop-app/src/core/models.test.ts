@@ -8,6 +8,10 @@ describe('describeModel', () => {
       label: 'Fast rules (no model)',
     });
     expect(describeModel('base-lfm2-350m')).toMatchObject({ tier: 'base', label: 'LFM2 350M' });
+    expect(describeModel('distil-lfm2-350m-v1')).toMatchObject({
+      tier: 'distil',
+      label: 'LFM2.5 350M',
+    });
     expect(describeModel('base-qwen3-0.6b')).toMatchObject({ tier: 'base', label: 'Qwen3 0.6B' });
     expect(describeModel('distil-lfm2-1.2b-diet')).toMatchObject({
       tier: 'distil',
