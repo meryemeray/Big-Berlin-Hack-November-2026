@@ -152,6 +152,16 @@ NUTRIGUARD_MODEL=distil-lfm2-350m-v1 python ml/experiments/nutriscore-v2/serve_l
 # http://127.0.0.1:8787/demo-feed
 # Live in-memory inspection of recent browser classifications:
 # http://127.0.0.1:8787/live-log
+# Live local session stats + ClickHouse AggregatingMergeTree platform rollups:
+# http://127.0.0.1:8787/analytics/stats
+# http://127.0.0.1:8787/analytics/platforms
+```
+
+### 3b. Optional ClickHouse Cloud Bootstrap (Real-Time OLAP + AI Benchmark Observability)
+Add `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, and `CLICKHOUSE_PASSWORD` to `.env.local` (and set `NUTRIGUARD_CLICKHOUSE_TELEMETRY=1` to opt into streaming strictly anonymous 7-field counts — zero post text, zero authors, zero user IDs):
+```bash
+python clickhouse/bootstrap_clickhouse.py --dry-run          # verify DDL & payloads offline
+python clickhouse/bootstrap_clickhouse.py                    # apply schema.sql, seed benchmarks & 50k rollups
 ```
 
 ### 4. Run All Automated Checks & Aikido Security Gate
