@@ -71,6 +71,31 @@ Measured locally offline on an entry-level laptop GPU (NVIDIA MX450 2 GB VRAM) w
 
 ---
 
+## Model Training & Shared Weights Workflow (Distil Labs + GitHub Releases)
+
+Distil Labs runs are scoped per user account and always train fresh from the base model (`LiquidAI/LFM2.5-350M` or `Qwen/Qwen3.5-0.8B`), outputting a ~96 MB LoRA adapter (`model.tar`) that is gitignored to keep the repository lightweight. To avoid duplicate training runs and ensure every teammate runs the exact same checkpoint, we follow a **3-rule workflow backed by GitHub Releases**:
+
+1. **One canonical dataset in Git (`ml/experiments/nutriscore-v2/`):**
+   - Teammates contribute new training seeds, failure-mode fixes, and hard negatives via PRs to `ml/experiments/nutriscore-v2/dataset_sources/train_seeds.py` and `config.yaml`.
+   - Keep `golden_eval.py` and `adversarial_eval.py` **frozen** so every release (`v0.1 → v0.2 → …`) is apples-to-apples comparable on the same 168-row suite.
+   - Run `python ml/experiments/nutriscore-v2/build_dataset.py` to regenerate `data/distil_upload/` and verify zero data leakage.
+2. **One person trains the official release on Distil Labs:**
+   - After dataset PRs merge to `main`, one designated trainer runs the Distil Labs pipeline (`distil dataset create` → `expand-synthetic` → `slm create-from-dataset` → `slm download`), exports the merged `Q4_K_M` GGUF, and benchmarks it with `benchmark.py` to confirm it beats the previous release.
+3. **One weight distribution channel (GitHub Releases + `scripts/pull-model.sh`):**
+   - The trainer publishes the winning checkpoint (`Modelfile`, `*-q4_k_m.gguf`, and `*-lora.tar`) to a versioned GitHub Release and updates `MODEL_RELEASE_TAG` in `scripts/pull-model.sh`:
+     ```bash
+     gh release create v0.2-lfm25-350m \
+       --repo meryemeray/Big-Berlin-Hack-November-2026 \
+       Modelfile nutriguard-lfm25-350m-v2-q4_k_m.gguf nutriguard-lfm25-350m-v2-lora.tar
+     ```
+   - Every teammate pulls the exact same weights locally with **one command** after `git pull` (no retraining needed):
+     ```bash
+     ./scripts/pull-model.sh
+     ```
+     This downloads the pinned release (`v0.1-lfm25-350m`), extracts the LoRA adapter into gitignored `ml/experiments/nutriscore-v2/slm-artifact/` (for PyTorch / Apple Metal), and registers `nutriguard-lfm2-350m-v1` in local Ollama if installed.
+
+---
+
 ## Partner Technology Integrations (6 Partners)
 
 | Partner | Integration Role | Key Files |
