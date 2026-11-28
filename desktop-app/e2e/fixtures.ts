@@ -31,7 +31,13 @@ export async function seedSettings(userDataDir: string, settings: unknown): Prom
 }
 
 export async function readSettings(userDataDir: string): Promise<{
-  diet: { preset: string; rules: Record<string, string>; allowlistedAuthors: string[] };
+  diet: {
+    preset: string;
+    rules: Record<string, string>;
+    allowlistedAuthors: string[];
+    alwaysShowFollowing: boolean;
+    customTopics: { term: string; action: string }[];
+  };
   model: { bridgeUrl: string; modelId: string | null };
 }> {
   return JSON.parse(await readFile(settingsPath(userDataDir), 'utf8'));

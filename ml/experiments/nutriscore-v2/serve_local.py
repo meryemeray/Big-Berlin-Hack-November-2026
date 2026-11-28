@@ -70,6 +70,8 @@ class PostSignalModel(BaseModel):
     isSponsored: bool | None = False
     isAd: bool | None = False
     isSuggested: bool | None = False
+    # The user follows the author (Instagram) or is a 1st-degree connection (LinkedIn).
+    isFollowing: bool | None = None
     adLinkText: str | None = Field(default=None, max_length=500)
     audioTitle: str | None = Field(default=None, max_length=500)
     extractedAt: str | None = None
@@ -117,6 +119,8 @@ class PostSignalModel(BaseModel):
             "metadataSummary": merged_meta,
             "mediaType": media,
             "isSponsored": bool(self.isSponsored or self.isAd),
+            "isSuggested": bool(self.isSuggested),
+            "isFollowing": self.isFollowing is True,
             "extractedAt": self.extractedAt,
         }
         if not post_dict["postId"]:
@@ -145,6 +149,7 @@ class ClassifyRequestModel(BaseModel):
     isSponsored: bool | None = None
     isAd: bool | None = None
     isSuggested: bool | None = None
+    isFollowing: bool | None = None
     adLinkText: str | None = Field(default=None, max_length=500)
     audioTitle: str | None = Field(default=None, max_length=500)
     imageUrl: str | None = Field(default=None, max_length=4096)
@@ -169,6 +174,7 @@ class ClassifyRequestModel(BaseModel):
             isSponsored=self.isSponsored,
             isAd=self.isAd,
             isSuggested=self.isSuggested,
+            isFollowing=self.isFollowing,
             adLinkText=self.adLinkText,
             audioTitle=self.audioTitle,
             imageUrl=self.imageUrl,
@@ -562,6 +568,9 @@ def _format_classify_response(verdict: dict[str, Any], perception: dict[str, Any
         "legacyFlags": verdict["legacyFlags"],
         "reason": verdict["reason"],
         "healthScore": verdict["healthScore"],
+        # Which of the user's own topics decided the action, and whether the author is followed.
+        "topic": verdict["topic"],
+        "followed": verdict["followed"],
         "configVersion": state.config_version,
     }
 
@@ -596,6 +605,7 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
             inference_ms=elapsed_ms,
             cache_hit=True,
             diet_override=effective_diet,
+            post=post_dict,
         )
         state.record_live_event(post_dict, verdict, perception, media_trace)
         return _format_classify_response(verdict, perception)
@@ -632,6 +642,7 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
         inference_ms=elapsed_ms,
         cache_hit=False,
         diet_override=effective_diet,
+        post=post_dict,
     )
     state.record_live_event(post_dict, verdict, perception, media_trace)
     return _format_classify_response(verdict, perception)

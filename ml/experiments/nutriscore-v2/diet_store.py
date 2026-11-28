@@ -8,6 +8,9 @@ Security & Contract Guardrails:
   - Valid actions: ``allow | warn | blur | skip`` (``benign`` always stays ``allow``).
   - Valid sensitivity: ``0..100`` (optional) and ``minSeverityToEnforce``: ``1 | 2 | 3``.
   - Max 100 allowlisted authors (normalized, deduplicated, safe character set).
+  - ``alwaysShowFollowing``: boolean (default ``true``).
+  - ``customTopics``: max 30 ``{term, action}``, terms are plain words or phrases and
+    actions ``blur | skip`` (see ``policy_engine.normalize_topic``).
   - NEVER trusts ``strictModeLocked`` from untrusted client payloads (preserves the
     trusted persisted lock state so clients can neither escalate nor bypass strict mode).
   - Atomic writes via same-directory temporary file + ``fsync`` + ``os.replace``.
@@ -24,7 +27,7 @@ import threading
 from pathlib import Path
 from typing import Any, Literal, NotRequired, TypedDict
 
-from policy_engine import DIET_PRESETS, normalize_author
+from policy_engine import DIET_PRESETS, MAX_TOPICS, TOPIC_ACTIONS, normalize_author, normalize_topic
 
 MAX_ALLOWLISTED_AUTHORS = 100
 MAX_AUTHOR_LENGTH = 80
@@ -54,6 +57,8 @@ class UserDietConfig(TypedDict):
     allowlistedAuthors: list[str]
     strictModeLocked: bool
     sensitivity: NotRequired[int]
+    alwaysShowFollowing: NotRequired[bool]
+    customTopics: NotRequired[list[dict[str, str]]]
 
 
 class DietValidationError(ValueError):
@@ -194,12 +199,40 @@ def validate_diet_payload(
         # Security invariant: NEVER trust strictModeLocked from untrusted client payloads.
         strict_locked = bool(current_strict_locked)
 
+    always_show_following = True
+    if "alwaysShowFollowing" in payload and payload["alwaysShowFollowing"] is not None:
+        if not isinstance(payload["alwaysShowFollowing"], bool):
+            raise DietValidationError("'alwaysShowFollowing' must be true or false.")
+        always_show_following = payload["alwaysShowFollowing"]
+
+    topics: list[dict[str, str]] = []
+    if "customTopics" in payload and payload["customTopics"] is not None:
+        raw_topics = payload["customTopics"]
+        if not isinstance(raw_topics, list):
+            raise DietValidationError("'customTopics' must be a list of {term, action} objects.")
+        if len(raw_topics) > MAX_TOPICS:
+            raise DietValidationError(f"'customTopics' cannot exceed {MAX_TOPICS} entries.")
+        seen_terms: set[str] = set()
+        for entry in raw_topics:
+            raw_term = entry.get("term") if isinstance(entry, dict) else entry
+            action = entry.get("action", "blur") if isinstance(entry, dict) else "blur"
+            term = normalize_topic(raw_term)
+            if term is None:
+                raise DietValidationError(f"Invalid topic {raw_term!r}: use a word or short phrase.")
+            if action not in TOPIC_ACTIONS:
+                raise DietValidationError(f"Invalid action {action!r} for topic {term!r}: blur or skip.")
+            if term not in seen_terms:
+                seen_terms.add(term)
+                topics.append({"term": term, "action": action})
+
     validated: dict[str, Any] = {
         "preset": raw_preset,
         "rules": merged_rules,
         "minSeverityToEnforce": min_sev,
         "allowlistedAuthors": allowlist,
         "strictModeLocked": strict_locked,
+        "alwaysShowFollowing": always_show_following,
+        "customTopics": topics,
     }
     if sensitivity is not None:
         validated["sensitivity"] = sensitivity

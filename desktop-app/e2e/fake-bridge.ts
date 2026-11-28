@@ -12,6 +12,8 @@ export interface FakeBridge {
   activeModel: string;
   readonly models: string[];
   readonly requests: RecordedRequest[];
+  /** Last filters the app sent with PUT /admin/diet (null until it sent any). */
+  diet: unknown;
   close(): Promise<void>;
 }
 
@@ -28,12 +30,14 @@ export async function startFakeBridge(activeModel = 'heuristic-dev'): Promise<Fa
     activeModel,
     models: ['heuristic-dev', 'base-lfm2-350m', 'distil-lfm2-350m-v1'],
     requests: [],
+    diet: null,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
   let cacheSize = 3;
+  let configVersion = 1;
 
   const server = createServer(async (req, res) => {
-    const body = req.method === 'POST' ? await readJson(req) : undefined;
+    const body = req.method === 'POST' || req.method === 'PUT' ? await readJson(req) : undefined;
     const path = new URL(req.url ?? '/', 'http://localhost').pathname;
     bridge.requests.push({ method: req.method ?? 'GET', path, body });
 
@@ -52,6 +56,10 @@ export async function startFakeBridge(activeModel = 'heuristic-dev'): Promise<Fa
         offline: true,
       });
     }
+    if (req.method === 'PUT' && path === '/admin/diet') {
+      bridge.diet = body;
+      return send(200, { diet: body, configVersion: ++configVersion });
+    }
     if (req.method === 'POST' && path === '/admin/model') {
       const modelId = (body as { modelId?: string } | undefined)?.modelId ?? '';
       if (!bridge.models.includes(modelId)) {
@@ -69,8 +77,31 @@ export async function startFakeBridge(activeModel = 'heuristic-dev'): Promise<Fa
       cacheSize += 1;
       const { post, diet } = body as {
         post: { text: string };
-        diet: { rules: Record<string, string>; minSeverityToEnforce: number };
+        diet: {
+          rules: Record<string, string>;
+          minSeverityToEnforce: number;
+          customTopics?: { term: string; action: string }[];
+        };
       };
+      const topic = diet.customTopics?.find(({ term }) =>
+        new RegExp(`\\b${term}s?\\b`, 'i').test(post.text),
+      );
+      if (topic) {
+        return send(200, {
+          verdict: {
+            grade: 'A',
+            flag: 'benign',
+            action: topic.action,
+            title: 'Your topic',
+            explanation: `Matches your topic “${topic.term}”.`,
+            healthScore: 94,
+            confidence: 80,
+            modelId: bridge.activeModel,
+            inferenceMs: 0.2,
+            topic: topic.term,
+          },
+        });
+      }
       const harmful = RAGE_BAIT.test(post.text);
       const action =
         harmful && diet.minSeverityToEnforce <= 3 ? diet.rules.political_outrage_bait : 'allow';

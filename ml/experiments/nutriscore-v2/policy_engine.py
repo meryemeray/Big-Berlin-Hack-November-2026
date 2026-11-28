@@ -2,7 +2,17 @@
 
 from __future__ import annotations
 
+import re
+from functools import lru_cache
 from typing import Any
+
+# How strict each action is, so a topic match can only make a verdict stricter.
+ACTION_STRICTNESS = {"allow": 0, "warn": 1, "blur": 2, "skip": 3}
+TOPIC_ACTIONS = ("blur", "skip")
+MAX_TOPICS = 30
+MAX_TOPIC_CHARS = 40
+# Letters (any script), digits, spaces, apostrophes and hyphens: "cat", "climate change", "k-pop".
+_TOPIC_RE = re.compile(r"^[^\W_](?:[\w '’-]*[^\W_])?$")
 
 DIET_PRESETS: dict[str, dict[str, Any]] = {
     "balanced": {
@@ -140,6 +150,60 @@ def normalize_author(author: str) -> str:
     return author.strip().lower().lstrip("@")
 
 
+def normalize_topic(raw: Any) -> str | None:
+    """ " #Climate   Change " → "climate change"; None if it isn't a plain word or phrase."""
+    if not isinstance(raw, str):
+        return None
+    term = " ".join(raw.strip().lstrip("#").lower().split())
+    if not term or len(term) > MAX_TOPIC_CHARS or not _TOPIC_RE.match(term):
+        return None
+    return term
+
+
+def sanitize_topics(raw: Any) -> list[dict[str, str]]:
+    """User topics as [{term, action}], deduplicated, at most MAX_TOPICS. Bad entries are dropped."""
+    topics: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for entry in raw if isinstance(raw, list) else []:
+        term_raw, action = (entry.get("term"), entry.get("action")) if isinstance(entry, dict) else (entry, None)
+        term = normalize_topic(term_raw)
+        if term is None or term in seen:
+            continue
+        seen.add(term)
+        topics.append({"term": term, "action": action if action in TOPIC_ACTIONS else "blur"})
+        if len(topics) >= MAX_TOPICS:
+            break
+    return topics
+
+
+@lru_cache(maxsize=256)
+def _topic_pattern(term: str) -> re.Pattern[str]:
+    # "cat" matches "cat", "Cats", "cat's", "#cat", "#catsofinstagram" and Instagram's image
+    # description "May be an image of cat", but not "category" or "education".
+    # "climate change" also matches "climate-change" and "#climatechange".
+    body = r"[\s_-]*".join(re.escape(word) for word in term.split())
+    return re.compile(rf"(?<!\w)(?:{body}(?:s|es)?(?!\w)|#{body}\w*)", re.IGNORECASE)
+
+
+def find_topic(topics: list[dict[str, str]], post: dict[str, Any] | None) -> dict[str, str] | None:
+    """The first user topic found in the post's caption (incl. hashtags and the Reel transcript
+    the extension adds), image description or metadata."""
+    if not topics or not post:
+        return None
+    alt = post.get("altText", "")
+    if isinstance(alt, list):
+        alt = " ".join(a for a in alt if isinstance(a, str))
+    blob = " \n ".join(
+        str(part) for part in (post.get("text", ""), alt, post.get("metadataSummary", "")) if part
+    )
+    if not blob.strip():
+        return None
+    for topic in topics:
+        if _topic_pattern(topic["term"]).search(blob):
+            return topic
+    return None
+
+
 def resolve_diet(diet_override: dict[str, Any] | None = None) -> dict[str, Any]:
     preset_id = (diet_override or {}).get("preset", "balanced")
     base = DIET_PRESETS.get(preset_id, DIET_PRESETS["balanced"])
@@ -155,6 +219,7 @@ def resolve_diet(diet_override: dict[str, Any] | None = None) -> dict[str, Any]:
     ]
     min_sev = int((diet_override or {}).get("minSeverityToEnforce", base["minSeverityToEnforce"]))
     min_sev = max(1, min(3, min_sev))
+    always_show_following = (diet_override or {}).get("alwaysShowFollowing", True)
     return {
         "preset": preset_id,
         "rules": merged_rules,
@@ -163,6 +228,11 @@ def resolve_diet(diet_override: dict[str, Any] | None = None) -> dict[str, Any]:
         "strictModeLocked": bool(
             (diet_override or {}).get("strictModeLocked", base["strictModeLocked"])
         ),
+        # Posts from accounts the user follows (Instagram) or 1st-degree connections (LinkedIn)
+        # skip the content categories. Ads, paid partnerships and suggested posts never do.
+        "alwaysShowFollowing": always_show_following if isinstance(always_show_following, bool) else True,
+        # The user's own words ("cat"); they apply to every post, followed accounts included.
+        "customTopics": sanitize_topics((diet_override or {}).get("customTopics")),
     }
 
 
@@ -175,15 +245,26 @@ def apply_policy(
     inference_ms: float,
     cache_hit: bool,
     diet_override: dict[str, Any] | None = None,
+    post: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    """`post` (canonical post dict) enables the user's topics and the "people I follow" rule."""
     diet = resolve_diet(diet_override)
     flag = perception["flag"]
     sev = int(perception["sev"])
     sub = perception["sub"]
     grade = perception["grade"]
 
+    followed = bool(
+        diet["alwaysShowFollowing"]
+        and post
+        and post.get("isFollowing") is True
+        and not post.get("isSponsored")
+        and not post.get("isSuggested")
+    )
     norm_author = normalize_author(author)
     if norm_author and norm_author in diet["allowlistedAuthors"]:
+        action = "allow"
+    elif followed:
         action = "allow"
     elif flag == "benign" or sev < diet["minSeverityToEnforce"]:
         action = "allow"
@@ -191,6 +272,12 @@ def apply_policy(
         action = diet["rules"].get(flag, "warn")
 
     explanation = SUB_EXPLANATIONS.get(sub, SUB_EXPLANATIONS["none"])
+    title = FLAG_TITLES.get(flag, "Content Notice")
+    topic = find_topic(diet["customTopics"], post)
+    if topic and ACTION_STRICTNESS[topic["action"]] > ACTION_STRICTNESS.get(action, 0):
+        action = topic["action"]
+        title = "Your topic"
+        explanation = f"Matches your topic “{topic['term']}”."
     flags = [] if flag == "benign" else [flag]
     legacy_flags = [] if flag == "benign" else [LEGACY_EXTENSION_FLAG.get(flag, flag)]
     health_score = compute_health_score(grade, sev)
@@ -205,9 +292,12 @@ def apply_policy(
         "healthScore": health_score,
         "action": action,
         "confidence": max(0, min(100, int(round(confidence)))),
-        "title": FLAG_TITLES.get(flag, "Content Notice"),
+        "title": title,
         "explanation": explanation,
         "reason": explanation,
+        # Which of the user's topics decided the action, and whether the author is followed.
+        "topic": topic["term"] if topic and title == "Your topic" else None,
+        "followed": followed,
         "modelId": model_id,
         "inferenceMs": round(float(inference_ms), 2),
         "cacheHit": bool(cache_hit),

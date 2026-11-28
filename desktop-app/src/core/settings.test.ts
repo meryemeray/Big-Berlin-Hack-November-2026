@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { DIET_PRESETS } from '../../../shared/policy.ts';
 import {
-  addTrustedAccount,
+  addTopic,
   applyPreset,
   defaultSettings,
   detectPreset,
-  MAX_TRUSTED_ACCOUNTS,
+  MAX_TOPICS,
   mergeSettings,
-  normalizeAccount,
   normalizeSettings,
-  removeTrustedAccount,
+  normalizeTopic,
+  removeTopic,
+  setAlwaysShowFollowing,
   setRule,
   setSensitivity,
+  setTopicAction,
 } from './settings.ts';
 
 describe('defaults and presets', () => {
@@ -26,15 +28,21 @@ describe('defaults and presets', () => {
     });
     expect(Object.values(settings.diet.rules)).not.toContain('warn');
     expect(settings.diet.strictModeLocked).toBe(false);
+    expect(settings.diet.alwaysShowFollowing).toBe(true);
+    expect(settings.diet.customTopics).toEqual([]);
+    expect(settings.diet.allowlistedAuthors).toEqual([]);
     expect(settings.model).toEqual({ bridgeUrl: 'http://127.0.0.1:8787', modelId: null });
   });
 
-  it('applies a preset but keeps trusted accounts and never turns on strict mode', () => {
-    const diet = { ...defaultSettings().diet, allowlistedAuthors: ['jane'] };
-    const next = applyPreset(diet, 'ed_recovery');
+  it('applies a preset but keeps your topics and the follow switch, never strict mode', () => {
+    const base = setAlwaysShowFollowing(defaultSettings().diet, false);
+    const added = addTopic(base, 'cat');
+    if (!added.ok) throw new Error(added.error);
+    const next = applyPreset(added.diet, 'ed_recovery');
     expect(next.preset).toBe('ed_recovery');
     expect(next.rules.ed_body_trigger).toBe('skip');
-    expect(next.allowlistedAuthors).toEqual(['jane']);
+    expect(next.customTopics).toEqual([{ term: 'cat', action: 'blur' }]);
+    expect(next.alwaysShowFollowing).toBe(false);
     // The shared preset sets strictModeLocked: true; only the 2FA flow may do that.
     expect(DIET_PRESETS.ed_recovery.strictModeLocked).toBe(true);
     expect(next.strictModeLocked).toBe(false);
@@ -84,31 +92,46 @@ describe('defaults and presets', () => {
   });
 });
 
-describe('trusted accounts', () => {
-  it('normalizes handles and names like the policy engine', () => {
-    expect(normalizeAccount('  @Jane.Doe ')).toBe('jane.doe');
-    expect(normalizeAccount('Jürgen  Müller')).toBe('jürgen müller');
-    expect(normalizeAccount('')).toBeNull();
-    expect(normalizeAccount('<script>')).toBeNull();
-    expect(normalizeAccount('a'.repeat(81))).toBeNull();
+describe('people you follow', () => {
+  it('is on by default and can be switched off', () => {
+    const diet = defaultSettings().diet;
+    expect(diet.alwaysShowFollowing).toBe(true);
+    expect(setAlwaysShowFollowing(diet, false).alwaysShowFollowing).toBe(false);
+  });
+});
+
+describe('your topics', () => {
+  it('normalizes words and phrases like the bridge', () => {
+    expect(normalizeTopic('  #Cat ')).toBe('cat');
+    expect(normalizeTopic('Climate   Change')).toBe('climate change');
+    expect(normalizeTopic('K-Pop')).toBe('k-pop');
+    expect(normalizeTopic('Katzen')).toBe('katzen');
+    expect(normalizeTopic('')).toBeNull();
+    expect(normalizeTopic('<script>')).toBeNull();
+    expect(normalizeTopic('-cat')).toBeNull();
+    expect(normalizeTopic('a'.repeat(41))).toBeNull();
   });
 
-  it('adds, rejects duplicates and removes', () => {
-    const diet = defaultSettings().diet;
-    const added = addTrustedAccount(diet, '@Jane');
-    expect(added).toMatchObject({ ok: true });
-    if (!added.ok) return;
-    expect(added.diet.allowlistedAuthors).toEqual(['jane']);
-    expect(addTrustedAccount(added.diet, 'JANE')).toMatchObject({ ok: false });
-    expect(removeTrustedAccount(added.diet, 'jane').allowlistedAuthors).toEqual([]);
+  it('adds with Blur, rejects duplicates, changes the action and removes', () => {
+    const added = addTopic(defaultSettings().diet, '#Cats');
+    if (!added.ok) throw new Error(added.error);
+    expect(added.diet.customTopics).toEqual([{ term: 'cats', action: 'blur' }]);
+    expect(addTopic(added.diet, 'CATS')).toMatchObject({ ok: false });
+    expect(addTopic(added.diet, '!!')).toMatchObject({ ok: false });
+    const changed = setTopicAction(added.diet, 'cats', 'skip');
+    expect(changed.customTopics).toEqual([{ term: 'cats', action: 'skip' }]);
+    expect(removeTopic(changed, 'cats').customTopics).toEqual([]);
   });
 
   it('caps the list', () => {
     const full = {
       ...defaultSettings().diet,
-      allowlistedAuthors: Array.from({ length: MAX_TRUSTED_ACCOUNTS }, (_, i) => `user${i}`),
+      customTopics: Array.from({ length: MAX_TOPICS }, (_, i) => ({
+        term: `topic ${i}`,
+        action: 'blur' as const,
+      })),
     };
-    expect(addTrustedAccount(full, 'one-more')).toMatchObject({ ok: false });
+    expect(addTopic(full, 'one more')).toMatchObject({ ok: false });
   });
 });
 
@@ -131,8 +154,16 @@ describe('normalizeSettings', () => {
           extra: 'skip',
         },
         minSeverityToEnforce: 7,
-        allowlistedAuthors: ['@Ok', 42, 'ok', '<bad>'],
+        allowlistedAuthors: ['@Ok'], // trusted accounts are gone
         strictModeLocked: 'yes',
+        alwaysShowFollowing: 'yes',
+        customTopics: [
+          { term: ' #Cat ', action: 'skip' },
+          { term: 'cat', action: 'blur' },
+          { term: '<bad>', action: 'blur' },
+          { term: 'dogs', action: 'explode' },
+          'not an object',
+        ],
       },
       model: { bridgeUrl: 'https://evil.example', modelId: '../../etc/passwd' },
     });
@@ -142,8 +173,13 @@ describe('normalizeSettings', () => {
     expect(settings.diet.rules.benign).toBe('allow'); // always shown
     expect(settings.diet.rules).not.toHaveProperty('extra');
     expect(settings.diet.minSeverityToEnforce).toBe(1);
-    expect(settings.diet.allowlistedAuthors).toEqual(['ok']);
+    expect(settings.diet.allowlistedAuthors).toEqual([]);
     expect(settings.diet.strictModeLocked).toBe(false);
+    expect(settings.diet.alwaysShowFollowing).toBe(true);
+    expect(settings.diet.customTopics).toEqual([
+      { term: 'cat', action: 'skip' },
+      { term: 'dogs', action: 'blur' },
+    ]);
     expect(settings.diet.preset).toBe('custom');
     expect(settings.model).toEqual({ bridgeUrl: 'http://127.0.0.1:8787', modelId: null });
   });

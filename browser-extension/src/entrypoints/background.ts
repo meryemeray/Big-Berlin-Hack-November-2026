@@ -33,7 +33,6 @@ interface CachedHealth {
 let cachedHealth: CachedHealth | null = null;
 let lastBridgeSignature: string | null = null;
 const verdictCache = new Map<string, { verdict: Verdict; model?: string; latencyMs?: number }>();
-
 function syncBridgeSignature(model: string | undefined, configVersion: number | undefined): void {
   const sig = `${model ?? ''}@${configVersion ?? 0}`;
   if (lastBridgeSignature !== null && lastBridgeSignature !== sig) {
@@ -56,6 +55,7 @@ function signalCacheKey(signal: PostSignal): string {
     signal.audioTitle ?? '',
     signal.imageUrl ?? '',
     signal.audioUrl ?? '',
+    signal.isFollowing ? 'following' : '',
   ].join('|');
 }
 
@@ -183,6 +183,7 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
         isSponsored: Boolean(signal.isSponsored || signal.isAd),
         isAd: Boolean(signal.isAd),
         isSuggested: Boolean(signal.isSuggested),
+        isFollowing: Boolean(signal.isFollowing),
         adLinkText: signal.adLinkText,
         audioTitle: signal.audioTitle,
         mediaType: signal.mediaType,

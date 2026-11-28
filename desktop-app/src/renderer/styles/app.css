@@ -734,26 +734,28 @@ textarea.input {
   cursor: default;
 }
 
-/* ---- Trusted accounts ---------------------------------------------------- */
+/* ---- Your topics --------------------------------------------------------- */
 
-.chips {
+.topic-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0 16px 14px;
-  list-style: none;
+  flex-direction: column;
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px 3px 3px 10px;
-  border-radius: var(--ng-radius-pill);
-  background: var(--ng-chip-bg);
-  font-size: 12px;
+.topic-list .row {
+  border-top: 1px solid var(--ng-border);
+}
+
+.topic-row {
+  gap: 10px;
+}
+
+.topic-row .row-title {
   user-select: text;
+}
+
+.topic-list > .chips-empty {
+  margin: 0;
+  padding: 0 16px 14px;
 }
 
 .chip-remove {

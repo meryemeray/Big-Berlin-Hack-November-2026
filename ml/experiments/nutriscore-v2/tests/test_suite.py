@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import tempfile
@@ -16,13 +17,17 @@ ML_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = ML_DIR.parents[2]
 sys.path.insert(0, str(ML_DIR))
 
+# Never read the user's real saved filters (~/.nutriguard/active_diet.json) at import time.
+_DIET_DIR = tempfile.TemporaryDirectory()
+os.environ["NUTRIGUARD_DIET_PATH"] = str(Path(_DIET_DIR.name) / "active_diet.json")
+
 from build_dataset import audit_splits
 from dataset_sources.adversarial_eval import ADVERSARIAL_EVAL
 from dataset_sources.golden_eval import GOLDEN_EVAL
 from dataset_sources.train_seeds import TRAIN_SEEDS
 from dataset_sources.val_seeds import VAL_SEEDS
 from diet_store import DietStore
-from policy_engine import apply_policy
+from policy_engine import apply_policy, find_topic, resolve_diet, sanitize_topics
 from prompt_format import validate_perception
 from serve_local import (
     ClassifyRequestModel,
@@ -122,6 +127,81 @@ class TestPolicyEngine(unittest.TestCase):
         self.assertEqual(v_allow["action"], "allow")
 
 
+BENIGN = {"grade": "A", "flag": "benign", "sev": 0, "sub": "none"}
+SCAM = {"grade": "E", "flag": "scam_fomo", "sev": 3, "sub": "crypto_lure"}
+
+
+def verdict_for(perception, post, diet=None):
+    return apply_policy(
+        perception, author=post.get("author", "@x"), confidence=90, model_id="m",
+        inference_ms=1, cache_hit=False, diet_override=diet, post=post,
+    )
+
+
+class TestCustomTopics(unittest.TestCase):
+    CATS = {"customTopics": [{"term": "cat", "action": "blur"}]}
+
+    def test_matches_words_plurals_hashtags_and_image_descriptions(self) -> None:
+        topics = resolve_diet(self.CATS)["customTopics"]
+        for post in [
+            {"text": "Look at my cat!"},
+            {"text": "Two Cats sleeping"},
+            {"text": "the cat's bed"},
+            {"text": "sunday vibes #catsofinstagram"},
+            {"text": "", "altText": "May be an image of cat and indoor"},
+            {"text": "", "altText": ["Photo by x", "May be an image of cat"]},
+            {"text": "New drop\n\nSpoken in the video: my cat ate the plant"},
+        ]:
+            self.assertIsNotNone(find_topic(topics, post), post)
+
+    def test_does_not_match_inside_other_words(self) -> None:
+        topics = resolve_diet(self.CATS)["customTopics"]
+        for text in ["Pick a category", "education matters", "#education", "concatenate", "scatter"]:
+            self.assertIsNone(find_topic(topics, {"text": text}), text)
+
+    def test_phrases_match_with_spaces_hyphens_or_as_one_hashtag(self) -> None:
+        topics = sanitize_topics(["Climate Change"])
+        for text in ["climate change is real", "Climate-change protest", "#ClimateChange"]:
+            self.assertIsNotNone(find_topic(topics, {"text": text}), text)
+
+    def test_topic_blurs_an_otherwise_fine_post_and_says_why(self) -> None:
+        v = verdict_for(BENIGN, {"text": "my cat", "isFollowing": True}, self.CATS)
+        self.assertEqual(v["action"], "blur")  # topics apply to followed accounts too
+        self.assertEqual(v["topic"], "cat")
+        self.assertIn("cat", v["reason"])
+        self.assertEqual(v["title"], "Your topic")
+
+    def test_topic_only_makes_a_verdict_stricter(self) -> None:
+        v = verdict_for(SCAM, {"text": "cat crypto bot"}, {**self.CATS, "rules": {"scam_fomo": "skip"}})
+        self.assertEqual(v["action"], "skip")
+        self.assertIsNone(v["topic"])  # the model's verdict decided, not the topic
+        v = verdict_for(BENIGN, {"text": "cat"}, {"customTopics": [{"term": "cat", "action": "skip"}]})
+        self.assertEqual(v["action"], "skip")
+
+    def test_sanitizes_user_input(self) -> None:
+        topics = sanitize_topics(
+            ["  #Cat ", "cat", "<script>", "", 42, {"term": "dogs", "action": "nuke"}, "x" * 41]
+        )
+        self.assertEqual(topics, [{"term": "cat", "action": "blur"}, {"term": "dogs", "action": "blur"}])
+        self.assertEqual(len(sanitize_topics([f"topic {i}" for i in range(50)])), 30)
+
+
+class TestFollowingRule(unittest.TestCase):
+    def test_posts_from_people_you_follow_are_shown(self) -> None:
+        self.assertEqual(verdict_for(SCAM, {"text": "x", "isFollowing": True})["action"], "allow")
+        self.assertTrue(verdict_for(SCAM, {"text": "x", "isFollowing": True})["followed"])
+        self.assertNotEqual(verdict_for(SCAM, {"text": "x", "isFollowing": False})["action"], "allow")
+
+    def test_ads_and_suggested_posts_are_always_checked(self) -> None:
+        for extra in ({"isSponsored": True}, {"isSuggested": True}):
+            v = verdict_for(SCAM, {"text": "x", "isFollowing": True, **extra})
+            self.assertNotEqual(v["action"], "allow", extra)
+
+    def test_switch_off_checks_everyone(self) -> None:
+        v = verdict_for(SCAM, {"text": "x", "isFollowing": True}, {"alwaysShowFollowing": False})
+        self.assertNotEqual(v["action"], "allow")
+
+
 class TestLocalBridgeAPI(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp_dir = tempfile.TemporaryDirectory()
@@ -198,6 +278,47 @@ class TestLocalBridgeAPI(unittest.TestCase):
 
         cleared = clear_cache()
         self.assertEqual(cleared["cacheSize"], 0)
+
+    def test_stored_topics_reach_requests_without_a_diet(self) -> None:
+        put_diet({"preset": "balanced", "customTopics": ["#Cat"]})
+        self.assertEqual(
+            state.diet_store.get()["customTopics"], [{"term": "cat", "action": "blur"}]
+        )
+        # The extension sends no diet and gets the stored topics...
+        out = classify(ClassifyRequestModel(platform="instagram", caption="My cat is asleep"))
+        self.assertEqual((out["action"], out["topic"]), ("blur", "cat"))
+        # ...the desktop app's "Try your filters" sends its own diet, which wins.
+        out = classify(ClassifyRequestModel(post=PostSignalModel(text="My cat"), diet={"customTopics": []}))
+        self.assertEqual(out["action"], "allow")
+
+    def test_follow_switch_and_topics_survive_a_restart(self) -> None:
+        path = Path(self._tmp_dir.name) / "restart.json"
+        DietStore(path=path).update({"alwaysShowFollowing": False, "customTopics": [{"term": "cat", "action": "skip"}]})
+        again = DietStore(path=path).get()
+        self.assertFalse(again["alwaysShowFollowing"])
+        self.assertEqual(again["customTopics"], [{"term": "cat", "action": "skip"}])
+
+    def test_invalid_follow_switch_or_topics_are_refused(self) -> None:
+        for payload in (
+            {"alwaysShowFollowing": "yes"},
+            {"customTopics": "cat"},
+            {"customTopics": ["<script>"]},
+            {"customTopics": [{"term": "cat", "action": "nuke"}]},
+            {"customTopics": [f"topic {i}" for i in range(31)]},
+        ):
+            with self.assertRaises(HTTPException, msg=payload) as ctx:
+                put_diet(payload)
+            self.assertEqual(ctx.exception.status_code, 422)
+
+    def test_following_flag_from_the_extension_is_honored(self) -> None:
+        put_diet({"preset": "balanced"})
+        scam = "Guaranteed 10x returns, DM me for the crypto bot"
+        followed = classify(ClassifyRequestModel(platform="instagram", caption=scam, isFollowing=True))
+        stranger = classify(ClassifyRequestModel(platform="instagram", caption=scam, isFollowing=False))
+        ad = classify(ClassifyRequestModel(platform="instagram", caption=scam, isFollowing=True, isAd=True))
+        self.assertEqual((followed["action"], followed["followed"]), ("allow", True))
+        self.assertNotEqual(stranger["action"], "allow")
+        self.assertNotEqual(ad["action"], "allow")
 
     def test_browser_extension_flat_signal_compatibility(self) -> None:
         """Verify flat PostSignal from browser-extension/src/core/types.ts works out of the box."""

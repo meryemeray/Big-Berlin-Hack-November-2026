@@ -43,6 +43,65 @@ function cleanAuthor(raw: string): string {
   return raw.split('•')[0]?.trim() ?? '';
 }
 
+/**
+ * LinkedIn shows the connection degree after the name: "Jane Doe • 1st" in English,
+ * "• 1." in German, "• 1er" in French, "• 1.º" / "• 1°" elsewhere. Not "• 10th" or "• 2nd".
+ */
+export function isFirstDegree(actorText: string): boolean {
+  return /•\s*1(?:st|\.?\s*(?:er|º|°)|\.)(?!\d)/i.test(actorText);
+}
+
+/**
+ * The label LinkedIn puts above posts from outside your network. It sits in its own element
+ * next to the name, so the card's text reads "JaneSuggested": match whole text pieces, not
+ * words in the card's text. (Ads are detected by isLinkedInAd.)
+ */
+const SUGGESTED_RE = /^(?:Suggested|Vorgeschlagen|Sugg[ée]r[ée]|Sugerido)$/i;
+/** The label only appears among the card's first few text pieces, above the post text. */
+const HEADER_TEXT_PIECES = 40;
+
+/**
+ * Whose post this is. A connection's own post counts as theirs; an ad or a suggested post
+ * never does, even from a connection.
+ */
+export function linkedinPostOrigin(
+  actorText: string,
+  headerPieces: readonly string[],
+  isAd: boolean,
+) {
+  const isSuggested = headerPieces.some((piece) => SUGGESTED_RE.test(piece));
+  return { isSuggested, isFollowing: isFirstDegree(actorText) && !isAd && !isSuggested };
+}
+
+/**
+ * The post author's link. LinkedIn's current cards hold several profile links: the avatar
+ * (no text), "Jane Doe likes this" above someone else's post, and the author's name with
+ * the degree ("Jane Doe • 2nd"). Prefer the one with the degree, then any with a name.
+ */
+function actorOf(post: HTMLElement): Element | null {
+  const links = [...post.querySelectorAll(AUTHOR_SELECTORS)];
+  return (
+    links.find((el) => el.textContent?.includes('•')) ??
+    links.find((el) => /\p{L}/u.test(el.textContent ?? '')) ??
+    null
+  );
+}
+
+/** The card's first non-empty text pieces, each trimmed ("Suggested", "Jane Doe", "• 2nd"…). */
+function headerPieces(post: HTMLElement): string[] {
+  const pieces: string[] = [];
+  const walker = document.createTreeWalker(post, NodeFilter.SHOW_TEXT);
+  for (
+    let node = walker.nextNode();
+    node && pieces.length < HEADER_TEXT_PIECES;
+    node = walker.nextNode()
+  ) {
+    const text = node.textContent?.replace(/\s+/g, ' ').trim();
+    if (text) pieces.push(text);
+  }
+  return pieces;
+}
+
 export const linkedinAdapter: FeedAdapter = {
   platform: 'linkedin',
 
@@ -64,15 +123,26 @@ export const linkedinAdapter: FeedAdapter = {
   },
 
   extractSignal(post) {
-    const author = cleanAuthor(textOf(post.querySelector(AUTHOR_SELECTORS), 120));
+    const actor = actorOf(post);
+    const actorText = textOf(actor, 120);
+    const author = cleanAuthor(actorText);
+    const isAd = isLinkedInAd(post);
+    // Older markup keeps the degree next to the name instead of inside the link.
+    const origin = linkedinPostOrigin(
+      `${actorText} ${textOf(actor?.parentElement, 160)}`,
+      headerPieces(post),
+      isAd,
+    );
     return {
       platform: 'linkedin',
       kind: 'post',
       author: author || null,
       caption: textOf(post.querySelector(COMMENTARY_SELECTORS)),
       altText: altTexts(post),
-      isSponsored: isLinkedInAd(post),
-      isAd: isLinkedInAd(post),
+      isSponsored: isAd,
+      isAd,
+      isSuggested: origin.isSuggested,
+      isFollowing: origin.isFollowing,
     };
   },
 

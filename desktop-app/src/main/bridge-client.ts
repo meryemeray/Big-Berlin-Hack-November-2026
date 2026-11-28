@@ -68,6 +68,8 @@ export class BridgeClient {
       rules: diet.rules,
       minSeverityToEnforce: diet.minSeverityToEnforce,
       allowlistedAuthors: diet.allowlistedAuthors.slice(0, MAX_BRIDGE_ALLOWLIST),
+      alwaysShowFollowing: diet.alwaysShowFollowing ?? true,
+      customTopics: diet.customTopics ?? [],
     };
 
     let response: Response;

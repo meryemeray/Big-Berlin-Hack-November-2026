@@ -98,24 +98,60 @@ test.describe('content filters', () => {
     await expect(page.getByText('Only acts on severe cases.')).toBeVisible();
   });
 
-  test('trusted accounts are normalized, deduplicated and removable', async ({
+  test('has no trusted accounts any more; "people I follow" is on and can be switched off', async ({
     launched: { page },
     userDataDir,
+    bridge,
   }) => {
-    const input = page.getByRole('textbox', { name: 'Account to trust' });
-    await input.fill('@Jane.Doe');
-    await input.press('Enter');
-    await expect(page.locator('.chip')).toHaveText(['jane.doe']);
-
-    await input.fill('JANE.DOE');
-    await page.getByRole('button', { name: 'Add' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'already trusted' })).toBeVisible();
-
+    await expect(page.getByText('Trusted accounts')).toHaveCount(0);
+    const following = page
+      .getByRole('radiogroup', { name: 'Always show posts from people I follow' })
+      .getByRole('radio', { name: 'Off' });
+    await following.check();
     await expect(page.locator('.save-state')).toHaveText('Saved');
-    expect((await readSettings(userDataDir)).diet.allowlistedAuthors).toEqual(['jane.doe']);
+    expect((await readSettings(userDataDir)).diet.alwaysShowFollowing).toBe(false);
+    // The extension gets the filters through the local bridge.
+    await expect
+      .poll(() => (bridge.diet as { alwaysShowFollowing?: boolean } | null)?.alwaysShowFollowing)
+      .toBe(false);
+  });
 
-    await page.getByRole('button', { name: 'Stop trusting jane.doe' }).click();
-    await expect(page.getByText('No trusted accounts yet.')).toBeVisible();
+  test('your topics are normalized, deduplicated, editable and reach the bridge', async ({
+    launched: { page },
+    userDataDir,
+    bridge,
+  }) => {
+    const input = page.getByRole('textbox', { name: 'Topic to hide' });
+    await input.fill('#Cat');
+    await input.press('Enter');
+    const row = page.locator('.topic-row');
+    await expect(row.locator('.row-title')).toHaveText(['cat']);
+
+    await input.fill('CAT');
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'already on your list' })).toBeVisible();
+
+    await row.getByRole('radio', { name: 'Remove' }).check();
+    await expect(page.locator('.save-state')).toHaveText('Saved');
+    expect((await readSettings(userDataDir)).diet.customTopics).toEqual([
+      { term: 'cat', action: 'skip' },
+    ]);
+    await expect
+      .poll(() => (bridge.diet as { customTopics?: unknown } | null)?.customTopics)
+      .toEqual([{ term: 'cat', action: 'skip' }]);
+
+    await page.getByRole('button', { name: 'Remove topic cat' }).click();
+    await expect(page.getByText('No topics yet.')).toBeVisible();
+  });
+
+  test('sends the filters to the bridge when it starts, for the browser extension', async ({
+    launched: { page },
+    bridge,
+  }) => {
+    await expect(page.locator('.sidebar-status')).toContainText('Model connected');
+    await expect.poll(() => bridge.diet).not.toBeNull();
+    expect(bridge.diet).toMatchObject({ alwaysShowFollowing: true, customTopics: [] });
+    expect(bridge.diet).not.toHaveProperty('strictModeLocked');
   });
 });
 
@@ -176,6 +212,24 @@ test.describe('local model', () => {
     const classify = bridge.requests.find((r) => r.path === '/classify');
     expect(classify?.body).toMatchObject({
       diet: { rules: { political_outrage_bait: 'skip' } },
+    });
+  });
+
+  test('tests a post against your topics', async ({ launched: { page }, bridge }) => {
+    await page.getByRole('textbox', { name: 'Topic to hide' }).fill('cat');
+    await page.getByRole('textbox', { name: 'Topic to hide' }).press('Enter');
+    await expect(page.locator('.save-state')).toHaveText('Saved');
+    await openModelPage(page);
+    await page.getByRole('textbox', { name: 'Post to test' }).fill('Sunday nap with my cats');
+    await page.getByRole('button', { name: 'Check post' }).click();
+
+    const verdict = page.locator('.verdict');
+    await expect(verdict).toContainText('Your topic');
+    await expect(verdict).toContainText('Matches your topic “cat”.');
+    await expect(verdict).toContainText('Blurred until you reveal it');
+    const classify = bridge.requests.find((r) => r.path === '/classify');
+    expect(classify?.body).toMatchObject({
+      diet: { customTopics: [{ term: 'cat', action: 'blur' }] },
     });
   });
 

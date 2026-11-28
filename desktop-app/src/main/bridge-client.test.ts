@@ -211,6 +211,8 @@ describe('BridgeClient', () => {
         ...defaultSettings().diet,
         allowlistedAuthors: ['jane.doe'],
         strictModeLocked: true,
+        alwaysShowFollowing: false,
+        customTopics: [{ term: 'cat', action: 'skip' as const }],
       };
       const fetchMock = vi.fn(async () => respond(200, { diet }));
       const result = await new BridgeClient(fetchMock).pushDiet(BRIDGE, diet);
@@ -228,6 +230,9 @@ describe('BridgeClient', () => {
         rules: diet.rules,
         minSeverityToEnforce: diet.minSeverityToEnforce,
         allowlistedAuthors: ['jane.doe'],
+        // The extension gets "people I follow" and your topics through the bridge too.
+        alwaysShowFollowing: false,
+        customTopics: [{ term: 'cat', action: 'skip' }],
       });
       expect(sent).not.toHaveProperty('strictModeLocked');
     });

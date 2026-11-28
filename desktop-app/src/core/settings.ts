@@ -1,10 +1,11 @@
 import type {
   ContentFlag,
+  CustomTopic,
   DietPresetId,
   EnforceAction,
   UserDietProfile,
 } from '../../../shared/contracts.ts';
-import { DIET_PRESETS, normalizeAuthor } from '../../../shared/policy.ts';
+import { DIET_PRESETS } from '../../../shared/policy.ts';
 import { DEFAULT_BRIDGE_URL, parseBridgeUrl } from './bridge-url.ts';
 import {
   FILTER_CATEGORIES,
@@ -16,7 +17,17 @@ import {
 import { MODEL_ID_PATTERN } from './models.ts';
 
 export const SETTINGS_VERSION = 1;
-export const MAX_TRUSTED_ACCOUNTS = 200;
+export const MAX_TOPICS = 30;
+export const MAX_TOPIC_CHARS = 40;
+
+/**
+ * The user's filters, in the shape the bridge takes (POST /admin/settings and /classify
+ * `diet`). Trusted accounts are gone: "people I follow" replaced them, so
+ * `allowlistedAuthors` is always empty.
+ */
+export type AppDiet = UserDietProfile &
+  Required<Pick<UserDietProfile, 'alwaysShowFollowing' | 'customTopics'>>;
+export type TopicAction = CustomTopic['action'];
 
 export interface ModelSettings {
   /** Loopback origin of the local model bridge (ml/.../serve_local.py). */
@@ -28,19 +39,20 @@ export interface ModelSettings {
 export interface AppSettings {
   version: typeof SETTINGS_VERSION;
   /** Same shape the bridge takes in POST /classify `diet`. */
-  diet: UserDietProfile;
+  diet: AppDiet;
   model: ModelSettings;
 }
 
 /** What the renderer may change in one call; the main process merges and re-validates. */
 export interface SettingsPatch {
-  diet?: UserDietProfile;
+  diet?: AppDiet;
   model?: Partial<ModelSettings>;
 }
 
 const ACTIONS = new Set<EnforceAction>(['allow', 'warn', 'blur', 'skip']);
-/** Instagram handles and LinkedIn display names (letters, digits, spaces, . _ ' -). */
-const ACCOUNT_PATTERN = /^[\p{L}\p{N}._' -]{1,80}$/u;
+const TOPIC_ACTIONS = new Set<TopicAction>(['blur', 'skip']);
+/** Same rule as the bridge (policy_engine.normalize_topic): "cat", "climate change", "k-pop". */
+const TOPIC_PATTERN = /^[\p{L}\p{N}](?:[\p{L}\p{N}_ '’-]*[\p{L}\p{N}])?$/u;
 
 export function defaultSettings(): AppSettings {
   return {
@@ -57,15 +69,18 @@ function presetRules(id: PresetId): UserDietProfile['rules'] {
   return rules;
 }
 
-function presetDiet(id: PresetId, keep?: UserDietProfile): UserDietProfile {
+function presetDiet(id: PresetId, keep?: AppDiet): AppDiet {
   const preset = DIET_PRESETS[id];
   return {
     preset: id,
     rules: presetRules(id),
     minSeverityToEnforce: preset.minSeverityToEnforce,
-    allowlistedAuthors: [...(keep?.allowlistedAuthors ?? [])],
+    allowlistedAuthors: [],
     // Strict mode is owned by the 2FA lock, never switched on by picking a preset.
     strictModeLocked: keep?.strictModeLocked ?? false,
+    // A preset is about the categories; your own choices below them stay.
+    alwaysShowFollowing: keep?.alwaysShowFollowing ?? true,
+    customTopics: (keep?.customTopics ?? []).map((topic) => ({ ...topic })),
   };
 }
 
@@ -84,49 +99,60 @@ export function detectPreset(
   return 'custom';
 }
 
-export function applyPreset(diet: UserDietProfile, id: PresetId): UserDietProfile {
+export function applyPreset(diet: AppDiet, id: PresetId): AppDiet {
   return presetDiet(id, diet);
 }
 
-export function setRule(
-  diet: UserDietProfile,
-  flag: ContentFlag,
-  action: EnforceAction,
-): UserDietProfile {
+export function setRule(diet: AppDiet, flag: ContentFlag, action: EnforceAction): AppDiet {
   if (flag === 'benign') return diet;
   const rules = { ...diet.rules, [flag]: toAppAction(action) };
   return { ...diet, rules, preset: detectPreset(rules, diet.minSeverityToEnforce) };
 }
 
-export function setSensitivity(diet: UserDietProfile, level: Sensitivity): UserDietProfile {
+export function setSensitivity(diet: AppDiet, level: Sensitivity): AppDiet {
   return { ...diet, minSeverityToEnforce: level, preset: detectPreset(diet.rules, level) };
 }
 
-/** Lowercased, without a leading @, like the policy engine compares authors. */
-export function normalizeAccount(raw: string): string | null {
-  const account = normalizeAuthor(raw).replace(/\s+/g, ' ');
-  return ACCOUNT_PATTERN.test(account) ? account : null;
+export function setAlwaysShowFollowing(diet: AppDiet, on: boolean): AppDiet {
+  return { ...diet, alwaysShowFollowing: on };
 }
 
-export type TrustedAccountResult =
-  { ok: true; diet: UserDietProfile } | { ok: false; error: string };
-
-export function addTrustedAccount(diet: UserDietProfile, raw: string): TrustedAccountResult {
-  const account = normalizeAccount(raw);
-  if (!account) {
-    return { ok: false, error: 'Use an Instagram handle or a LinkedIn name (letters and digits).' };
-  }
-  if (diet.allowlistedAuthors.includes(account)) {
-    return { ok: false, error: `${account} is already trusted.` };
-  }
-  if (diet.allowlistedAuthors.length >= MAX_TRUSTED_ACCOUNTS) {
-    return { ok: false, error: `You can trust up to ${MAX_TRUSTED_ACCOUNTS} accounts.` };
-  }
-  return { ok: true, diet: { ...diet, allowlistedAuthors: [...diet.allowlistedAuthors, account] } };
+/** " #Climate  Change " → "climate change"; null if it isn't a plain word or phrase. */
+export function normalizeTopic(raw: string): string | null {
+  const term = raw.trim().replace(/^#+/, '').toLowerCase().split(/\s+/).filter(Boolean).join(' ');
+  return term.length <= MAX_TOPIC_CHARS && TOPIC_PATTERN.test(term) ? term : null;
 }
 
-export function removeTrustedAccount(diet: UserDietProfile, account: string): UserDietProfile {
-  return { ...diet, allowlistedAuthors: diet.allowlistedAuthors.filter((a) => a !== account) };
+export type TopicResult = { ok: true; diet: AppDiet } | { ok: false; error: string };
+
+export function addTopic(diet: AppDiet, raw: string, action: TopicAction = 'blur'): TopicResult {
+  const term = normalizeTopic(raw);
+  if (!term) {
+    return {
+      ok: false,
+      error: `Use a word or short phrase (letters and digits, up to ${MAX_TOPIC_CHARS}).`,
+    };
+  }
+  if (diet.customTopics.some((topic) => topic.term === term)) {
+    return { ok: false, error: `“${term}” is already on your list.` };
+  }
+  if (diet.customTopics.length >= MAX_TOPICS) {
+    return { ok: false, error: `You can add up to ${MAX_TOPICS} topics.` };
+  }
+  return { ok: true, diet: { ...diet, customTopics: [...diet.customTopics, { term, action }] } };
+}
+
+export function setTopicAction(diet: AppDiet, term: string, action: TopicAction): AppDiet {
+  return {
+    ...diet,
+    customTopics: diet.customTopics.map((topic) =>
+      topic.term === term ? { term, action } : topic,
+    ),
+  };
+}
+
+export function removeTopic(diet: AppDiet, term: string): AppDiet {
+  return { ...diet, customTopics: diet.customTopics.filter((topic) => topic.term !== term) };
 }
 
 // ---- Validation -------------------------------------------------------------
@@ -135,7 +161,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function normalizeDiet(raw: unknown, fallback: UserDietProfile): UserDietProfile {
+function normalizeDiet(raw: unknown, fallback: AppDiet): AppDiet {
   if (!isRecord(raw)) return fallback;
 
   const rules = { ...fallback.rules };
@@ -156,13 +182,19 @@ function normalizeDiet(raw: unknown, fallback: UserDietProfile): UserDietProfile
       ? raw.minSeverityToEnforce
       : fallback.minSeverityToEnforce;
 
-  const accounts = new Set<string>();
-  if (Array.isArray(raw.allowlistedAuthors)) {
-    for (const entry of raw.allowlistedAuthors) {
-      if (accounts.size >= MAX_TRUSTED_ACCOUNTS) break;
-      const account = typeof entry === 'string' ? normalizeAccount(entry) : null;
-      if (account) accounts.add(account);
-    }
+  const topics: CustomTopic[] = [];
+  const terms = new Set<string>();
+  for (const entry of Array.isArray(raw.customTopics) ? raw.customTopics : fallback.customTopics) {
+    if (topics.length >= MAX_TOPICS) break;
+    const term =
+      isRecord(entry) && typeof entry.term === 'string' ? normalizeTopic(entry.term) : null;
+    if (!term || terms.has(term)) continue;
+    terms.add(term);
+    const action =
+      isRecord(entry) && TOPIC_ACTIONS.has(entry.action as TopicAction)
+        ? (entry.action as TopicAction)
+        : 'blur';
+    topics.push({ term, action });
   }
 
   return {
@@ -170,9 +202,15 @@ function normalizeDiet(raw: unknown, fallback: UserDietProfile): UserDietProfile
     preset: detectPreset(rules, minSeverity),
     rules,
     minSeverityToEnforce: minSeverity,
-    allowlistedAuthors: [...accounts],
+    // Trusted accounts were replaced by "people I follow"; older saved lists are dropped.
+    allowlistedAuthors: [],
     strictModeLocked:
       typeof raw.strictModeLocked === 'boolean' ? raw.strictModeLocked : fallback.strictModeLocked,
+    alwaysShowFollowing:
+      typeof raw.alwaysShowFollowing === 'boolean'
+        ? raw.alwaysShowFollowing
+        : fallback.alwaysShowFollowing,
+    customTopics: topics,
   };
 }
 
