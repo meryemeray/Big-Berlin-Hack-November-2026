@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+extension/node_modules/
+.venv/
+ml/.venv/
+ml/distil-content-guard/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Build outputs
+.next/
+out/
+dist/
+extension/dist/
+coverage/
+playwright-report/
+test-results/
+
+# Secrets & local environment (NEVER commit — Aikido scans git history)
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Large ML weights & local model artifacts
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+ml/weights/
+ml/models/local/
+ml/distil-content-guard/model/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

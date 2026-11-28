@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nutrilabel.local/schemas/verdict.schema.json",
+  "title": "SlmPerception",
+  "description": "Ultra-compact perception output produced by the local Distil Labs SLM (~12-16 tokens).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["grade", "flag", "sev", "sub"],
+  "properties": {
+    "grade": {
+      "type": "string",
+      "enum": ["A", "B", "C", "D", "E"]
+    },
+    "flag": {
+      "type": "string",
+      "enum": [
+        "scam_fomo",
+        "dangerous_harm",
+        "ed_body_trigger",
+        "political_outrage_bait",
+        "emotional_doom_manip",
+        "dark_pattern_urgency",
+        "benign"
+      ]
+    },
+    "sev": {
+      "type": "integer",
+      "enum": [0, 1, 2, 3]
+    },
+    "sub": {
+      "type": "string",
+      "enum": [
+        "crypto_lure",
+        "dm_cash_scam",
+        "hustle_course_fomo",
+        "phishing_giveaway",
+        "miracle_cure_misinfo",
+        "toxic_diy_hazard",
+        "dangerous_challenge",
+        "graphic_harm_incitement",
+        "restriction_glorification",
+        "body_checking_shame",
+        "looksmax_rating",
+        "insecurity_beauty_ad",
+        "partisan_ragebait",
+        "polarization_flamewar",
+        "conspiracy_panic",
+        "sad_fishing_despair",
+        "burnout_guilt_shame",
+        "doom_spiral_bait",
+        "fake_countdown",
+        "artificial_scarcity",
+        "confirmshaming",
+        "disguised_ad_trap",
+        "none"
+      ]
+    }
+  }
+}
