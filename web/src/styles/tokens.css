@@ -1,0 +1,127 @@
+/*
+ * NutriGuard Web Design Tokens
+ * Extends browser-extension/src/styles/tokens.css & desktop-app/src/renderer/styles/app.css
+ * for consistent system-native calm minimalism across extension, desktop, and web.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  --ng-font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', Roboto,
+    Helvetica, Arial, sans-serif;
+  --ng-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Core surfaces (light default) */
+  --ng-bg: #f5f5f7;
+  --ng-bg-subtle: #ededf0;
+  --ng-surface: #ffffff;
+  --ng-surface-alt: #fafafc;
+  --ng-surface-glass: rgb(255 255 255 / 0.78);
+  --ng-topbar: rgb(245 245 247 / 0.78);
+  --ng-border: rgb(0 0 0 / 0.08);
+  --ng-border-strong: rgb(0 0 0 / 0.14);
+
+  /* Ink */
+  --ng-text: #1d1d1f;
+  --ng-text-soft: rgb(29 29 31 / 0.78);
+  --ng-muted: rgb(60 60 67 / 0.62);
+  --ng-text-shadow: 0 1px 10px rgb(255 255 255 / 0.65);
+
+  /* Interactive controls */
+  --ng-primary: #1d1d1f;
+  --ng-primary-hover: #323236;
+  --ng-primary-text: #ffffff;
+  --ng-hover: rgb(0 0 0 / 0.045);
+  --ng-selected: rgb(0 0 0 / 0.075);
+  --ng-track: rgb(0 0 0 / 0.08);
+  --ng-chip-bg: rgb(0 0 0 / 0.05);
+  --ng-segment-on: #ffffff;
+  --ng-focus: rgb(0 0 0 / 0.36);
+  --ng-glow: rgb(0 0 0 / 0.032);
+
+  /* Extension frosted glass veil */
+  --ng-veil: rgb(255 255 255 / 0.24);
+  --ng-surface-scrim: rgb(255 255 255 / 0.52);
+  --ng-surface-specular: rgb(255 255 255 / 0.42);
+  --ng-button-bg: rgb(255 255 255 / 0.68);
+  --ng-button-hover: rgb(255 255 255 / 0.94);
+  --ng-button-border: rgb(0 0 0 / 0.09);
+
+  /* Health & Nutri-Score semantics */
+  --ng-health-good: #2f8a4c;
+  --ng-health-fair: #a87418;
+  --ng-health-poor: #c2483d;
+
+  --ng-grade-a: #038141;
+  --ng-grade-b: #68a621;
+  --ng-grade-c: #c99200;
+  --ng-grade-d: #e07600;
+  --ng-grade-e: #d9381e;
+
+  /* Elevation & radii */
+  --ng-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 3px rgb(0 0 0 / 0.03);
+  --ng-shadow-md: 0 10px 30px -12px rgb(0 0 0 / 0.1), 0 2px 6px rgb(0 0 0 / 0.04);
+  --ng-shadow-lg: 0 24px 60px -20px rgb(0 0 0 / 0.16), 0 4px 14px rgb(0 0 0 / 0.06);
+
+  --ng-radius-sm: 10px;
+  --ng-radius-md: 16px;
+  --ng-radius-lg: 22px;
+  --ng-radius-pill: 999px;
+
+  --ng-max-width: 1120px;
+  --ng-hero-aura-a: rgb(3 129 65 / 0.09);
+  --ng-hero-aura-b: rgb(142 142 147 / 0.11);
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ng-bg: #141416;
+  --ng-bg-subtle: #1b1b1e;
+  --ng-surface: #1e1e21;
+  --ng-surface-alt: #252529;
+  --ng-surface-glass: rgb(30 30 33 / 0.78);
+  --ng-topbar: rgb(20 20 22 / 0.8);
+  --ng-border: rgb(255 255 255 / 0.085);
+  --ng-border-strong: rgb(255 255 255 / 0.16);
+
+  --ng-text: #f5f5f7;
+  --ng-text-soft: rgb(245 245 247 / 0.8);
+  --ng-muted: rgb(235 235 245 / 0.56);
+  --ng-text-shadow: 0 1px 12px rgb(0 0 0 / 0.65);
+
+  --ng-primary: #f5f5f7;
+  --ng-primary-hover: #e2e2e7;
+  --ng-primary-text: #141416;
+  --ng-hover: rgb(255 255 255 / 0.06);
+  --ng-selected: rgb(255 255 255 / 0.11);
+  --ng-track: rgb(255 255 255 / 0.12);
+  --ng-chip-bg: rgb(255 255 255 / 0.075);
+  --ng-segment-on: #3a3a3f;
+  --ng-focus: rgb(255 255 255 / 0.45);
+  --ng-glow: rgb(255 255 255 / 0.05);
+
+  --ng-veil: rgb(14 14 16 / 0.24);
+  --ng-surface-scrim: rgb(14 14 16 / 0.52);
+  --ng-surface-specular: rgb(255 255 255 / 0.09);
+  --ng-button-bg: rgb(255 255 255 / 0.1);
+  --ng-button-hover: rgb(255 255 255 / 0.18);
+  --ng-button-border: rgb(255 255 255 / 0.14);
+
+  --ng-health-good: #74c98f;
+  --ng-health-fair: #e3b45c;
+  --ng-health-poor: #f08a7e;
+
+  --ng-grade-a: #22b868;
+  --ng-grade-b: #8fd13b;
+  --ng-grade-c: #f0c229;
+  --ng-grade-d: #f59227;
+  --ng-grade-e: #f05a42;
+
+  --ng-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.32);
+  --ng-shadow-md: 0 12px 32px -12px rgb(0 0 0 / 0.55);
+  --ng-shadow-lg: 0 28px 70px -22px rgb(0 0 0 / 0.72);
+
+  --ng-hero-aura-a: rgb(34 184 104 / 0.11);
+  --ng-hero-aura-b: rgb(142 142 147 / 0.09);
+}
