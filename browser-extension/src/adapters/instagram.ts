@@ -2,6 +2,8 @@ import { altTexts, outermost, OWN_UI_SELECTOR, textOf } from './dom';
 import type { FeedAdapter } from './types';
 
 const REEL_LINK = 'a[href*="/reel/"], a[href*="/reels/"]';
+const PROFILE_ALT_RE = /profile picture|profilbild/i;
+const SAFE_IG_CDN_RE = /^https:\/\/[^/]+\.(?:cdninstagram\.com|fbcdn\.net)\//i;
 
 function isReelsPage(location: Location): boolean {
   return /^\/reels?\//.test(location.pathname);
@@ -32,6 +34,39 @@ function findReelContainers(root: ParentNode): HTMLElement[] {
   return containers;
 }
 
+function extractFallbackCaption(post: HTMLElement): string {
+  const direct =
+    textOf(post.querySelector('h1')) || textOf(post.querySelector('ul li span[dir="auto"]'));
+  if (direct) return direct;
+
+  // Fallback for Instagram home feed & Reels where captions live in span[dir="auto"] blocks.
+  let best = '';
+  for (const el of post.querySelectorAll('span[dir="auto"], div[dir="auto"]')) {
+    if (el.closest('header') || el.closest(OWN_UI_SELECTOR)) continue;
+    const t = textOf(el, 800);
+    if (t.length > best.length && t.length >= 16) best = t;
+  }
+  return best;
+}
+
+function extractPrimaryImageUrl(post: HTMLElement): string | undefined {
+  let bestUrl: string | undefined;
+  let bestArea = 0;
+  for (const img of post.querySelectorAll<HTMLImageElement>('img')) {
+    if (img.closest('header') || img.closest(OWN_UI_SELECTOR)) continue;
+    const src = img.currentSrc || img.getAttribute('src') || '';
+    if (!SAFE_IG_CDN_RE.test(src)) continue;
+    if (PROFILE_ALT_RE.test(img.alt || '')) continue;
+    const rect = img.getBoundingClientRect();
+    const area = (rect.width || img.naturalWidth || 0) * (rect.height || img.naturalHeight || 0);
+    if (area >= bestArea) {
+      bestArea = area;
+      bestUrl = src;
+    }
+  }
+  return bestUrl;
+}
+
 export const instagramAdapter: FeedAdapter = {
   platform: 'instagram',
 
@@ -56,14 +91,19 @@ export const instagramAdapter: FeedAdapter = {
   extractSignal(post, location) {
     const isReel = isReelsPage(location) || post.querySelector(REEL_LINK) !== null;
     const authorLink = post.querySelector<HTMLAnchorElement>('header a[href^="/"]');
-    const caption =
-      textOf(post.querySelector('h1')) || textOf(post.querySelector('ul li span[dir="auto"]'));
+    const caption = extractFallbackCaption(post);
+    const cleanedAlts = altTexts(post).filter((alt) => !PROFILE_ALT_RE.test(alt));
+    const headerSnippet = textOf(post.querySelector('header'), 160);
+    const isAd = /\b(Sponsored|Gesponsert|Ad|Paid partnership)\b/i.test(headerSnippet);
     return {
       platform: 'instagram',
       kind: isReel ? 'reel' : 'post',
       author: authorLink ? textOf(authorLink, 60) || null : null,
       caption,
-      altText: altTexts(post),
+      altText: cleanedAlts,
+      isSponsored: isAd,
+      isAd,
+      imageUrl: extractPrimaryImageUrl(post),
     };
   },
 };

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MOCK_VERDICT, mockClassifier } from './classifier';
+import {
+  createBridgeClassifier,
+  MOCK_VERDICT,
+  mockClassifier,
+  parseSlmVerdict,
+} from './classifier';
 import { clampScore, healthBand } from './rules';
-import type { PostSignal } from './types';
+import type { PostSignal, Verdict } from './types';
 
 const post: PostSignal = {
   platform: 'instagram',
@@ -32,6 +37,72 @@ describe('mockClassifier', () => {
     const verdict = await mockClassifier.classify(post);
     verdict.flags.push('outrage_bait');
     expect(MOCK_VERDICT.flags).toEqual(['dark_pattern_urgency']);
+  });
+});
+
+describe('parseSlmVerdict', () => {
+  it('converts Distil Labs severity into healthScore and filters unknown flags', () => {
+    const parsed = parseSlmVerdict({
+      action: 'skip',
+      severity: 94,
+      flags: ['scam_fomo', 'not_a_real_flag'],
+      reason: 'Promises unrealistic overnight trading profits',
+    });
+    expect(parsed).toEqual({
+      action: 'skip',
+      flags: ['scam_fomo'],
+      reason: 'Promises unrealistic overnight trading profits',
+      healthScore: 6,
+    });
+  });
+
+  it('prefers explicit healthScore when provided by the local bridge', () => {
+    const parsed = parseSlmVerdict({
+      action: 'blur',
+      severity: 80,
+      healthScore: 22,
+      flags: ['outrage_bait'],
+      reason: 'Manufactured anger framing',
+    });
+    expect(parsed?.healthScore).toBe(22);
+  });
+
+  it('rejects payloads with invalid or missing actions', () => {
+    expect(parseSlmVerdict(null)).toBeNull();
+    expect(parseSlmVerdict({ action: 'delete', flags: [] })).toBeNull();
+  });
+});
+
+describe('createBridgeClassifier', () => {
+  it('returns live SLM verdict when the local bridge succeeds', async () => {
+    const liveVerdict: Verdict = {
+      action: 'skip',
+      flags: ['scam_fomo'],
+      reason: 'Crypto bot scam',
+      healthScore: 6,
+    };
+    const classifier = createBridgeClassifier({
+      health: async () => ({ online: true, model: 'Qwen3.5-0.8B-LoRA (mps)' }),
+      classify: async () => ({ ok: true, verdict: liveVerdict }),
+    });
+
+    expect(await classifier.checkHealth?.()).toEqual({
+      online: true,
+      model: 'Qwen3.5-0.8B-LoRA (mps)',
+    });
+    expect(await classifier.classify(post)).toEqual(liveVerdict);
+  });
+
+  it('falls back to MOCK_VERDICT when the local bridge is offline', async () => {
+    const classifier = createBridgeClassifier({
+      health: async () => {
+        throw new Error('ECONNREFUSED');
+      },
+      classify: async () => ({ ok: false }),
+    });
+
+    expect(await classifier.checkHealth?.()).toEqual({ online: false });
+    expect(await classifier.classify(post)).toEqual(MOCK_VERDICT);
   });
 });
 

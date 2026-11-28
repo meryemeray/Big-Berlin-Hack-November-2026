@@ -1,11 +1,11 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { resolveAdapter } from '../../adapters';
-import { mockClassifier } from '../../core/classifier';
+import { isBlockMode } from '../../core/block-mode';
+import { bridgeClassifier } from '../../core/classifier';
 import { isGuardRequest } from '../../core/messages';
 import { FeedGuard } from '../../guard/feed-guard';
 import { blockModeSetting, readBlockMode } from '../../settings';
-import { isBlockMode } from '../../core/block-mode';
 import './style.css';
 
 export default defineContentScript({
@@ -17,7 +17,7 @@ export default defineContentScript({
     if (!adapter) return;
 
     // Read the mode before the first scan so destroy mode never flashes a blocked post.
-    const guard = new FeedGuard(adapter, mockClassifier, await readBlockMode());
+    const guard = new FeedGuard(adapter, bridgeClassifier, await readBlockMode());
     guard.start(ctx);
 
     // Switching modes in the popup applies to open tabs immediately.

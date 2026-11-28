@@ -51,13 +51,29 @@ export function subscribePreloadedPosts(onPosts: (posts: PreloadedPost[]) => voi
  * rebuilt as new elements when you scroll back. So key everything (verdicts, "Reveal anyway",
  * Undo) by post id, never by element.
  */
+const MAX_INDEX_POSTS = 200;
+
 export class PreloadIndex {
   private readonly posts = new Map<string, PreloadedPost>();
   private readonly idByMediaKey = new Map<string, string>();
 
   add(post: PreloadedPost): void {
-    this.posts.set(post.signal.id, post);
-    for (const key of post.mediaKeys) this.idByMediaKey.set(key, post.signal.id);
+    const id = post.signal.id;
+    if (this.posts.has(id)) this.posts.delete(id);
+    this.posts.set(id, post);
+    for (const key of post.mediaKeys) this.idByMediaKey.set(key, id);
+
+    while (this.posts.size > MAX_INDEX_POSTS) {
+      const oldestKey = this.posts.keys().next().value;
+      if (!oldestKey) break;
+      const evicted = this.posts.get(oldestKey);
+      this.posts.delete(oldestKey);
+      if (evicted) {
+        for (const mKey of evicted.mediaKeys) {
+          if (this.idByMediaKey.get(mKey) === oldestKey) this.idByMediaKey.delete(mKey);
+        }
+      }
+    }
   }
 
   get(id: string): PreloadedPost | undefined {

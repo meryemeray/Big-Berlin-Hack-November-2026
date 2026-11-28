@@ -80,7 +80,10 @@ function renderStatus(status: GuardStatus | null): void {
   blockedEl.textContent = String(status.blockedCount);
   seenEl.textContent = String(status.seenCount);
   seenLabelEl.textContent = status.kind === 'reel' ? 'Reels seen' : 'Posts seen';
-  policyEl.textContent = `Demo: every ${ordinal(status.everyNth)} post and reel is flagged.`;
+  policyEl.textContent =
+    status.engine === 'slm'
+      ? `Local AI (${status.modelName ?? 'Qwen3.5-0.8B-LoRA'}): flagging harmful posts offline.`
+      : `Demo: every ${ordinal(status.everyNth)} post and reel is flagged.`;
 }
 
 function ordinal(n: number): string {
