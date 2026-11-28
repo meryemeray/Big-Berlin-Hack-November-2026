@@ -84,6 +84,10 @@ export class PreloadIndex {
     return this.posts.size;
   }
 
+  all(): PreloadedPost[] {
+    return [...this.posts.values()];
+  }
+
   /**
    * Post id for a feed `<article>`: from its /p/ or /reel/ link, or, for ads (which have no
    * such link), from its image file names. Returns the link's code even when that post wasn't
