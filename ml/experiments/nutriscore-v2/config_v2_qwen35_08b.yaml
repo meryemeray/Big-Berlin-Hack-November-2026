@@ -1,0 +1,15 @@
+# Distil Labs v2 Model 2 — Qwen3.5-0.8B (Satire, Sarcasm, Slang & Sensitive-Reels Hardened)
+base:
+  task: "question-answering"
+  student_model_name: "Qwen3.5-0.8B"
+  teacher_model_name: "zai.glm-5.3-low-thinking"
+  random_seed: 43
+  llm_num_parallel_requests: 16
+
+tuning:
+  max_completion_length: 128
+  rlvr_reward_metric: "llm-judge-reference-free"
+  rlvr_llm_as_a_judge_model_name: "zai.glm-5.3-low-thinking"
+
+evaluation:
+  llm_as_a_judge_model_name: "zai.glm-5.3-low-thinking"

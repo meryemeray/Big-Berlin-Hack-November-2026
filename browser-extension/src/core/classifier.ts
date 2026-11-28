@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 import type { SlmClassifyResponse, SlmHealthResponse } from './messages';
 import { clampScore } from './rules';
-import type { GuardAction, PostSignal, RuleFlag, Verdict } from './types';
+import type { GuardAction, NutriGrade, PostSignal, RuleFlag, Verdict } from './types';
 
 export interface Classifier {
   classify(signal: PostSignal): Promise<Verdict>;
@@ -10,6 +10,7 @@ export interface Classifier {
 }
 
 const VALID_ACTIONS: ReadonlySet<string> = new Set<GuardAction>(['allow', 'warn', 'blur', 'skip']);
+const VALID_GRADES: ReadonlySet<string> = new Set<NutriGrade>(['A', 'B', 'C', 'D', 'E']);
 const VALID_FLAGS: ReadonlySet<string> = new Set<RuleFlag>([
   'scam_fomo',
   'dangerous_harm',
@@ -76,11 +77,22 @@ export function parseSlmVerdict(raw: unknown): Verdict | null {
       ? data.reason.trim()
       : 'Flagged by local NutriGuard model.';
 
+  const nestedVerdict =
+    typeof data.verdict === 'object' && data.verdict !== null
+      ? (data.verdict as Record<string, unknown>)
+      : undefined;
+  const rawGrade = typeof data.grade === 'string' ? data.grade : nestedVerdict?.grade;
+  const grade =
+    typeof rawGrade === 'string' && VALID_GRADES.has(rawGrade)
+      ? (rawGrade as NutriGrade)
+      : undefined;
+
   return {
     action: data.action as GuardAction,
     flags,
     reason,
     healthScore,
+    ...(grade ? { grade } : {}),
   };
 }
 

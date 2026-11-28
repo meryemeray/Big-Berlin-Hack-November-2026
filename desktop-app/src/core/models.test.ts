@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { describeModel, MODEL_ID_PATTERN } from './models.ts';
+import {
+  describeModel,
+  FINE_TUNED_MODEL_ID,
+  isFineTunedModel,
+  MODEL_ID_PATTERN,
+} from './models.ts';
 
 describe('describeModel', () => {
   it('names the registry models', () => {
@@ -43,5 +48,13 @@ describe('the fine-tuned Qwen3.5 model', () => {
       label: 'Qwen3.5 0.8B · vision',
     });
     expect(describeModel('Qwen3.5-0.8B-LoRA (offline)').label).toBe('Qwen3.5 0.8B');
+  });
+
+  it('distinguishes fine-tuned models from heuristic rules and untuned base models', () => {
+    expect(isFineTunedModel(FINE_TUNED_MODEL_ID)).toBe(true);
+    expect(isFineTunedModel('Qwen3.5-0.8B-LoRA (offline+vision)')).toBe(true);
+    expect(isFineTunedModel('heuristic-dev')).toBe(false);
+    expect(isFineTunedModel('base-lfm2-350m')).toBe(false);
+    expect(isFineTunedModel('my-custom-model')).toBe(false);
   });
 });

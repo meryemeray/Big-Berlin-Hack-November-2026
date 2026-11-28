@@ -24,8 +24,15 @@ const FAMILY_LABELS: [RegExp, string][] = [
   [/qwen3/i, 'Qwen3 0.6B'],
 ];
 
+/** Registry id of our official fine-tuned LFM2.5-350M model. */
+export const FINE_TUNED_MODEL_ID = 'distil-lfm2-350m-v1';
+
 /** Model ids the bridge accepts in POST /admin/model. */
 export const MODEL_ID_PATTERN = /^[\w.:-]{1,128}$/;
+
+export function isFineTunedModel(id: string): boolean {
+  return describeModel(id).tier === 'distil';
+}
 
 export function describeModel(id: string): ModelInfo {
   const tier: ModelTier = id.startsWith('heuristic')

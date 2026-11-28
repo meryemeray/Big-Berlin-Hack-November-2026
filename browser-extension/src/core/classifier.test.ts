@@ -71,6 +71,42 @@ describe('parseSlmVerdict', () => {
     expect(parseSlmVerdict(null)).toBeNull();
     expect(parseSlmVerdict({ action: 'delete', flags: [] })).toBeNull();
   });
+
+  it('extracts optional Nutri-Score grade A-E and ignores invalid grades', () => {
+    const withTopGrade = parseSlmVerdict({
+      action: 'blur',
+      grade: 'E',
+      healthScore: 14,
+      flags: ['political_outrage_bait'],
+      reason: 'Inflammatory outrage framing',
+    });
+    expect(withTopGrade).toEqual({
+      action: 'blur',
+      grade: 'E',
+      flags: ['outrage_bait'],
+      reason: 'Inflammatory outrage framing',
+      healthScore: 14,
+    });
+
+    const withNestedGrade = parseSlmVerdict({
+      action: 'warn',
+      verdict: { grade: 'C' },
+      healthScore: 58,
+      flags: ['dark_pattern_urgency'],
+      reason: 'Artificial countdown',
+    });
+    expect(withNestedGrade?.grade).toBe('C');
+
+    const withInvalidGrade = parseSlmVerdict({
+      action: 'blur',
+      grade: 'Z',
+      healthScore: 30,
+      flags: ['scam_fomo'],
+      reason: 'Scam lure',
+    });
+    expect(withInvalidGrade?.grade).toBeUndefined();
+    expect('grade' in (withInvalidGrade ?? {})).toBe(false);
+  });
 });
 
 describe('createBridgeClassifier', () => {

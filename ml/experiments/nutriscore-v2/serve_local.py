@@ -25,12 +25,21 @@ import httpx
 import yaml
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 
+from diet_store import DietStore, DietValidationError
 from heuristics import heuristic_dev_classifier, regex_baseline
+from media_augment import (
+    augment_post_dict,
+    clear_media_caches,
+    ocr_enabled_from_env,
+    stt_enabled_from_env,
+)
 from policy_engine import DIET_PRESETS, apply_policy
 from prompt_format import (
     SYSTEM_PROMPT,
@@ -60,6 +69,8 @@ class PostSignalModel(BaseModel):
     mediaType: str | None = None
     isSponsored: bool | None = False
     extractedAt: str | None = None
+    imageUrl: str | None = Field(default=None, max_length=4096)
+    audioUrl: str | None = Field(default=None, max_length=4096)
 
     def to_canonical_dict(self) -> dict[str, Any]:
         merged_text = (self.text if self.text is not None else self.caption) or ""
@@ -114,6 +125,8 @@ class ClassifyRequestModel(BaseModel):
     metadataSummary: str | None = None
     mediaType: str | None = None
     isSponsored: bool | None = None
+    imageUrl: str | None = Field(default=None, max_length=4096)
+    audioUrl: str | None = Field(default=None, max_length=4096)
 
     def resolve_post(self) -> dict[str, Any]:
         if self.post is not None:
@@ -343,6 +356,7 @@ class BridgeState:
         self.active_model = env_model if env_model in self.registry["models"] else default_model
         self.max_cache = max_cache
         self.cache: OrderedDict[str, tuple[dict[str, Any], int]] = OrderedDict()
+        self.diet_store = DietStore()
 
     def usable_models(self) -> list[str]:
         """Cached briefly: clients poll /health every few seconds."""
@@ -379,7 +393,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=r"^(chrome-extension://[a-p]{32}|http://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?)$",
     allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "OPTIONS"],
     allow_headers=["Content-Type"],
 )
 
@@ -392,17 +406,28 @@ async def add_private_network_header(request: Request, call_next: Any) -> Any:
     return response
 
 
+@app.get("/demo-feed")
+def demo_feed() -> FileResponse:
+    demo_path = REPO_ROOT / "demo-offline" / "demo-feed.html"
+    if not demo_path.is_file():
+        raise HTTPException(status_code=404, detail="demo-feed.html not found")
+    return FileResponse(demo_path, media_type="text/html; charset=utf-8")
+
+
 @app.get("/health")
 def health() -> dict[str, Any]:
     profile = state.get_profile(state.active_model)
     return {
         "status": "ok",
         "activeModel": state.active_model,
+        "configuredModel": state.active_model,
         "backend": profile["backend"],
         # Only models that can run on this machine; the full plan is in registeredModels.
         "availableModels": state.usable_models(),
         "registeredModels": list(state.registry["models"].keys()),
         "cacheSize": len(state.cache),
+        "ocrEnabled": ocr_enabled_from_env(),
+        "sttEnabled": stt_enabled_from_env(),
         "offline": True,
     }
 
@@ -423,7 +448,22 @@ def switch_model(req: ModelSwitchModel) -> dict[str, Any]:
 @app.post("/admin/cache/clear")
 def clear_cache() -> dict[str, Any]:
     state.cache.clear()
+    clear_media_caches()
     return {"cacheCleared": True, "cacheSize": 0}
+
+
+@app.get("/admin/diet")
+def get_diet() -> dict[str, Any]:
+    return {"diet": state.diet_store.get()}
+
+
+@app.put("/admin/diet")
+def put_diet(payload: dict[str, Any]) -> dict[str, Any]:
+    try:
+        saved = state.diet_store.update(payload)
+    except DietValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"diet": saved}
 
 
 def _format_classify_response(verdict: dict[str, Any], perception: dict[str, Any]) -> dict[str, Any]:
@@ -445,6 +485,16 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
     model_id = req.modelOverride or state.active_model
     profile = state.get_profile(model_id)
     post_dict = req.resolve_post()
+    image_url = req.post.imageUrl if req.post is not None else req.imageUrl
+    audio_url = req.post.audioUrl if req.post is not None else req.audioUrl
+    post_dict, _media_trace = augment_post_dict(
+        post_dict,
+        image_url=image_url,
+        audio_url=audio_url,
+        enable_ocr=ocr_enabled_from_env(),
+        enable_stt=stt_enabled_from_env(),
+    )
+    effective_diet = req.diet if req.diet is not None else state.diet_store.get()
     cache_key = f"{model_id}:{compute_post_hash(post_dict)}"
 
     t0 = time.perf_counter()
@@ -459,7 +509,7 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
             model_id=model_id,
             inference_ms=elapsed_ms,
             cache_hit=True,
-            diet_override=req.diet,
+            diet_override=effective_diet,
         )
         return _format_classify_response(verdict, perception)
 
@@ -494,7 +544,7 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
         model_id=model_id,
         inference_ms=elapsed_ms,
         cache_hit=False,
-        diet_override=req.diet,
+        diet_override=effective_diet,
     )
     return _format_classify_response(verdict, perception)
 

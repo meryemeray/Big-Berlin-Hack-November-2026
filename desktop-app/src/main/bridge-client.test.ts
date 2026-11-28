@@ -197,7 +197,107 @@ describe('BridgeClient', () => {
       await client.status(BRIDGE);
       expect(await client.selectModel(BRIDGE, 'heuristic-dev')).toMatchObject({ ok: false });
       expect(await client.clearCache(BRIDGE)).toMatchObject({ ok: false });
+      expect(await client.pushDiet(BRIDGE, defaultSettings().diet)).toEqual({
+        ok: true,
+        data: { synced: false },
+      });
       expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('pushDiet', () => {
+    it('sends PUT /admin/diet with strict loopback and without strictModeLocked', async () => {
+      const diet = {
+        ...defaultSettings().diet,
+        allowlistedAuthors: ['jane.doe'],
+        strictModeLocked: true,
+      };
+      const fetchMock = vi.fn(async () => respond(200, { diet }));
+      const result = await new BridgeClient(fetchMock).pushDiet(BRIDGE, diet);
+
+      expect(result).toEqual({ ok: true, data: { synced: true } });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+      expect(url.href).toBe(`${BRIDGE}/admin/diet`);
+      expect(init.method).toBe('PUT');
+      expect(init.redirect).toBe('error');
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+      const sent = JSON.parse(String(init.body));
+      expect(sent).toEqual({
+        preset: diet.preset,
+        rules: diet.rules,
+        minSeverityToEnforce: diet.minSeverityToEnforce,
+        allowlistedAuthors: ['jane.doe'],
+      });
+      expect(sent).not.toHaveProperty('strictModeLocked');
+    });
+
+    it('refuses non-loopback bridge URLs without making a network request', async () => {
+      const fetchMock = vi.fn(async () => respond(200, { ok: true }));
+      const client = new BridgeClient(fetchMock);
+      for (const badUrl of [
+        'https://example.com',
+        'http://192.168.1.5:8787',
+        'http://127.0.0.1@evil.com:8787',
+        'not a url',
+      ]) {
+        const res = await client.pushDiet(badUrl, defaultSettings().diet);
+        expect(res.ok).toBe(false);
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('no-ops gracefully when the bridge is offline or times out', async () => {
+      const offline = new BridgeClient(vi.fn().mockRejectedValue(new TypeError('fetch failed')));
+      expect(await offline.pushDiet(BRIDGE, defaultSettings().diet)).toEqual({
+        ok: true,
+        data: { synced: false },
+      });
+
+      const slow = new BridgeClient(
+        vi.fn().mockRejectedValue(new DOMException('timed out', 'TimeoutError')),
+      );
+      expect(await slow.pushDiet(BRIDGE, defaultSettings().diet)).toEqual({
+        ok: true,
+        data: { synced: false },
+      });
+    });
+
+    it('no-ops gracefully when an older bridge returns 404 or 405', async () => {
+      const notFound = new BridgeClient(vi.fn(async () => respond(404, { detail: 'Not Found' })));
+      expect(await notFound.pushDiet(BRIDGE, defaultSettings().diet)).toEqual({
+        ok: true,
+        data: { synced: false },
+      });
+
+      const notAllowed = new BridgeClient(
+        vi.fn(async () => respond(405, { detail: 'Method Not Allowed' })),
+      );
+      expect(await notAllowed.pushDiet(BRIDGE, defaultSettings().diet)).toEqual({
+        ok: true,
+        data: { synced: false },
+      });
+    });
+
+    it('caps allowlistedAuthors at 100 entries on the wire', async () => {
+      const fetchMock = vi.fn(async () => respond(200, { diet: {} }));
+      const diet = {
+        ...defaultSettings().diet,
+        allowlistedAuthors: Array.from({ length: 130 }, (_, i) => `user${i}`),
+      };
+      const result = await new BridgeClient(fetchMock).pushDiet(BRIDGE, diet);
+      expect(result).toEqual({ ok: true, data: { synced: true } });
+      const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+      expect(JSON.parse(String(init.body)).allowlistedAuthors).toHaveLength(100);
+    });
+
+    it('surfaces 422 validation errors cleanly', async () => {
+      const fetchMock = vi.fn(async () => respond(422, { detail: 'Invalid action' }));
+      const result = await new BridgeClient(fetchMock).pushDiet(BRIDGE, defaultSettings().diet);
+      expect(result).toEqual({
+        ok: false,
+        error: 'The model server answered 422: Invalid action',
+      });
     });
   });
 });

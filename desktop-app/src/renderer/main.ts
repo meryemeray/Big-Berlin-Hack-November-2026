@@ -9,7 +9,7 @@ import { createFiltersView } from './views/filters.ts';
 import { createHelpView } from './views/help.ts';
 import { createModelView } from './views/model.ts';
 import type { Navigate, View } from './views/view.ts';
-import { describeModel } from '../core/models.ts';
+import { describeModel, isFineTunedModel } from '../core/models.ts';
 
 const MODEL_POLL_MS = 5000;
 
@@ -97,7 +97,14 @@ async function boot(root: HTMLElement): Promise<void> {
   api.onShowHelp(() => show('help'));
 
   monitor.subscribe((state) => {
-    statusDot.dataset.state = state === null ? 'checking' : state.ok ? 'ok' : 'down';
+    statusDot.dataset.state =
+      state === null
+        ? 'checking'
+        : state.ok
+          ? isFineTunedModel(state.data.activeModel)
+            ? 'ok'
+            : 'warn'
+          : 'down';
     statusTitle.textContent =
       state === null ? 'Checking model…' : state.ok ? 'Model connected' : 'Model offline';
     statusDetail.textContent = state?.ok
