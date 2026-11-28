@@ -157,9 +157,9 @@ def run_model_on_rows(
     if model_id not in ("regex", "gemini-decision-1") and rows:
         warm_profile = registry["models"][model_id]
         if warm_profile["backend"] == "ollama":
-            infer_via_ollama(rows[0]["post"], warm_profile, use_schema_grammar=not unconstrained_slm, timeout_s=60.0)
+            infer_via_ollama(rows[0]["post"], warm_profile, use_schema_grammar=not unconstrained_slm, timeout_s=180.0)
         elif warm_profile["backend"] == "llama_server":
-            infer_via_llama_server(rows[0]["post"], warm_profile, use_schema_grammar=not unconstrained_slm, timeout_s=60.0)
+            infer_via_llama_server(rows[0]["post"], warm_profile, use_schema_grammar=not unconstrained_slm, timeout_s=180.0)
 
     for row in rows:
         post = row["post"]

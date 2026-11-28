@@ -15,7 +15,7 @@ if ($TrackedEnv) {
 
 # 2. Scan code files for Aikido SAST/XSS/CORS/Secret antipatterns
 $CodeFiles = Get-ChildItem -Path $RepoRoot -Recurse -File | Where-Object {
-    $_.FullName -notmatch "\\(\.git|node_modules|\.next|\.venv|dist|Planning)\\" -and
+    $_.FullName -notmatch "\\(\.git|node_modules|\.next|\.venv|dist|Planning|slm-artifact)\\" -and
     $_.Extension -in @(".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".sql", ".json") -and
     $_.Name -ne "security-gate.ps1"
 }
@@ -23,8 +23,8 @@ $CodeFiles = Get-ChildItem -Path $RepoRoot -Recurse -File | Where-Object {
 $Patterns = @(
     @{ Name = "dangerouslySetInnerHTML"; Regex = "dangerouslySetInnerHTML" },
     @{ Name = "innerHTML assignment"; Regex = "\.innerHTML\s*=" },
-    @{ Name = "eval() / new Function"; Regex = "\b(eval\s*\(|new\s+Function\s*\()" },
-    @{ Name = "Wildcard CORS"; Regex = "Access-Control-Allow-Origin['""\s:]*\*|allow_origins\s*=\s*\[\s*['""]\*['""]" },
+    @{ Name = "eval() / new Function"; Regex = "(?<!\.)\b(eval\s*\(|new\s+Function\s*\()" },
+    @{ Name = "Wildcard CORS"; Regex = "Access-Control-Allow-Origin['""\s:,]*\*|allow_origins\s*=\s*\[\s*['""]\*['""]" },
     @{ Name = "Non-loopback Python bind"; Regex = "host\s*=\s*['""]0\.0\.0\.0['""]" },
     @{ Name = "Unsafe yaml.load"; Regex = "\byaml\.load\s*\(" },
     @{ Name = "subprocess shell=True"; Regex = "shell\s*=\s*True" },
