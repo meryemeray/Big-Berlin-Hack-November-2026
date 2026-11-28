@@ -27,7 +27,14 @@ import threading
 from pathlib import Path
 from typing import Any, Literal, NotRequired, TypedDict
 
-from policy_engine import DIET_PRESETS, MAX_TOPICS, TOPIC_ACTIONS, normalize_author, normalize_topic
+from policy_engine import (
+    DIET_PRESETS,
+    MAX_TOPICS,
+    NUTRI_GRADES,
+    TOPIC_ACTIONS,
+    normalize_author,
+    normalize_topic,
+)
 
 MAX_ALLOWLISTED_AUTHORS = 100
 MAX_AUTHOR_LENGTH = 80
@@ -59,6 +66,7 @@ class UserDietConfig(TypedDict):
     sensitivity: NotRequired[int]
     alwaysShowFollowing: NotRequired[bool]
     customTopics: NotRequired[list[dict[str, str]]]
+    maxGrade: NotRequired[Literal["A", "B", "C", "D", "E"]]
 
 
 class DietValidationError(ValueError):
@@ -225,6 +233,13 @@ def validate_diet_payload(
                 seen_terms.add(term)
                 topics.append({"term": term, "action": action})
 
+    max_grade = "E"
+    if "maxGrade" in payload and payload["maxGrade"] is not None:
+        raw_grade = payload["maxGrade"]
+        if not isinstance(raw_grade, str) or raw_grade.strip().upper() not in NUTRI_GRADES:
+            raise DietValidationError("'maxGrade' must be one of A, B, C, D, E.")
+        max_grade = raw_grade.strip().upper()
+
     validated: dict[str, Any] = {
         "preset": raw_preset,
         "rules": merged_rules,
@@ -233,6 +248,7 @@ def validate_diet_payload(
         "strictModeLocked": strict_locked,
         "alwaysShowFollowing": always_show_following,
         "customTopics": topics,
+        "maxGrade": max_grade,
     }
     if sensitivity is not None:
         validated["sensitivity"] = sensitivity

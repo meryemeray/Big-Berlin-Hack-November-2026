@@ -9,6 +9,8 @@ from typing import Any
 # How strict each action is, so a topic match can only make a verdict stricter.
 ACTION_STRICTNESS = {"allow": 0, "warn": 1, "blur": 2, "skip": 3}
 TOPIC_ACTIONS = ("blur", "skip")
+# Nutri-Score grades from best to worst. The user's limit ("show posts up to C") blurs worse ones.
+NUTRI_GRADES = ("A", "B", "C", "D", "E")
 MAX_TOPICS = 30
 MAX_TOPIC_CHARS = 40
 # Letters (any script), digits, spaces, apostrophes and hyphens: "cat", "climate change", "k-pop".
@@ -146,6 +148,12 @@ SUB_EXPLANATIONS: dict[str, str] = {
 }
 
 
+def normalize_grade(raw: Any) -> str:
+    """A–E, case-insensitive; anything else means no limit ("E")."""
+    grade = raw.strip().upper() if isinstance(raw, str) else ""
+    return grade if grade in NUTRI_GRADES else "E"
+
+
 def normalize_author(author: str) -> str:
     return author.strip().lower().lstrip("@")
 
@@ -261,6 +269,8 @@ def resolve_diet(diet_override: dict[str, Any] | None = None) -> dict[str, Any]:
         "alwaysShowFollowing": always_show_following if isinstance(always_show_following, bool) else True,
         # The user's own words ("cat"); they apply to every post, followed accounts included.
         "customTopics": sanitize_topics((diet_override or {}).get("customTopics")),
+        # Worst Nutri-Score grade the user still wants to see; "E" shows everything.
+        "maxGrade": normalize_grade((diet_override or {}).get("maxGrade")),
     }
 
 
@@ -301,6 +311,18 @@ def apply_policy(
 
     explanation = SUB_EXPLANATIONS.get(sub, SUB_EXPLANATIONS["none"])
     title = FLAG_TITLES.get(flag, "Content Notice")
+    # The user's Nutri-Score limit: a post graded worse than it is at least blurred. Like the
+    # categories, it doesn't apply to people the user follows.
+    max_grade = diet["maxGrade"]
+    below_limit = (
+        not followed
+        and grade in NUTRI_GRADES
+        and NUTRI_GRADES.index(grade) > NUTRI_GRADES.index(max_grade)
+    )
+    if below_limit and ACTION_STRICTNESS["blur"] > ACTION_STRICTNESS.get(action, 0):
+        action = "blur"
+        title = "Below your Nutri-Score limit"
+        explanation = f"Nutri-Score {grade}: you only show posts graded A–{max_grade}."
     topic = find_topic(diet["customTopics"], post)
     if topic and ACTION_STRICTNESS[topic["action"]] > ACTION_STRICTNESS.get(action, 0):
         action = topic["action"]
