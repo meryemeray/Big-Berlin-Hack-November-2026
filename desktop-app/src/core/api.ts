@@ -9,9 +9,21 @@ export const IPC = {
   modelSelect: 'model:select',
   modelClearCache: 'model:clear-cache',
   modelTest: 'model:test',
+  modelDownload: 'model:download',
+  /** main → renderer: progress updates while downloading / importing the fine-tuned model. */
+  modelDownloadProgress: 'model:download-progress',
   /** main → renderer: the Help menu item was chosen. */
   showHelp: 'app:show-help',
 } as const;
+
+export type ModelDownloadPhase = 'downloading' | 'importing' | 'switching' | 'ready' | 'error';
+
+export interface ModelDownloadProgress {
+  phase: ModelDownloadPhase;
+  message: string;
+  /** 0–100 when Content-Length is known during download. */
+  percent?: number;
+}
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -65,6 +77,9 @@ export interface NutriGuardApi {
     clearCache(): Promise<Result<ModelStatus>>;
     /** Classifies a sample post with the saved filters. */
     test(text: string): Promise<Result<TestVerdict>>;
+    /** Downloads the fine-tuned LFM2.5-350M GGUF, imports it into Ollama, and activates it. */
+    downloadFineTuned(): Promise<Result<ModelStatus>>;
+    onDownloadProgress(listener: (progress: ModelDownloadProgress) => void): void;
   };
   /** Called when the user picks Help › NutriGuard Help in the menu bar. */
   onShowHelp(listener: () => void): void;

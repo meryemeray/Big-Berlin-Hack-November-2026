@@ -30,6 +30,7 @@ function signalCacheKey(signal: PostSignal): string {
     signal.caption,
     signal.altText.join('|'),
     signal.imageUrl ?? '',
+    signal.audioUrl ?? '',
   ].join('|');
 }
 
@@ -54,6 +55,7 @@ async function probeHealth(): Promise<SlmHealthResponse> {
   try {
     const res = await fetch(`${BRIDGE_BASE_URL}/health`, {
       method: 'GET',
+      redirect: 'error',
       signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
     });
     if (!res.ok) {
@@ -61,10 +63,14 @@ async function probeHealth(): Promise<SlmHealthResponse> {
       cachedHealth = { at: now, value };
       return value;
     }
-    const data = (await res.json()) as { configuredModel?: unknown };
+    const data = (await res.json()) as { activeModel?: unknown; configuredModel?: unknown };
+    const rawModel = data.activeModel ?? data.configuredModel;
     const value: SlmHealthResponse = {
       online: true,
-      model: typeof data.configuredModel === 'string' ? data.configuredModel : 'Qwen3.5-0.8B-LoRA',
+      model:
+        typeof rawModel === 'string' && rawModel.trim().length > 0
+          ? rawModel.trim()
+          : 'Qwen3.5-0.8B-LoRA',
     };
     cachedHealth = { at: now, value };
     return value;
@@ -84,6 +90,7 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
     const res = await fetch(`${BRIDGE_BASE_URL}/classify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      redirect: 'error',
       body: JSON.stringify({
         platform: signal.platform,
         kind: signal.kind,
@@ -97,6 +104,7 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
         caption: signal.caption,
         altText: signal.altText,
         imageUrl: signal.imageUrl,
+        audioUrl: signal.audioUrl,
       }),
       signal: AbortSignal.timeout(CLASSIFY_TIMEOUT_MS),
     });
@@ -106,10 +114,16 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
     const verdict = parseSlmVerdict(raw);
     if (!verdict) return { ok: false };
 
+    const nested =
+      typeof raw.verdict === 'object' && raw.verdict !== null
+        ? (raw.verdict as Record<string, unknown>)
+        : undefined;
+    const modelRaw = raw.model ?? nested?.modelId;
+    const latencyRaw = raw.latencyMs ?? nested?.inferenceMs;
     const entry = {
       verdict,
-      model: typeof raw.model === 'string' ? raw.model : undefined,
-      latencyMs: typeof raw.latencyMs === 'number' ? raw.latencyMs : undefined,
+      model: typeof modelRaw === 'string' ? modelRaw : undefined,
+      latencyMs: typeof latencyRaw === 'number' ? latencyRaw : undefined,
     };
     setCachedVerdict(key, entry);
     return { ok: true, ...entry };

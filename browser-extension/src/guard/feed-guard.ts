@@ -68,13 +68,14 @@ function toExtensionSignal(preloaded: PreloadedPost): PostSignal {
     audioTitle: signal.audioTitle,
     mediaType: signal.mediaType,
     imageUrl: media[0]?.imageUrl,
+    audioUrl: media[0]?.audioUrl,
   };
 }
 
 const SPARSE_ALT_RE = /^(?:photo by|may be an image of|.*profile picture)/i;
 
 function hasMeaningfulSignal(signal: PostSignal): boolean {
-  if (signal.imageUrl) return true;
+  if (signal.imageUrl || signal.audioUrl) return true;
   if (signal.caption.trim().length >= 8) return true;
   if (signal.adLinkText?.trim()) return true;
   const altJoined = signal.altText.join(' ').trim();
@@ -215,7 +216,8 @@ export class FeedGuard {
         const next = this.preclassifyQueue.shift();
         if (!next || this.preloadedVerdicts.has(next.signal.id)) continue;
         const signal = toExtensionSignal(next);
-        if (!signal.caption && signal.altText.length === 0 && !signal.imageUrl) continue;
+        if (!signal.caption && signal.altText.length === 0 && !signal.imageUrl && !signal.audioUrl)
+          continue;
         const verdict = await this.classifier.classify(signal);
         this.preloadedVerdicts.set(next.signal.id, verdict);
         this.scheduleScan();
