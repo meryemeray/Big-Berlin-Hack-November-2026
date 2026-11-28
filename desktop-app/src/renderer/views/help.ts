@@ -10,7 +10,31 @@ import type { Navigate, View } from './view.ts';
 export const HELP_ANCHORS = {
   actions: 'help-actions',
   glossary: 'help-glossary',
+  lock: 'help-lock',
 } as const;
+
+const LOCK_HELP: [term: string, meaning: string][] = [
+  [
+    'App lock',
+    'NutriGuard asks for your password and then a code texted to your phone each time it opens, after 15 minutes without use, when the computer sleeps and when you close the window. Your filters and the model stay hidden until then.',
+  ],
+  [
+    'Texted code',
+    'A one-time code sent with Vonage Verify. It’s the second step: knowing your password isn’t enough on its own.',
+  ],
+  [
+    'Backup codes',
+    'Eight one-time codes you get when you set up the lock. Each unlocks NutriGuard once, also without internet. You can make new ones on the App lock page.',
+  ],
+  [
+    'Strict mode',
+    'For when you want to stick to your filters. Making a filter looser, turning strict mode off or removing the lock needs a fresh code, even while NutriGuard is open. The browser extension’s switches lock too, and the local model only takes filter changes from this app.',
+  ],
+  [
+    'Where it’s kept',
+    'Only on this computer: a scrypt hash of the password (never the password), your phone number and hashed backup codes, in lock.json in NutriGuard’s app data folder. There’s no account.',
+  ],
+];
 
 const ACTION_HELP: Record<AppAction, string> = {
   allow: 'The post appears as usual.',
@@ -64,6 +88,30 @@ const GLOSSARY: [term: string, meaning: string][] = [
 ];
 
 const TROUBLESHOOTING: [question: string, answer: (string | HTMLElement)[]][] = [
+  [
+    'No text message arrives',
+    [
+      'Wait a minute, then choose Send a new code. Without internet, choose Use a backup code instead. After a few wrong tries you have to wait a little before the next one.',
+    ],
+  ],
+  [
+    '“Texting codes isn’t set up on this computer”',
+    [
+      'NutriGuard needs Vonage keys to text codes. Copy ',
+      h('code', { class: 'code' }, '.env.example'),
+      ' to ',
+      h('code', { class: 'code' }, '.env.local'),
+      ', fill in VONAGE_API_KEY and VONAGE_API_SECRET, and restart the app.',
+    ],
+  ],
+  [
+    'I forgot my password',
+    [
+      'The lock lives only on this computer, so there’s no account to recover. Quit NutriGuard and delete ',
+      h('code', { class: 'code' }, 'lock.json'),
+      ' from its app data folder to set up a new lock. Your filters stay; strict mode turns off.',
+    ],
+  ],
   [
     'Local model says “Not reachable”',
     [
@@ -202,6 +250,17 @@ export function createHelpView(navigate: Navigate): View {
 
     h(
       'section',
+      { class: 'section', id: HELP_ANCHORS.lock },
+      sectionHead('App lock and strict mode'),
+      h(
+        'dl',
+        { class: 'group terms', 'data-glass': true },
+        LOCK_HELP.map(([name, meaning]) => term(name, meaning)),
+      ),
+    ),
+
+    h(
+      'section',
       { class: 'section' },
       sectionHead('Privacy'),
       h(
@@ -210,7 +269,7 @@ export function createHelpView(navigate: Navigate): View {
         h(
           'p',
           { class: 'prose' },
-          'Posts, filters and your topics stay on this computer. The model runs locally, and the app only talks to addresses on this device. Your settings are saved in a file in NutriGuard’s app data folder, and the local model keeps a copy so the browser extension can use them.',
+          'Posts, filters and your topics stay on this computer. The model runs locally, and the app only talks to addresses on this device, except Vonage when it texts you a lock code (it gets your phone number, nothing else). Your settings are saved in a file in NutriGuard’s app data folder, and the local model keeps a copy so the browser extension can use them.',
         ),
       ),
     ),

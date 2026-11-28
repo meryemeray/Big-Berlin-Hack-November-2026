@@ -1,7 +1,28 @@
 import type { ModelStatus, NutriGuardApi, Result } from '../core/api.ts';
+import type { LockStatus } from '../core/lock.ts';
 import type { AppSettings, SettingsPatch } from '../core/settings.ts';
 
 type Listener<T> = (value: T) => void;
+
+/** Asked before a save; false cancels it (e.g. strict mode and no fresh code). */
+export type SaveGuard = (current: AppSettings, patch: SettingsPatch) => Promise<boolean>;
+
+/** The app lock's status, kept fresh from every lock action and main-process event. */
+export class LockState {
+  private readonly listeners = new Set<Listener<LockStatus>>();
+
+  constructor(public current: LockStatus) {}
+
+  subscribe(listener: Listener<LockStatus>): void {
+    this.listeners.add(listener);
+    listener(this.current);
+  }
+
+  set(status: LockStatus): void {
+    this.current = status;
+    for (const listener of this.listeners) listener(status);
+  }
+}
 
 /**
  * Settings as the renderer sees them. Changes apply locally right away, then the main
@@ -16,6 +37,7 @@ export class SettingsState {
     private readonly api: NutriGuardApi,
     public current: AppSettings,
     private readonly onSave: (ok: boolean) => void,
+    private readonly guard?: SaveGuard,
   ) {}
 
   subscribe(listener: Listener<AppSettings>): void {
@@ -24,6 +46,10 @@ export class SettingsState {
   }
 
   async update(patch: SettingsPatch): Promise<void> {
+    if (this.guard && !(await this.guard(this.current, patch))) {
+      this.set(this.current); // put the controls back the way they were
+      return;
+    }
     const request = ++this.latest;
     this.set({
       ...this.current,

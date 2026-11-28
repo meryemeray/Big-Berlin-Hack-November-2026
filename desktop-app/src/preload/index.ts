@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { IPC, type ModelDownloadProgress, type NutriGuardApi } from '../core/api.ts';
+import type { LockStatus } from '../core/lock.ts';
 
 // The renderer gets this narrow API and nothing else: no Node, no raw ipcRenderer.
 const api: NutriGuardApi = {
@@ -18,6 +19,27 @@ const api: NutriGuardApi = {
       ipcRenderer.on(IPC.modelDownloadProgress, (_event, progress: ModelDownloadProgress) =>
         listener(progress),
       );
+    },
+  },
+  lock: {
+    status: () => ipcRenderer.invoke(IPC.lockStatus),
+    beginSetup: () => ipcRenderer.invoke(IPC.lockBeginSetup),
+    dismissSetup: () => ipcRenderer.invoke(IPC.lockDismissSetup),
+    submitSetup: (password, phone) => ipcRenderer.invoke(IPC.lockSubmitSetup, password, phone),
+    cancelSetupStep: () => ipcRenderer.invoke(IPC.lockCancelSetupStep),
+    finishSetup: (code) => ipcRenderer.invoke(IPC.lockFinishSetup, code),
+    unlock: (password) => ipcRenderer.invoke(IPC.lockUnlock, password),
+    sendCode: () => ipcRenderer.invoke(IPC.lockSendCode),
+    verifyCode: (kind, code) => ipcRenderer.invoke(IPC.lockVerifyCode, kind, code),
+    lockNow: () => ipcRenderer.invoke(IPC.lockNow),
+    beginStepUp: () => ipcRenderer.invoke(IPC.lockBeginStepUp),
+    cancelStepUp: () => ipcRenderer.invoke(IPC.lockCancelStepUp),
+    setStrictMode: (on) => ipcRenderer.invoke(IPC.lockSetStrictMode, on),
+    newBackupCodes: () => ipcRenderer.invoke(IPC.lockNewBackupCodes),
+    remove: () => ipcRenderer.invoke(IPC.lockRemove),
+    activity: () => ipcRenderer.send(IPC.lockActivity),
+    onChange: (listener) => {
+      ipcRenderer.on(IPC.lockChanged, (_event, status: LockStatus) => listener(status));
     },
   },
   onShowHelp: (listener) => {

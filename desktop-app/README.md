@@ -29,13 +29,35 @@ ml/.venv/bin/python ml/experiments/nutriscore-v2/serve_local.py
 
 ## What it does
 
+- **App lock:** a password plus a code texted with Vonage Verify (or a one-time backup code) on every launch, after 15 minutes idle, on sleep and when the window closes. Optional strict mode: loosening filters needs a fresh code even while unlocked. See [App lock](#app-lock).
 - **Content filters:** presets from `shared/policy.ts`, per-category Show / Warn / Blur / Remove for the model's taxonomy (`shared/contracts.ts`), sensitivity and trusted accounts.
 - **Local model:** bridge status, model switching (re-applied after a bridge restart), cache, and a "Try your filters" box that classifies a post with the saved filters.
 - Settings are saved as `settings.json` in the app's user-data folder, in the same `diet` shape the bridge takes in `POST /classify`.
 
 ## Security
 
-Sandboxed renderer with context isolation and a narrow preload API; strict CSP; IPC only from the app's own page; the bridge address must be loopback; no navigation, new windows or permissions. `strictModeLocked` can't be changed through a settings write; it's reserved for the 2FA unlock.
+Sandboxed renderer with context isolation and a narrow preload API; strict CSP; IPC only from the app's own page; the bridge address must be loopback; no navigation, new windows or permissions. While the app is locked, the main process refuses every settings and model call. `strictModeLocked` can't be changed through a settings write, only by the app lock.
+
+## App lock
+
+There's no account and no server: the lock lives on this computer.
+
+1. **First launch:** choose a password and add your mobile number (E.164). A code is texted to confirm the number, then eight backup codes are shown once. "Set up later" skips it (App lock page sets it up later).
+2. **Every launch, after 15 min idle, on sleep, when the window closes:** password, then the texted code. No internet (e.g. the Wi-Fi-off demo)? Use a backup code. Each works once.
+3. **Strict mode** (App lock page): loosening a filter, turning strict mode off, new backup codes or removing the lock needs a fresh code, even while unlocked. The browser extension's popup locks its looser switches, and the bridge only takes filter changes the app signed.
+
+Texting codes needs Vonage keys. Copy `.env.example` to `.env.local` in the repo root (or `desktop-app/`) and fill in `VONAGE_API_KEY`, `VONAGE_API_SECRET` and optionally `VONAGE_BRAND_NAME`. The packaged app reads `.env.local` from its app data folder. Keys stay in the main process.
+
+**Security choices**
+
+- Password: salted scrypt (N = 2^15, r = 8, p = 1, 32-byte key, parameters stored with the hash), compared in constant time. Backup codes: 8 × 8 characters from an alphabet without look-alikes, scrypt-hashed, single use.
+- `lock.json` in the app data folder (mode 0600) holds only hashes, the phone number and a random 256-bit key. No `safeStorage`: the hashes aren't secrets worth a keychain prompt, and encrypting them wouldn't stop someone who can read your files.
+- Rate limits survive a restart: 5 wrong passwords or codes, then 30 s, doubling up to 15 min. Texts: at most 10 an hour, "Send a new code" waits 45 s while a code is pending.
+- Vonage Verify v2 through the team client (`src/lib/partners/vonage.ts`): start, check, cancel; wrong code, expired, 409 (code still on its way), 429 and bad keys are told apart. A successful check comes with the team's HMAC unlock token, checked again in the app.
+- Strict mode and the bridge: the app writes `~/.nutriguard/desktop-lock.json` (`strictMode` + key). In strict mode `PUT /admin/diet` (both bridges, `ml/desktop_lock.py`) only accepts an `X-NutriGuard-Unlock` HMAC token from the app, valid 60 s. The header isn't in the bridge's CORS allowlist, so web pages and the extension can't send it.
+- Limits: it's a local lock. Anyone who can edit your files can delete `lock.json` (that's also the way back if you forget the password). The idle timer counts input in the app window.
+
+**Testing:** E2E runs send every Vonage call to a fake server on loopback (`NUTRIGUARD_FAKE_VONAGE_URL`, ignored in the packaged app) and never read your `.env.local`, so no real text is sent.
 
 ## Not yet
 
