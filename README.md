@@ -65,9 +65,35 @@ Measured locally offline on an entry-level laptop GPU (NVIDIA MX450 2 GB VRAM) w
 | `heuristic-dev` baseline | — | 83.3% | 84.7% | 86.0% | 11.6% | 100.0% |
 | `base-lfm2-350m` *(untuned)* | 229 MB | 33.9% | 7.3% | 0.0% | 0.0% | 0.6% |
 | `base-qwen3-0.6b` *(untuned)* | 522 MB | 33.3% | 10.4% | 5.3% | 9.3% | 26.8% |
-| **`distil-lfm2-350m-v1` (Distil Labs Q4_K_M)** | **229 MB** | **94.0%** *(97.5% golden)* | **94.0%** *(+86.7 pts)* | **100.0%** | **14.0%** *(3.7% golden)* | **99.4%** *(100% golden)* |
+| `distil-lfm2-350m-v1` *(Distil Labs v0.1 Q4_K_M)* | 229 MB | **94.0%** *(97.5% golden)* | **94.0%** *(+86.7 pts)* | **100.0%** | 14.0% *(3.7% golden)* | 99.4% *(100% golden)* |
+| **`distil-lfm2-350m-v2` (Distil Labs v0.2 Q4_K_M)** | **219 MB** | **90.5%** | **90.0%** | **98.2%** | **11.6%** *(-2.4 pts better)* | **97.6%** *(100% Reality Matrix)* |
 
-- **Adversarial robustness:** `100%` on prompt-injection-in-post, `100%` on German/Denglish, `100%` on image-alt-only memes, `0%` think-tag leakage, and `0%` false positives on normal B&W woman portraits / lifestyle photos.
+- **Real-world v0.2 jump (`distil-lfm2-350m-v2` vs `v1`):** **15/15 (100%)** harmful recall on the 30-case Content × User-Settings Reality Matrix (incl. explicit try-on & abortion Reels), **+40 pts** on satire/slang/fandom (`40% → 80%`), **7/7 (100%)** on the Evocative Women Gray Zone (4 benign beach/gym/B&W/GRWM vs 3 explicit VIP funnels), **5/5 (100%)** on sparse captions with hidden OCR/STT/Ad CTA harm, and `0%` think-tag leakage at **~817 ms p50** on a 2 GB laptop GPU.
+
+---
+
+## Model Training & Shared Weights Workflow (Distil Labs + GitHub Releases)
+
+Distil Labs runs are scoped per user account and always train fresh from the base model (`LiquidAI/LFM2.5-350M` or `Qwen/Qwen3.5-0.8B`), outputting a ~96 MB LoRA adapter (`model.tar`) that is gitignored to keep the repository lightweight. To avoid duplicate training runs and ensure every teammate runs the exact same checkpoint, we follow a **3-rule workflow backed by GitHub Releases**:
+
+1. **One canonical dataset in Git (`ml/experiments/nutriscore-v2/`):**
+   - Teammates contribute new training seeds, failure-mode fixes, and hard negatives via PRs to `ml/experiments/nutriscore-v2/dataset_sources/train_seeds.py` and `config.yaml`.
+   - Keep `golden_eval.py` and `adversarial_eval.py` **frozen** so every release (`v0.1 → v0.2 → …`) is apples-to-apples comparable on the same 168-row suite.
+   - Run `python ml/experiments/nutriscore-v2/build_dataset.py` to regenerate `data/distil_upload/` and verify zero data leakage.
+2. **One person trains the official release on Distil Labs:**
+   - After dataset PRs merge to `main`, one designated trainer runs the Distil Labs pipeline (`distil dataset create` → `expand-synthetic` → `slm create-from-dataset` → `slm download`), exports the merged `Q4_K_M` GGUF, and benchmarks it with `benchmark.py` to confirm it beats the previous release.
+3. **One weight distribution channel (GitHub Releases + `scripts/pull-model.sh`):**
+   - The trainer publishes the winning checkpoint (`Modelfile`, `*-q4_k_m.gguf`, and `*-lora.tar`) to a versioned GitHub Release and updates `MODEL_RELEASE_TAG` in `scripts/pull-model.sh`:
+     ```bash
+     gh release create v0.2-lfm25-350m \
+       --repo meryemeray/Big-Berlin-Hack-November-2026 \
+       Modelfile nutriguard-lfm25-350m-v2-q4_k_m.gguf nutriguard-lfm25-350m-v2-lora.tar
+     ```
+   - Every teammate pulls the exact same weights locally with **one command** after `git pull` (no retraining needed):
+     ```bash
+     ./scripts/pull-model.sh
+     ```
+     This downloads the pinned release (`v0.1-lfm25-350m`), extracts the LoRA adapter into gitignored `ml/experiments/nutriscore-v2/slm-artifact/` (for PyTorch / Apple Metal), and registers `nutriguard-lfm2-350m-v1` in local Ollama if installed.
 
 ---
 
@@ -108,12 +134,24 @@ npm run check     # typecheck + lint + Vitest + Playwright Electron E2E
 npm run dev       # content filters & local model settings
 ```
 
-### 3. Run the Local Offline Inference Bridge (`127.0.0.1:8787`)
+### 3. Pull the Fine-Tuned Model & Run the Canonical Local Bridge (`127.0.0.1:8787`)
+Pull our published post-trained **Distil Labs `LFM2.5-350M` (229 MB Q4_K_M)** directly into Ollama (or use the 1-click download button inside `desktop-app/`):
+```bash
+# macOS / Linux
+bash scripts/pull-model.sh
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File scripts/pull-model.ps1
+```
+Then launch the single canonical bridge (serves Extension + Desktop App + RapidOCR + optional Reel STT `:8788` + offline demo feed):
 ```bash
 pip install -r ml/experiments/nutriscore-v2/requirements.txt
-python ml/experiments/nutriscore-v2/serve_local.py
+NUTRIGUARD_MODEL=distil-lfm2-350m-v1 python ml/experiments/nutriscore-v2/serve_local.py
+# Optional offline Reel speech-to-text service (127.0.0.1:8788):
+# python ml/speech-to-text/serve.py
 # Same-origin offline demo feed (works with Wi-Fi physically OFF):
 # http://127.0.0.1:8787/demo-feed
+# Live in-memory inspection of recent browser classifications:
+# http://127.0.0.1:8787/live-log
 ```
 
 ### 4. Run All Automated Checks & Aikido Security Gate

@@ -12,10 +12,12 @@ export type BackgroundRequest = SlmHealthRequest | SlmClassifyRequest;
 export interface SlmHealthResponse {
   online: boolean;
   model?: string;
+  configVersion?: number;
 }
 
 export type SlmClassifyResponse =
-  { ok: true; verdict: Verdict; model?: string; latencyMs?: number } | { ok: false };
+  | { ok: true; verdict: Verdict; model?: string; latencyMs?: number; configVersion?: number }
+  | { ok: false };
 
 export interface GuardStatus {
   platform: Platform;

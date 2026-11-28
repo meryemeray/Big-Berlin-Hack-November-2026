@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -20,6 +21,7 @@ from dataset_sources.adversarial_eval import ADVERSARIAL_EVAL
 from dataset_sources.golden_eval import GOLDEN_EVAL
 from dataset_sources.train_seeds import TRAIN_SEEDS
 from dataset_sources.val_seeds import VAL_SEEDS
+from diet_store import DietStore
 from policy_engine import apply_policy
 from prompt_format import validate_perception
 from serve_local import (
@@ -30,8 +32,10 @@ from serve_local import (
     classify,
     clear_cache,
     health,
+    live_log,
     parse_slm_output,
     presets,
+    put_diet,
     state,
     switch_model,
 )
@@ -120,8 +124,16 @@ class TestPolicyEngine(unittest.TestCase):
 
 class TestLocalBridgeAPI(unittest.TestCase):
     def setUp(self) -> None:
+        self._tmp_dir = tempfile.TemporaryDirectory()
+        self._orig_diet_store = state.diet_store
+        state.diet_store = DietStore(path=Path(self._tmp_dir.name) / "active_diet.json")
         state.active_model = "heuristic-dev"
         state.cache.clear()
+        state.live_log.clear()
+
+    def tearDown(self) -> None:
+        state.diet_store = self._orig_diet_store
+        self._tmp_dir.cleanup()
 
     def test_health_and_presets(self) -> None:
         body = health()
@@ -205,6 +217,43 @@ class TestLocalBridgeAPI(unittest.TestCase):
         self.assertTrue(len(res["reason"]) > 10)
         self.assertEqual(res["verdict"]["healthScore"], res["healthScore"])
 
+    def test_preload_metadata_config_version_and_live_log(self) -> None:
+        """Verify Instagram preload metadata is preserved, configVersion bumps, and /live-log records events."""
+        req = ClassifyRequestModel(
+            platform="instagram",
+            kind="reel",
+            author="@promo_drop",
+            caption="Tap below before midnight!",
+            altText=["Product reel"],
+            isAd=True,
+            isSuggested=True,
+            adLinkText="Shop Now 90% OFF",
+            audioTitle="Urgent Trending Audio",
+        )
+        canonical = req.resolve_post()
+        self.assertTrue(canonical["isSponsored"])
+        self.assertIn("paid_ad", canonical["metadataSummary"])
+        self.assertIn("suggested_post", canonical["metadataSummary"])
+        self.assertIn("cta=Shop Now 90% OFF", canonical["metadataSummary"])
+        self.assertIn("audio=Urgent Trending Audio", canonical["metadataSummary"])
+
+        v0 = health()["configVersion"]
+        put_res = put_diet({"preset": "low_outrage"})
+        self.assertEqual(put_res["configVersion"], v0 + 1)
+        sw_res = switch_model(ModelSwitchModel(modelId="heuristic-dev"))
+        self.assertEqual(sw_res["configVersion"], v0 + 2)
+        self.assertEqual(health()["configVersion"], v0 + 2)
+
+        state.live_log.clear()
+        classify(req)
+        log_data = live_log()
+        self.assertEqual(log_data["count"], 1)
+        self.assertEqual(log_data["entries"][0]["author"], "@promo_drop")
+        self.assertTrue(log_data["entries"][0]["isSponsored"])
+        self.assertIn("cta=Shop Now 90% OFF", log_data["entries"][0]["metaPreview"])
+        # Restore default preset for downstream tests
+        put_diet({"preset": "balanced"})
+
     def test_model_switch_and_strict_cors_policy(self) -> None:
         with self.assertRaises(HTTPException) as ctx:
             switch_model(ModelSwitchModel(modelId="nonexistent-model"))
@@ -220,6 +269,8 @@ class TestLocalBridgeAPI(unittest.TestCase):
         self.assertNotIn("*", opts.get("allow_origins", []))
         origin_regex = re.compile(opts["allow_origin_regex"])
         self.assertIsNotNone(origin_regex.match("chrome-extension://" + ("a" * 32)))
+        self.assertIsNotNone(origin_regex.match("moz-extension://0f6c2a4e-1d2b-4c3d-9e8f-1234567890ab"))
+        self.assertIsNone(origin_regex.match("moz-extension://not-a-uuid"))
         self.assertIsNotNone(origin_regex.match("http://localhost:3000"))
         self.assertIsNotNone(origin_regex.match("http://127.0.0.1:8787"))
         self.assertIsNone(origin_regex.match("https://evil.example.com"))

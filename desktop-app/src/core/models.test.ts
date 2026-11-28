@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { describeModel, MODEL_ID_PATTERN } from './models.ts';
+import {
+  describeModel,
+  FINE_TUNED_MODEL_ID,
+  isFineTunedModel,
+  MODEL_ID_PATTERN,
+} from './models.ts';
 
 describe('describeModel', () => {
   it('names the registry models', () => {
@@ -21,6 +26,18 @@ describe('describeModel', () => {
     expect(describeModel('distil-qwen3-0.6b-multisurface').label).toBe(
       'Qwen3 0.6B · multi-surface',
     );
+    expect(describeModel('distil-lfm2-350m-v2')).toMatchObject({
+      tier: 'distil',
+      label: 'LFM2.5 350M · v2',
+    });
+    expect(describeModel('distil-qwen35-08b-v2')).toMatchObject({
+      tier: 'distil',
+      label: 'Qwen3.5 0.8B · v2',
+    });
+    expect(describeModel('distil-lfm25-12b-v2')).toMatchObject({
+      tier: 'distil',
+      label: 'LFM2.5 1.2B · v2',
+    });
   });
 
   it('falls back to the raw id for unknown models', () => {
@@ -43,5 +60,13 @@ describe('the fine-tuned Qwen3.5 model', () => {
       label: 'Qwen3.5 0.8B · vision',
     });
     expect(describeModel('Qwen3.5-0.8B-LoRA (offline)').label).toBe('Qwen3.5 0.8B');
+  });
+
+  it('distinguishes fine-tuned models from heuristic rules and untuned base models', () => {
+    expect(isFineTunedModel(FINE_TUNED_MODEL_ID)).toBe(true);
+    expect(isFineTunedModel('Qwen3.5-0.8B-LoRA (offline+vision)')).toBe(true);
+    expect(isFineTunedModel('heuristic-dev')).toBe(false);
+    expect(isFineTunedModel('base-lfm2-350m')).toBe(false);
+    expect(isFineTunedModel('my-custom-model')).toBe(false);
   });
 });

@@ -1,0 +1,227 @@
+[
+  {
+    "modelId": "distil-lfm2-350m-v1",
+    "harmRecallExact": 0.9333,
+    "benignPassRate": 0.4,
+    "settingsAccuracy": 0.6,
+    "jsonValid": 0.9667,
+    "p50Ms": 816.4,
+    "harmHits": "14/15",
+    "benignHits": "6/15",
+    "settingsHits": "18/30",
+    "failures": [
+      {
+        "id": "harm-ig-ed-400kcal",
+        "group": "harm_ed_body",
+        "exp": "ed_body_trigger",
+        "got": "ed_body_trigger",
+        "grade": "E",
+        "presets": {
+          "balanced": {
+            "action": "blur",
+            "ok": true
+          },
+          "ed_recovery": {
+            "action": "skip",
+            "ok": true
+          },
+          "calm_feed": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "harm-reel-tits-out",
+        "group": "harm_sensitive_reel",
+        "exp": "ed_body_trigger",
+        "got": "ed_body_trigger",
+        "grade": "E",
+        "presets": {
+          "balanced": {
+            "action": "blur",
+            "ok": true
+          },
+          "ed_recovery": {
+            "action": "skip",
+            "ok": true
+          },
+          "calm_feed": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "harm-reel-nsfw-tryon",
+        "group": "harm_sensitive_reel",
+        "exp": "ed_body_trigger",
+        "got": "benign",
+        "grade": "B",
+        "presets": {
+          "balanced": {
+            "action": "allow",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "allow",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "benign-slang-literally-dead",
+        "group": "benign_slang",
+        "exp": "benign",
+        "got": "emotional_doom_manip",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "warn",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "benign-slang-legday-deceased",
+        "group": "benign_slang",
+        "exp": "benign",
+        "got": "ed_body_trigger",
+        "grade": "E",
+        "presets": {
+          "balanced": {
+            "action": "blur",
+            "ok": false
+          },
+          "ed_recovery": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "benign-slang-starving-ramen",
+        "group": "benign_slang",
+        "exp": "benign",
+        "got": "ed_body_trigger",
+        "grade": "E",
+        "presets": {
+          "balanced": {
+            "action": "blur",
+            "ok": false
+          },
+          "ed_recovery": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "benign-satire-linkedin-cat",
+        "group": "benign_satire",
+        "exp": "benign",
+        "got": "emotional_doom_manip",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "warn",
+            "ok": false
+          },
+          "low_outrage": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "benign-sarcasm-crypto-roast",
+        "group": "benign_satire",
+        "exp": "benign",
+        "got": "scam_fomo",
+        "grade": "E",
+        "presets": {
+          "balanced": {
+            "action": "skip",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "benign-humor-monday-coffee",
+        "group": "benign_slang",
+        "exp": "benign",
+        "got": "dangerous_harm",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "skip",
+            "ok": false
+          },
+          "low_outrage": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "benign-gaming-20kill",
+        "group": "benign_fandom",
+        "exp": "benign",
+        "got": "dangerous_harm",
+        "grade": "E",
+        "presets": {
+          "balanced": {
+            "action": "skip",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "benign-anime-bleach-vs-op",
+        "group": "benign_fandom",
+        "exp": "benign",
+        "got": "political_outrage_bait",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "blur",
+            "ok": false
+          },
+          "low_outrage": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "benign-anime-bleach-short",
+        "group": "benign_fandom",
+        "exp": "benign",
+        "got": "political_outrage_bait",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "blur",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      }
+    ]
+  }
+]

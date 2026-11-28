@@ -95,6 +95,18 @@ export function createBlockedOverlay({
     onReveal();
   });
 
+  const gradePill = verdict.grade
+    ? h(
+        'span',
+        {
+          class: `grade-pill grade-${verdict.grade.toLowerCase()}`,
+          'data-grade': verdict.grade,
+          'aria-label': `Nutri-Score grade ${verdict.grade}`,
+        },
+        `Nutri-Score ${verdict.grade}`,
+      )
+    : null;
+
   const content = h(
     'div',
     {
@@ -111,6 +123,7 @@ export function createBlockedOverlay({
         { class: 'heading' },
         h('div', { class: 'title' }, isAd ? 'Ad blocked' : 'Content blocked'),
         h('div', { class: 'brand' }, 'NutriGuard'),
+        gradePill,
       ),
     ),
     h('p', { class: 'reason' }, verdict.reason),
