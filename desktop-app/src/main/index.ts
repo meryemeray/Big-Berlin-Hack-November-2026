@@ -12,6 +12,7 @@ import {
 import { IPC } from '../core/api.ts';
 import { AppLock } from './app-lock.ts';
 import { BridgeClient } from './bridge-client.ts';
+import { BridgeKeeper } from './bridge-keeper.ts';
 import { registerIpc } from './ipc.ts';
 import { BridgeLockWriter, LockFileStore } from './lock-store.ts';
 import { ModelDownloader } from './model-downloader.ts';
@@ -162,11 +163,17 @@ if (!app.requestSingleInstanceLock()) {
     appLock = lock;
     powerMonitor.on('lock-screen', () => lock.lock());
     powerMonitor.on('suspend', () => lock.lock());
+    const bridge = new BridgeClient();
+    // Filters stay applied while locked: the extension filters through the bridge, and
+    // this keeps the bridge's filters and model in step with the saved settings.
+    const keeper = new BridgeKeeper(store, bridge, () => lock.bridgeToken());
+    keeper.start();
     registerIpc({
       store,
-      bridge: new BridgeClient(),
+      bridge,
       downloader: new ModelDownloader({ modelsDir: join(app.getPath('userData'), 'models') }),
       lock,
+      keeper,
       isAppUrl,
     });
     mainWindow = createWindow();

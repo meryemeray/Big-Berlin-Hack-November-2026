@@ -44,6 +44,10 @@ const SMS_REUSE_MS = 150_000;
 /** Vonage only cancels a request 30 s after it started. */
 const SMS_CANCEL_AFTER_MS = 30_000;
 
+/** The bridge treats the app as unlocked this long after the last renewal. */
+const UNLOCK_LEASE_S = 90;
+const LEASE_RENEW_MS = 30_000;
+
 const STEP_UP_SCOPE = 'strict_mode_step_up';
 const BRIDGE_SCOPE = 'bridge_diet';
 const BRIDGE_TOKEN_TTL_S = 60;
@@ -100,6 +104,7 @@ export class AppLock {
   private sms: SmsRequest | null = null;
   private stepUp: { token: string; until: number } | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private leaseTimer: ReturnType<typeof setInterval> | null = null;
   private queue: Promise<unknown> = Promise.resolve();
 
   private readonly idleLockMs: number;
@@ -261,6 +266,7 @@ export class AppLock {
       this.resetChallenge();
       this.phase = 'unlocked';
       this.restartIdleTimer();
+      this.startLease();
       await this.syncBridge();
       return { ok: true, backupCodes };
     });
@@ -330,6 +336,8 @@ export class AppLock {
       this.resetChallenge();
       if (forUnlock) {
         this.phase = 'unlocked';
+        this.startLease();
+        await this.syncBridge();
       } else {
         const ttl = Math.round(this.stepUpMs / 1000);
         this.stepUp = {
@@ -354,6 +362,8 @@ export class AppLock {
     this.challenge = null;
     this.stepUp = null;
     this.clearIdleTimer();
+    this.stopLease();
+    void this.syncBridge(); // the bridge hides your filters and refuses changes from now on
     this.emit();
   }
 
@@ -430,6 +440,7 @@ export class AppLock {
       this.stepUp = null;
       this.resetChallenge();
       this.clearIdleTimer();
+      this.stopLease();
       await this.syncBridge();
       return ok();
     });
@@ -443,6 +454,7 @@ export class AppLock {
 
   dispose(): void {
     this.clearIdleTimer();
+    this.stopLease();
   }
 
   // ---- Internals ----------------------------------------------------------------
@@ -483,9 +495,23 @@ export class AppLock {
 
   private syncBridge(): Promise<void> {
     const key = this.file?.credentials?.signingKey;
+    const unlockedUntil =
+      this.phase === 'unlocked' ? Math.floor(Date.now() / 1000) + UNLOCK_LEASE_S : 0;
     return this.options.bridgeLock
-      .write(key ? { version: 1, strictMode: this.strict, key } : null)
+      .write(key ? { version: 1, strictMode: this.strict, unlockedUntil, key } : null)
       .catch(() => undefined); // the bridge file is best effort; the app's own checks still apply
+  }
+
+  /** Renews the "unlocked" lease in the bridge file while the app is open. */
+  private startLease(): void {
+    this.stopLease();
+    this.leaseTimer = setInterval(() => void this.syncBridge(), LEASE_RENEW_MS);
+    this.leaseTimer.unref?.();
+  }
+
+  private stopLease(): void {
+    if (this.leaseTimer) clearInterval(this.leaseTimer);
+    this.leaseTimer = null;
   }
 
   private resetChallenge(): void {

@@ -19,6 +19,10 @@ const LOCK_HELP: [term: string, meaning: string][] = [
     'NutriGuard asks for your password and then a code texted to your phone each time it opens, after 15 minutes without use, when the computer sleeps and when you close the window. Your filters and the model stay hidden until then.',
   ],
   [
+    'Locked (logged out)',
+    'Lock NutriGuard at the bottom of the sidebar logs you out; quitting, sleep and 15 minutes without use do too. Your filters keep working in the browser while it’s locked. Nobody can see or loosen them without your password and a code: the local model hides them, and the extension’s looser switches lock until you unlock.',
+  ],
+  [
     'Texted code',
     'A one-time code sent with Vonage Verify. It’s the second step: knowing your password isn’t enough on its own.',
   ],

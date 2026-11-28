@@ -13,6 +13,7 @@ import { mergeSettings } from '../core/settings.ts';
 import { isLooser } from '../core/strict-mode.ts';
 import type { AppLock } from './app-lock.ts';
 import type { BridgeClient } from './bridge-client.ts';
+import type { BridgeKeeper } from './bridge-keeper.ts';
 import type { ModelDownloader } from './model-downloader.ts';
 import type { SettingsStore } from './settings-store.ts';
 
@@ -21,13 +22,13 @@ interface IpcDeps {
   bridge: BridgeClient;
   downloader: ModelDownloader;
   lock: AppLock;
+  /** Syncs filters and model with the bridge, also while the app is locked. */
+  keeper: BridgeKeeper;
   /** Only our own renderer may call in, never a frame that navigated elsewhere. */
   isAppUrl: (url: string) => boolean;
 }
 
-export function registerIpc({ store, bridge, downloader, lock, isAppUrl }: IpcDeps): void {
-  let syncedBridgeUrl: string | null = null;
-
+export function registerIpc({ store, bridge, downloader, lock, keeper, isAppUrl }: IpcDeps): void {
   const fromApp = (event: IpcMainInvokeEvent | IpcMainEvent) => {
     const url = event.senderFrame?.url;
     return Boolean(url && isAppUrl(url));
@@ -68,10 +69,6 @@ export function registerIpc({ store, bridge, downloader, lock, isAppUrl }: IpcDe
     if (fromApp(event)) lock.touch();
   });
 
-  /** Signed so the bridge takes it even in strict mode (see ml/desktop_lock.py). */
-  const pushDiet = (bridgeUrl: string, diet: Parameters<BridgeClient['pushDiet']>[1]) =>
-    bridge.pushDiet(bridgeUrl, diet, lock.bridgeToken());
-
   // ---- Settings -----------------------------------------------------------------
   handle(IPC.settingsGet, () => store.get());
   handle(IPC.settingsUpdate, async (_event, patch) => {
@@ -84,41 +81,11 @@ export function registerIpc({ store, bridge, downloader, lock, isAppUrl }: IpcDe
     }
     const saved = await store.update(patch);
     // Sync filter settings asynchronously so saving never blocks if the local bridge is offline.
-    void pushDiet(saved.model.bridgeUrl, saved.diet)
-      .then((res) => {
-        syncedBridgeUrl = res.ok && res.data.synced ? saved.model.bridgeUrl : null;
-      })
-      .catch(() => {
-        syncedBridgeUrl = null;
-      });
+    keeper.push(saved);
     return saved;
   });
 
-  handle(IPC.modelStatus, async (): Promise<Result<ModelStatus>> => {
-    const { model, diet } = await store.get();
-    const status = await bridge.status(model.bridgeUrl);
-    if (!status.ok) {
-      syncedBridgeUrl = null;
-      return status;
-    }
-
-    // Push the saved diet once on startup and whenever the bridge comes back online.
-    if (syncedBridgeUrl !== model.bridgeUrl) {
-      syncedBridgeUrl = model.bridgeUrl;
-      void pushDiet(model.bridgeUrl, diet).catch(() => undefined);
-    }
-
-    // The bridge only keeps its active model in memory: re-apply the user's pick after a restart.
-    const wanted = model.modelId;
-    if (
-      wanted &&
-      wanted !== status.data.activeModel &&
-      status.data.availableModels.includes(wanted)
-    ) {
-      return bridge.selectModel(model.bridgeUrl, wanted);
-    }
-    return status;
-  });
+  handle(IPC.modelStatus, (): Promise<Result<ModelStatus>> => keeper.check());
 
   handle(IPC.modelSelect, async (_event, modelId): Promise<Result<ModelStatus>> => {
     if (typeof modelId !== 'string' || !MODEL_ID_PATTERN.test(modelId)) {

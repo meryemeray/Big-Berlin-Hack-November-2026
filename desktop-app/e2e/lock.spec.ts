@@ -287,6 +287,43 @@ test.describe('app lock', () => {
     await next.app.close();
   });
 
+  test('logged out: filters and model stay applied, and the bridge knows it is locked', async ({
+    userDataDir,
+    vonage,
+    bridge,
+  }) => {
+    await seedSettings(userDataDir, {
+      model: { bridgeUrl: bridge.url, modelId: 'base-lfm2-350m' },
+    });
+    await withLock(userDataDir, vonage);
+    // As after a bridge restart: no filters pushed yet and the default model.
+    bridge.diet = null;
+    bridge.activeModel = 'heuristic-dev';
+
+    const { app, page } = await launchLocked(userDataDir, { vonageUrl: vonage.url });
+    await expect(heading(page)).toHaveText('NutriGuard is locked');
+    // Without unlocking, the app puts your filters and model back on the bridge.
+    await expect.poll(() => bridge.activeModel).toBe('base-lfm2-350m');
+    await expect.poll(() => bridge.diet).not.toBeNull();
+    const push = bridge.requests.filter((r) => r.method === 'PUT' && r.path === '/admin/diet');
+    expect(push.at(-1)?.unlockToken).toBeTruthy(); // signed: the bridge takes it while locked
+    const readLease = async () =>
+      JSON.parse(await readFile(bridgeLockPath(userDataDir), 'utf8')).unlockedUntil as number;
+    expect(await readLease()).toBe(0); // the bridge hides your filters while this is 0
+    await expectSettingsBlocked(page);
+
+    await enterPassword(page);
+    await page.getByLabel('Code from the text message').fill(vonage.code);
+    await page.getByRole('button', { name: 'Unlock' }).click();
+    await expect(page.locator('.topbar-title')).toHaveText('Content filters');
+    await expect.poll(readLease).toBeGreaterThan(Date.now() / 1000);
+
+    await page.getByRole('button', { name: 'Lock NutriGuard' }).click();
+    await expect(heading(page)).toHaveText('NutriGuard is locked');
+    await expect.poll(readLease).toBe(0);
+    await app.close();
+  });
+
   test('strict mode: loosening needs a fresh code; the bridge gets signed filters', async ({
     userDataDir,
     vonage,

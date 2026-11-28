@@ -359,6 +359,41 @@ describe('strict mode', () => {
   });
 });
 
+describe('logged out: what the bridge is told', () => {
+  const nowS = () => Math.floor(Date.now() / 1000);
+
+  it('reads as locked on launch and unlocked for 90 s after unlocking', async () => {
+    const h = await harness();
+    await setUp(h);
+    expect(h.bridge.last?.unlockedUntil).toBe(nowS() + 90);
+    const next = await relaunch(h);
+    expect(next.bridge.last?.unlockedUntil).toBe(0);
+    await unlock(next);
+    expect(next.bridge.last?.unlockedUntil).toBe(nowS() + 90);
+  });
+
+  it('renews the lease while unlocked and drops it when locking', async () => {
+    const h = await harness();
+    await setUp(h);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(h.bridge.last?.unlockedUntil).toBe(nowS() + 90);
+    h.lock.lock();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.bridge.last?.unlockedUntil).toBe(0);
+    // No more renewals while locked: the bridge keeps hiding your filters.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.bridge.last?.unlockedUntil).toBe(0);
+  });
+
+  it('idle relock tells the bridge too', async () => {
+    const h = await harness();
+    await setUp(h);
+    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    expect(h.lock.isOpen()).toBe(false);
+    expect(h.bridge.last?.unlockedUntil).toBe(0);
+  });
+});
+
 describe('backup codes and removing the lock', () => {
   it('new codes need a fresh code and replace the old ones', async () => {
     const h = await harness();

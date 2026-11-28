@@ -6,7 +6,7 @@ import type {
   SlmHealthRequest,
   SlmHealthResponse,
 } from '../../core/messages';
-import { popupLocks } from '../../core/strict-mode';
+import { popupLocks, type Restriction, restriction } from '../../core/strict-mode';
 import { blockAdsSetting, blockModeSetting, readBlockAds, readBlockMode } from '../../settings';
 import '../../styles/tokens.css';
 import './style.css';
@@ -42,10 +42,15 @@ const adsToggle = getElement('block-ads') as HTMLInputElement;
 const adsCountEl = getElement('ads-count');
 const strictNoteEl = getElement('strict-note');
 
-// ---- Strict mode (desktop app) ----------------------------------------------
+// ---- Desktop app locked / strict mode ----------------------------------------
 
-/** Reported by the local bridge; the desktop app turns it on and off with a fresh code. */
-let strictMode = false;
+const RESTRICTION_NOTES: Record<Exclude<Restriction, null>, string> = {
+  locked: 'NutriGuard is locked. Unlock the app to loosen these.',
+  strict: 'Strict mode is on. To loosen these, use the NutriGuard app.',
+};
+
+/** Reported by the local bridge: the desktop app is locked or in strict mode. */
+let restricted: Restriction = null;
 
 function currentMode(): BlockMode {
   const checked = modeInputs.find((input) => input.checked)?.value;
@@ -53,19 +58,20 @@ function currentMode(): BlockMode {
 }
 
 function renderLocks(): void {
-  const locks = popupLocks(strictMode, currentMode(), adsToggle.checked);
+  const locks = popupLocks(restricted !== null, currentMode(), adsToggle.checked);
   for (const input of modeInputs) input.disabled = input.value === 'blur' && locks.blur;
   adsToggle.disabled = locks.blockAds;
-  strictNoteEl.hidden = !strictMode;
+  strictNoteEl.hidden = restricted === null;
+  strictNoteEl.textContent = restricted ? RESTRICTION_NOTES[restricted] : '';
 }
 
 async function refreshStrictMode(): Promise<void> {
   try {
     const request: SlmHealthRequest = { type: 'slm:health' };
     const health = (await browser.runtime.sendMessage(request)) as SlmHealthResponse | undefined;
-    strictMode = health?.strictMode === true;
+    restricted = restriction(health);
   } catch {
-    strictMode = false; // bridge or background unavailable: nothing to enforce here
+    restricted = null; // bridge or background unavailable: nothing to enforce here
   }
   renderLocks();
 }
@@ -83,7 +89,10 @@ let shownMode: BlockMode = 'blur';
 for (const input of modeInputs) {
   input.addEventListener('change', () => {
     if (!input.checked || !isBlockMode(input.value)) return;
-    if (input.value === 'blur' && popupLocks(strictMode, shownMode, adsToggle.checked).blur) {
+    if (
+      input.value === 'blur' &&
+      popupLocks(restricted !== null, shownMode, adsToggle.checked).blur
+    ) {
       renderMode(shownMode); // strict mode: no going back to Blur from here
       return;
     }
@@ -111,8 +120,8 @@ try {
 // ---- Block ads switch ------------------------------------------------------
 
 adsToggle.addEventListener('change', () => {
-  if (!adsToggle.checked && strictMode) {
-    adsToggle.checked = true; // strict mode: switching ad blocking off needs the app
+  if (!adsToggle.checked && restricted) {
+    adsToggle.checked = true; // locked or strict: switching ad blocking off needs the app
     return;
   }
   void blockAdsSetting.setValue(adsToggle.checked);

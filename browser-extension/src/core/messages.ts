@@ -15,6 +15,8 @@ export interface SlmHealthResponse {
   configVersion?: number;
   /** The desktop app's strict mode, as the local bridge reports it. */
   strictMode?: boolean;
+  /** The desktop app is locked ("logged out"), as the local bridge reports it. */
+  locked?: boolean;
 }
 
 export type SlmClassifyResponse =

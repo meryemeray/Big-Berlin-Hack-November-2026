@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # ml/: shared desktop_lock
-from desktop_lock import strict_mode_on  # noqa: E402
+from desktop_lock import read_lock  # noqa: E402
 
 HOST = os.environ.get("NUTRIGUARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("NUTRIGUARD_PORT", "8787"))
@@ -273,8 +273,8 @@ class Handler(BaseHTTPRequestHandler):
                     "openaiBaseUrl": OPENAI_BASE_URL,
                     "configuredModel": OPENAI_MODEL,
                     "slmId": "fd206df0-7899-47f6-9781-bd35c8898c87",
-                    # The desktop app's strict mode: the extension popup locks its switches.
-                    "strictMode": strict_mode_on(),
+                    # The desktop app's lock and strict mode: the extension popup locks its switches.
+                    **{k: bool(v) for k, v in read_lock().items() if k in ("strictMode", "locked")},
                 },
             )
             return
