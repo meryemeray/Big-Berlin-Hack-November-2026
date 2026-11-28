@@ -152,7 +152,7 @@
   "sharedAuthorsTrainVsVal": [],
   "goldenFiveGramCollisions": [],
   "adversarialFiveGramCollisionsCount": 2,
-  "maxGoldenUploadCosine": 0.4295,
+  "maxGoldenUploadCosine": 0.4299,
   "highSimPairsAbove065": [],
   "stressSuiteSharedAuthors": [],
   "stressSuiteFiveGramHits": []

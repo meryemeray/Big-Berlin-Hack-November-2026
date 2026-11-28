@@ -23,7 +23,7 @@ from build_dataset import audit_splits, to_distil_record, write_jsonl
 from dataset_sources.adversarial_eval import ADVERSARIAL_EVAL
 from dataset_sources.golden_eval import GOLDEN_EVAL
 from dataset_sources.messy_feed_seeds import V3_TRAIN_SEEDS, V3_VAL_SEEDS
-from dataset_sources.ocr_audio_ad_seeds import V3_OCR_TRAIN_SEEDS, V3_OCR_VAL_SEEDS
+from dataset_sources.ocr_audio_ad_seeds import V4_OCR_TRAIN_SEEDS, V4_OCR_VAL_SEEDS
 from dataset_sources.satire_slang_seeds import V2_TRAIN_SEEDS, V2_VAL_SEEDS
 from dataset_sources.train_seeds import TRAIN_SEEDS
 from dataset_sources.val_seeds import VAL_SEEDS
@@ -44,13 +44,13 @@ def main() -> int:
         list(TRAIN_SEEDS)
         + list(V2_TRAIN_SEEDS)
         + list(V3_TRAIN_SEEDS)
-        + list(V3_OCR_TRAIN_SEEDS)
+        + list(V4_OCR_TRAIN_SEEDS)
     )
     val_v4 = (
         list(VAL_SEEDS)
         + list(V2_VAL_SEEDS)
         + list(V3_VAL_SEEDS)
-        + list(V3_OCR_VAL_SEEDS)
+        + list(V4_OCR_VAL_SEEDS)
     )
 
     audit = audit_splits(train_v4, val_v4, GOLDEN_EVAL, ADVERSARIAL_EVAL)
@@ -65,7 +65,7 @@ def main() -> int:
         stress_5grams |= _five_grams(f"{p.get('text', '')} {p.get('altText', '')}")
 
     upload_rows = train_v4 + val_v4
-    new_rows = list(V3_TRAIN_SEEDS) + list(V3_VAL_SEEDS) + list(V3_OCR_TRAIN_SEEDS) + list(V3_OCR_VAL_SEEDS)
+    new_rows = list(V3_TRAIN_SEEDS) + list(V3_VAL_SEEDS) + list(V4_OCR_TRAIN_SEEDS) + list(V4_OCR_VAL_SEEDS)
     shared_stress_authors = sorted(
         {
             str(r["post"].get("author", "")).strip().lower()
@@ -92,7 +92,7 @@ def main() -> int:
     write_jsonl(V4_OUT_DIR / "train.jsonl", [to_distil_record(r, "messages") for r in train_v4])
     write_jsonl(V4_OUT_DIR / "test.jsonl", [to_distil_record(r, "messages") for r in val_v4])
     shutil.copy2(HERE / "config_v4.yaml", V4_OUT_DIR / "config.yaml")
-    shutil.copy2(HERE / "job_description_v4.json", V4_OUT_DIR / "job_description.json")
+    shutil.copy2(HERE / "job_description_v2.json", V4_OUT_DIR / "job_description.json")
 
     benign_train = sum(1 for r in train_v4 if r["perception"]["flag"] == "benign")
     print(

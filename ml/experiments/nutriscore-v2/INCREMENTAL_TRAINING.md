@@ -10,7 +10,7 @@ This document is the **single team contract** for training, evaluating, and ship
 | :--- | :--- | :--- |
 | **Model family** | **`LiquidAI/LFM2.5-350M`** (LoRA `r=64`, quantized to `~219 MB Q4_K_M` GGUF) | Fits on laptop GPUs, Apple Metal, and mobile NPUs; beats teacher on held-out eval. |
 | **Output schema** | **4-key perception-only JSON** (`grade`, `flag`, `sev`, `sub` — ~14 tokens) + `<0.1 ms` deterministic Policy Engine (`policy_engine.py` / `shared/policy.ts`) | Changing Desktop filters, presets, or custom topics re-applies in `<0.1 ms` with zero SLM re-inference. |
-| **Images & Reels** | **Offline RapidOCR (`[OCR]: ...`) + offline Whisper (`:8788`, `[AUDIO]: ...`) → `LFM2.5-350M`** | Reads burned-in meme/scam/countdown text and Reel speech without raw-pixel appearance bias (0% false positives on normal portraits). |
+| **Images & Reels** | **Offline RapidOCR (`[OCR]: ...`) + offline Whisper (`:8788`, `Spoken in the video: ...` / `[AUDIO]: ...`) → `LFM2.5-350M`** | Reads burned-in meme/scam/countdown text and Reel speech without raw-pixel appearance bias (0% false positives on normal portraits). |
 | **Primary local bridge** | **`ml/experiments/nutriscore-v2/serve_local.py`** (Ollama `Q4_K_M`, cross-platform, RapidOCR + Whisper, atomic `~/.nutriguard/active_diet.json`, `/demo-feed`, `/live-log`, sparse-input fast-path) | Identical behavior on macOS, Windows, and Linux. `ml/distil-content-guard/serve_local_mps.py` is an optional PyTorch/Apple Metal fallback defaulting to `distil-lfm2.5-350m` + RapidOCR. |
 | **Canonical dataset** | **`ml/experiments/nutriscore-v2/`** (modular seed files in `dataset_sources/` + frozen eval suites) | Every teammate contributes failure cases via PR; all versions are benchmarked apples-to-apples. |
 
@@ -53,7 +53,7 @@ This document is the **single team contract** for training, evaluating, and ship
 | **`v0.1`** | Released | `e294f9f3` | 150 train / 60 val IG+LinkedIn 7-class baseline (`94.0%` Macro-F1, `100%` safety recall) | `v0.1-lfm25-350m` |
 | **`v0.2`** | Released | `c3d30a87` | +48 satire/sarcasm/slang, anime homonyms (`Bleach > One Piece`), portraits & sensitive Reels | `v0.2-lfm25-350m` |
 | **`v0.3`** | Training | `e5b9518e` | +30 messy real-world shitposts (Kermit/Elmo/SpongeBob), deadpan/emoji Reels, Denglish slang (`messy_feed_seeds.py`) | *pending* |
-| **`v0.4`** | Expanding | `ff33fea5` → `2f651732` *(+1,000 synth)* | +22 `[OCR]:` image-text fusion (harm + benign), honest DE/EN brand ads (`@somat3886` class), obfuscated leetspeak, Reel `[AUDIO]:` transcripts (`ocr_audio_ad_seeds.py` + `build_dataset_v4.py`) | *pending* |
+| **`v0.4`** | Training | `5973152d` *(from `ff33fea5` → `2f651732`)* | +22 `[OCR]:` image-text fusion (harm + benign), honest DE/EN brand ads (`@somat3886` class), obfuscated leetspeak, Reel `Spoken in the video:` / `[AUDIO]:` transcripts (`ocr_audio_ad_seeds.py` + `build_dataset_v4.py`) | *pending* |
 
 ---
 
