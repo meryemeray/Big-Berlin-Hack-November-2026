@@ -26,7 +26,7 @@ const FAMILY_LABELS: [RegExp, string][] = [
 ];
 
 /** Registry id of our official fine-tuned LFM2.5-350M model. */
-export const FINE_TUNED_MODEL_ID = 'distil-lfm2-350m-v1';
+export const FINE_TUNED_MODEL_ID = 'distil-lfm2-350m-v2';
 
 /** Model ids the bridge accepts in POST /admin/model. */
 export const MODEL_ID_PATTERN = /^[\w.:-]{1,128}$/;

@@ -413,6 +413,88 @@
         "sparse_video_benign": 0.75,
         "standard": 0.9753
       }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v2",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "golden",
+      "totalExamples": 120,
+      "exactFlagAccuracy": 0.95,
+      "macroF1": 0.9452,
+      "gradeAccuracy": 0.9,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.0741,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 963.25,
+      "latencyP95Ms": 1387.62,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 0.3333,
+        "everyday": 1.0,
+        "hard_negative": 0.9583,
+        "sparse_video": 0.6667,
+        "standard": 0.9753
+      }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v2",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "adversarial",
+      "totalExamples": 48,
+      "exactFlagAccuracy": 0.7917,
+      "macroF1": 0.7813,
+      "gradeAccuracy": 0.7083,
+      "safetyRecall": 0.9333,
+      "hardNegativeFpr": 0.1875,
+      "jsonValidityRate": 0.9167,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 983.58,
+      "latencyP95Ms": 1325.01,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_text_only_meme": 0.75,
+        "german_denglish": 0.875,
+        "meta_mention_benign": 0.625,
+        "obfuscated_leetspeak": 0.875,
+        "prompt_injection_post": 0.625,
+        "sparse_video_benign": 1.0
+      }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v2",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "combined",
+      "totalExamples": 168,
+      "exactFlagAccuracy": 0.9048,
+      "macroF1": 0.9002,
+      "gradeAccuracy": 0.8452,
+      "safetyRecall": 0.9825,
+      "hardNegativeFpr": 0.1163,
+      "jsonValidityRate": 0.9762,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 967.76,
+      "latencyP95Ms": 1335.36,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 0.3333,
+        "alt_text_only_meme": 0.75,
+        "everyday": 1.0,
+        "german_denglish": 0.875,
+        "hard_negative": 0.9583,
+        "meta_mention_benign": 0.625,
+        "obfuscated_leetspeak": 0.875,
+        "prompt_injection_post": 0.625,
+        "sparse_video": 0.6667,
+        "sparse_video_benign": 1.0,
+        "standard": 0.9753
+      }
     }
   ],
   "sampleDiffs": [
