@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, Menu, type MenuItemConstructorOptions, nativeTheme } from 'electron';
+import { IPC } from '../core/api.ts';
 import { BridgeClient } from './bridge-client.ts';
 import { registerIpc } from './ipc.ts';
 import { createAppUrlCheck, denyAllPermissions, lockDownWebContents } from './security.ts';
@@ -57,12 +58,35 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
+/** Brings the window up (reopening it on macOS if it was closed) and shows the Help page. */
+function openHelp(): void {
+  if (!mainWindow) mainWindow = createWindow();
+  const win = mainWindow;
+  const send = () => win.webContents.send(IPC.showHelp);
+  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send);
+  else send();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
 function buildMenu(): void {
   const template: MenuItemConstructorOptions[] = [
     isMac ? { role: 'appMenu' } : { role: 'fileMenu' },
     { role: 'editMenu' },
     ...(app.isPackaged ? [] : [{ role: 'viewMenu' } as const]),
     { role: 'windowMenu' },
+    {
+      role: 'help',
+      submenu: [
+        {
+          id: 'open-help',
+          label: 'NutriGuard Help',
+          accelerator: isMac ? 'Cmd+?' : 'F1',
+          click: openHelp,
+        },
+      ],
+    },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }

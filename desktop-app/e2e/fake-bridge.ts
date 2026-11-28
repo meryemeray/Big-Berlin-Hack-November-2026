@@ -115,3 +115,68 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   const text = Buffer.concat(chunks).toString('utf8');
   return text ? JSON.parse(text) : undefined;
 }
+
+export interface FakeSlmBridge {
+  url: string;
+  readonly requests: RecordedRequest[];
+  close(): Promise<void>;
+}
+
+/**
+ * Stand-in for ml/distil-content-guard/serve_local_mps.py (the fine-tuned Qwen3.5 model):
+ * one fixed model, flat verdicts, and the user's choices as `policy: { flag: action }`.
+ */
+export async function startFakeSlmBridge(): Promise<FakeSlmBridge> {
+  const requests: RecordedRequest[] = [];
+  const server = createServer(async (req, res) => {
+    const body = req.method === 'POST' ? await readJson(req) : undefined;
+    const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+    requests.push({ method: req.method ?? 'GET', path, body });
+    const send = (status: number, payload: unknown) => {
+      res.writeHead(status, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(payload));
+    };
+    if (req.method === 'GET' && path === '/health') {
+      return send(200, {
+        status: 'ok',
+        configuredModel: 'Qwen3.5-0.8B-LoRA (offline+vision)',
+        device: 'mps',
+        vision: true,
+        slmId: 'fd206df0-7899-47f6-9781-bd35c8898c87',
+      });
+    }
+    if (req.method === 'POST' && path === '/classify') {
+      const { caption, policy } = body as { caption: string; policy?: Record<string, string> };
+      const harmful = RAGE_BAIT.test(caption);
+      const verdict = harmful
+        ? {
+            action: policy?.outrage_bait ?? 'blur',
+            severity: 88,
+            flags: ['outrage_bait'],
+            label: 'Outrage bait',
+            reason: 'Calls politicians traitors to provoke anger.',
+          }
+        : {
+            action: 'allow',
+            severity: 5,
+            flags: [],
+            label: 'Healthy post',
+            reason: 'No triggers.',
+          };
+      return send(200, {
+        ...verdict,
+        healthScore: 100 - verdict.severity,
+        usedVision: false,
+        latencyMs: 612.4,
+        model: 'Qwen3.5-0.8B-LoRA (mps)',
+      });
+    }
+    send(404, { error: 'not_found' });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    requests,
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+  };
+}
