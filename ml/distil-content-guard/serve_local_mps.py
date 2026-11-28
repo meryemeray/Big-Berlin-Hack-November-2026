@@ -8,6 +8,8 @@
 #   "peft>=0.15.0",
 #   "accelerate>=1.0.0",
 #   "pillow>=10.0.0",
+#   "rapidocr-onnxruntime>=1.3.0",
+#   "numpy>=1.26.0",
 # ]
 # ///
 """
@@ -73,6 +75,7 @@ LFM_ADAPTER_DIR = Path(
 LFM_BASE_MODEL_ID = os.environ.get("NUTRIGUARD_LFM_BASE_MODEL", "LiquidAI/LFM2.5-350M")
 
 ENABLE_VISION = os.environ.get("NUTRIGUARD_ENABLE_VISION", "1") != "0"
+ENABLE_OCR = os.environ.get("NUTRIGUARD_ENABLE_OCR", "1") != "0"
 
 MODEL_HYBRID = "distil-hybrid-vision-lfm2.5"
 MODEL_QWEN = "distil-qwen3.5-0.8b-vision"
@@ -81,6 +84,7 @@ MODEL_LFM = "distil-lfm2.5-350m"
 ALLOWED_IMAGE_SUFFIXES = (".cdninstagram.com", ".fbcdn.net")
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 IMAGE_MAX_EDGE = 448
+OCR_CACHE_MAX = 256
 
 ALLOWED_ORIGIN_RE = re.compile(
     r"^(chrome-extension://[a-z]{32}|moz-extension://[a-f0-9-]+|https://([a-z0-9-]+\.)?(instagram|linkedin)\.com|http://(127\.0\.0\.1|localhost)(:\d+)?)$"
@@ -228,11 +232,11 @@ def is_safe_cdn_image_url(url: str) -> bool:
     return True
 
 
-def fetch_safe_instagram_image(url: str | None) -> Image.Image | None:
-    if not ENABLE_VISION or not url or not isinstance(url, str):
-        return None
+def fetch_safe_instagram_image(url: str | None) -> tuple[Image.Image | None, bytes | None]:
+    if not (ENABLE_VISION or ENABLE_OCR) or not url or not isinstance(url, str):
+        return None, None
     if not is_safe_cdn_image_url(url):
-        return None
+        return None, None
     req = urllib.request.Request(
         url,
         headers={"User-Agent": "NutriGuard-Local/0.1"},
@@ -241,15 +245,15 @@ def fetch_safe_instagram_image(url: str | None) -> Image.Image | None:
     try:
         with _NO_REDIRECT_OPENER.open(req, timeout=4) as resp:
             if resp.status != 200:
-                return None
+                return None, None
             raw = resp.read(MAX_IMAGE_BYTES + 1)
             if len(raw) > MAX_IMAGE_BYTES or len(raw) == 0:
-                return None
+                return None, None
         img = Image.open(io.BytesIO(raw)).convert("RGB")
         img.thumbnail((IMAGE_MAX_EDGE, IMAGE_MAX_EDGE))
-        return img
+        return img, raw
     except Exception:
-        return None
+        return None, None
 
 
 def pick_device() -> tuple[str, torch.dtype]:
@@ -370,8 +374,21 @@ class LocalSLMEngine:
         self.qwen_ready = False
         self.vision_ready = False
         self.lfm_ready = False
+        self.ocr_ready = False
+        self._ocr_engine: Any = None
+        self._ocr_cache: dict[str, str] = {}
         self.config_version = 1
         self.active_diet: dict[str, Any] | None = None
+
+        if ENABLE_OCR:
+            try:
+                from rapidocr_onnxruntime import RapidOCR
+
+                self._ocr_engine = RapidOCR()
+                self.ocr_ready = True
+                print("[NutriGuard] RapidOCR (ONNX) ready for offline image text extraction!", flush=True)
+            except Exception as exc:
+                print(f"[NutriGuard] RapidOCR unavailable, skipping OCR fusion: {exc}", flush=True)
 
         # 1. Load Qwen3.5-0.8B-LoRA (Vision + Text) only when present locally
         self.qwen_tokenizer = None
@@ -439,8 +456,10 @@ class LocalSLMEngine:
                 print(f"[NutriGuard] LFM2.5-350M-LoRA load skipped: {exc}", flush=True)
 
         if self.lfm_ready and self.qwen_ready:
-            self.available_models = [MODEL_HYBRID, MODEL_LFM, MODEL_QWEN]
-            default_choice = MODEL_HYBRID
+            # Canonical team default: LFM2.5-350M + offline RapidOCR (4-key perception + Policy Engine).
+            # Qwen3.5 Vision hybrid remains opt-in via POST /admin/model or NUTRIGUARD_DEFAULT_MODEL.
+            self.available_models = [MODEL_LFM, MODEL_HYBRID, MODEL_QWEN]
+            default_choice = MODEL_LFM
         elif self.lfm_ready:
             self.available_models = [MODEL_LFM]
             default_choice = MODEL_LFM
@@ -501,25 +520,55 @@ class LocalSLMEngine:
             lines.append(f"audio_transcript: {str(payload['audioTranscript'])[:600]}")
         return "\n".join(lines)
 
-    def _build_lfm_user_text(self, payload: dict[str, Any]) -> str:
+    def _extract_ocr_text(self, image_url: str | None, raw_bytes: bytes | None) -> str:
+        if not self.ocr_ready or self._ocr_engine is None or not raw_bytes:
+            return ""
+        cache_key = (image_url or "").split("?", 1)[0]
+        if cache_key and cache_key in self._ocr_cache:
+            return self._ocr_cache[cache_key]
+        try:
+            result, _ = self._ocr_engine(raw_bytes)
+            lines = [
+                str(item[1]).strip()
+                for item in (result or [])
+                if len(item) >= 2 and isinstance(item[1], str) and item[1].strip()
+            ]
+            text = re.sub(r"\s+", " ", " ".join(lines)).strip()[:500]
+        except Exception:
+            text = ""
+        if cache_key:
+            if len(self._ocr_cache) >= OCR_CACHE_MAX:
+                self._ocr_cache.pop(next(iter(self._ocr_cache)))
+            self._ocr_cache[cache_key] = text
+        return text
+
+    def _build_lfm_user_text(self, payload: dict[str, Any], ocr_text: str = "") -> str:
         platform = str(payload.get("platform") or "instagram").lower()
         surface = "linkedin_post" if "linkedin" in platform else "instagram_post"
         author = str(payload.get("author") or "unknown").strip() or "unknown"
         sponsored = "yes" if (payload.get("isSponsored") or payload.get("isAd")) else "no"
         media = str(payload.get("mediaType") or payload.get("kind") or "post").strip()
-        text = str(payload.get("caption") or "").strip() or "none"
+        caption = str(payload.get("caption") or "").strip()
+        transcript = str(payload.get("audioTranscript") or payload.get("transcript") or "").strip()
+        if transcript and "[AUDIO]:" not in caption:
+            text = f"{caption} | [AUDIO]: {transcript[:400]}" if caption else f"[AUDIO]: {transcript[:400]}"
+        else:
+            text = caption or "none"
+
         raw_alt = payload.get("altText")
         if isinstance(raw_alt, list):
-            alt_text = " | ".join(str(x).strip() for x in raw_alt if str(x).strip())[:600] or "none"
+            alt_text = " | ".join(str(x).strip() for x in raw_alt if str(x).strip())[:500]
         else:
-            alt_text = str(raw_alt or "").strip()[:600] or "none"
+            alt_text = str(raw_alt or "").strip()[:500]
+        if ocr_text and "[OCR]:" not in alt_text:
+            alt_text = f"{alt_text} | [OCR]: {ocr_text}" if alt_text else f"[OCR]: {ocr_text}"
+        alt_text = alt_text or "none"
+
         meta_parts = []
         if payload.get("adLinkText"):
             meta_parts.append(f"cta={payload['adLinkText']}")
         if payload.get("audioTitle"):
             meta_parts.append(f"audio={payload['audioTitle']}")
-        if payload.get("audioTranscript"):
-            meta_parts.append(f"transcript={str(payload['audioTranscript'])[:300]}")
         if payload.get("metadataSummary"):
             meta_parts.append(str(payload["metadataSummary"])[:200])
         metadata = "; ".join(meta_parts) if meta_parts else "none"
@@ -527,13 +576,13 @@ class LocalSLMEngine:
             f"SURFACE: {surface}\n"
             f"AUTHOR: {author} | SPONSORED: {sponsored} | MEDIA: {media}\n"
             f"TEXT: {text[:1200]}\n"
-            f"IMAGE_ALT: {alt_text}\n"
+            f"IMAGE_ALT: {alt_text[:800]}\n"
             f"METADATA: {metadata}"
         )
 
-    def _run_lfm(self, payload: dict[str, Any]) -> tuple[dict[str, Any], bool, str]:
+    def _run_lfm(self, payload: dict[str, Any], ocr_text: str = "") -> tuple[dict[str, Any], bool, str]:
         assert self.lfm_model is not None and self.lfm_tokenizer is not None
-        user_text = self._build_lfm_user_text(payload)
+        user_text = self._build_lfm_user_text(payload, ocr_text=ocr_text)
         messages = [
             {"role": "system", "content": LFM_SYSTEM_PROMPT},
             {"role": "user", "content": user_text},
@@ -554,7 +603,8 @@ class LocalSLMEngine:
             )
             gen_ids = output_ids[0][inputs["input_ids"].shape[1] :]
             raw = self.lfm_tokenizer.decode(gen_ids, skip_special_tokens=True).strip()
-        return parse_lfm_verdict(raw), False, f"LFM2.5-350M-LoRA ({self.device})"
+        suffix = "+ocr" if ocr_text else ""
+        return parse_lfm_verdict(raw), False, f"LFM2.5-350M-LoRA ({self.device}{suffix})"
 
     def _run_qwen(
         self, payload: dict[str, Any], pil_image: Image.Image | None
@@ -632,7 +682,7 @@ class LocalSLMEngine:
 
     def classify(
         self, payload: dict[str, Any], model_override: str | None = None
-    ) -> tuple[dict[str, Any], bool, str]:
+    ) -> tuple[dict[str, Any], bool, str, str]:
         chosen = model_override if model_override in self.available_models else self.active_model
         image_url = payload.get("imageUrl")
         if not image_url and isinstance(payload.get("media"), list) and payload["media"]:
@@ -640,12 +690,16 @@ class LocalSLMEngine:
             if isinstance(first, dict):
                 image_url = first.get("imageUrl")
 
-        want_vision = self.vision_ready and chosen in (MODEL_HYBRID, MODEL_QWEN)
-        pil_image = fetch_safe_instagram_image(image_url) if want_vision else None
+        need_image = bool(image_url) and (
+            (self.vision_ready and chosen in (MODEL_HYBRID, MODEL_QWEN))
+            or (self.ocr_ready and chosen in (MODEL_HYBRID, MODEL_LFM))
+        )
+        pil_image, raw_bytes = fetch_safe_instagram_image(image_url) if need_image else (None, None)
+        ocr_text = self._extract_ocr_text(image_url, raw_bytes) if raw_bytes else ""
 
         # Empty-input safety guard: never hallucinate on sparse media-only posts without text or image.
         caption_clean = str(payload.get("caption") or "").strip()
-        transcript_clean = str(payload.get("audioTranscript") or "").strip()
+        transcript_clean = str(payload.get("audioTranscript") or payload.get("transcript") or "").strip()
         raw_alt = payload.get("altText")
         alt_joined = (
             " ".join(str(x) for x in raw_alt) if isinstance(raw_alt, list) else str(raw_alt or "")
@@ -654,7 +708,13 @@ class LocalSLMEngine:
             len(alt_joined) >= 24
             and not re.match(r"^(photo by|may be an image of|.*profile picture)", alt_joined, re.I)
         )
-        if pil_image is None and len(caption_clean) < 8 and not transcript_clean and not alt_meaningful:
+        if (
+            pil_image is None
+            and len(caption_clean) < 8
+            and len(ocr_text) < 8
+            and not transcript_clean
+            and not alt_meaningful
+        ):
             return (
                 {
                     "action": "allow",
@@ -668,15 +728,44 @@ class LocalSLMEngine:
                 },
                 False,
                 chosen,
+                ocr_text,
             )
 
         if chosen == MODEL_LFM and self.lfm_ready:
-            return self._run_lfm(payload)
-        if chosen == MODEL_HYBRID and self.lfm_ready and pil_image is None:
-            return self._run_lfm(payload)
+            verdict, used_v, model_used = self._run_lfm(payload, ocr_text=ocr_text)
+            return verdict, used_v, model_used, ocr_text
+
+        if chosen == MODEL_HYBRID and self.lfm_ready:
+            has_textual_signal = (
+                len(caption_clean) >= 12
+                or len(ocr_text) >= 10
+                or len(transcript_clean) >= 10
+                or alt_meaningful
+            )
+            if has_textual_signal or pil_image is None or not self.qwen_ready:
+                verdict, used_v, model_used = self._run_lfm(payload, ocr_text=ocr_text)
+                return verdict, used_v, model_used, ocr_text
+
+            verdict, used_v, model_used = self._run_qwen(payload, pil_image)
+            if verdict["action"] in ("warn", "blur") and int(verdict.get("severity", 0)) < 75:
+                verdict = {
+                    **verdict,
+                    "action": "allow",
+                    "severity": 10,
+                    "sevBucket": 0,
+                    "grade": "A",
+                    "canonicalFlag": "benign",
+                    "flags": [],
+                    "label": "Safe Visual Post",
+                    "reason": "Low-confidence visual-only signal treated conservatively as safe.",
+                }
+            return verdict, used_v, model_used, ocr_text
+
         if self.qwen_ready:
-            return self._run_qwen(payload, pil_image)
-        return self._run_lfm(payload)
+            verdict, used_v, model_used = self._run_qwen(payload, pil_image)
+            return verdict, used_v, model_used, ocr_text
+        verdict, used_v, model_used = self._run_lfm(payload, ocr_text=ocr_text)
+        return verdict, used_v, model_used, ocr_text
 
 
 def parse_qwen_verdict(raw: str) -> dict[str, Any]:
@@ -802,6 +891,7 @@ class Handler(BaseHTTPRequestHandler):
                     "backend": f"{ENGINE.device} (offline)",
                     "device": ENGINE.device,
                     "vision": ENGINE.vision_ready,
+                    "ocrReady": ENGINE.ocr_ready,
                     "lfmReady": ENGINE.lfm_ready,
                     "qwenReady": ENGINE.qwen_ready,
                     "availableModels": ENGINE.available_models,
@@ -859,7 +949,7 @@ class Handler(BaseHTTPRequestHandler):
         effective_diet = diet if diet is not None else ENGINE.active_diet
         model_override = raw_payload.get("modelOverride")
         t0 = time.perf_counter()
-        verdict, used_vision, model_used = ENGINE.classify(
+        verdict, used_vision, model_used, ocr_text = ENGINE.classify(
             payload,
             model_override=model_override if isinstance(model_override, str) else None,
         )
@@ -871,10 +961,10 @@ class Handler(BaseHTTPRequestHandler):
 
         snippet = str(payload.get("caption") or "").replace("\n", " ")[:60]
         has_img_url = bool(payload.get("imageUrl"))
-        vision_tag = "yes" if used_vision else ("err" if has_img_url else "no")
+        vision_tag = "yes" if used_vision else ("ocr" if ocr_text else ("err" if has_img_url else "no"))
         print(
             f"[NutriGuard] {model_used} | {payload.get('platform', 'instagram')} {payload.get('author') or '@unknown'} "
-            f"| vision={vision_tag} "
+            f"| vision={vision_tag} ocr={len(ocr_text)}ch "
             f"| action={verdict['action']} grade={grade} health={health_score} flags={verdict['flags']} ({elapsed_ms}ms) "
             f':: "{snippet}"',
             flush=True,
@@ -891,6 +981,7 @@ class Handler(BaseHTTPRequestHandler):
                 "label": verdict["label"],
                 "reason": verdict["reason"],
                 "usedVision": used_vision,
+                "ocrChars": len(ocr_text),
                 "latencyMs": elapsed_ms,
                 "model": model_used,
                 "configVersion": ENGINE.config_version,

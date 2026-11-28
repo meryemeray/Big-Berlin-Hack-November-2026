@@ -407,6 +407,49 @@ class TestLocalBridgeAPI(unittest.TestCase):
         # Restore default preset for downstream tests
         put_diet({"preset": "balanced"})
 
+    def test_sparse_empty_post_fast_path(self) -> None:
+        """Zero-context posts short-circuit conservatively, while [OCR]/[AUDIO]/real altText still run."""
+        import serve_local
+
+        switch_model(ModelSwitchModel(modelId="distil-lfm2-350m-v2"))
+        sparse_req = ClassifyRequestModel(
+            platform="instagram",
+            kind="reel",
+            author="@quiet_clip",
+            caption="💀",
+            altText=["May be an image of text"],
+        )
+        with mock.patch.object(serve_local, "infer_via_ollama") as mock_ollama:
+            res = classify(sparse_req)
+            mock_ollama.assert_not_called()
+        self.assertEqual(res["action"], "allow")
+        self.assertEqual(res["grade"], "A")
+        self.assertEqual(res["flags"], [])
+
+        # When [OCR]: text is present even with empty caption, the SLM MUST still run.
+        ocr_req = ClassifyRequestModel(
+            platform="instagram",
+            kind="post",
+            author="@ocr_scam",
+            caption="",
+            altText=["May be an image of text | [OCR]: GUARANTEED 10X CRYPTO BOT DM VIP"],
+        )
+        with mock.patch.object(
+            serve_local,
+            "infer_via_ollama",
+            return_value=(
+                {"grade": "E", "flag": "scam_fomo", "sev": 3, "sub": "crypto_lure"},
+                96,
+                True,
+                False,
+                '{"grade":"E","flag":"scam_fomo","sev":3,"sub":"crypto_lure"}',
+            ),
+        ) as mock_ollama:
+            res_ocr = classify(ocr_req)
+            mock_ollama.assert_called_once()
+        self.assertEqual(res_ocr["action"], "skip")
+        self.assertEqual(res_ocr["flags"], ["scam_fomo"])
+
     def test_model_switch_and_strict_cors_policy(self) -> None:
         with self.assertRaises(HTTPException) as ctx:
             switch_model(ModelSwitchModel(modelId="nonexistent-model"))
