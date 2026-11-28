@@ -366,7 +366,7 @@ test.describe('security', () => {
     }));
     expect(probe.require).toBe('undefined');
     expect(probe.process).toBe('undefined');
-    expect(probe.api).toEqual(['model', 'onShowHelp', 'platform', 'settings']);
+    expect(probe.api).toEqual(['lock', 'model', 'onShowHelp', 'platform', 'settings']);
     expect(probe.popup).toBe(true);
     expect(probe.csp).toContain("default-src 'none'");
     expect(probe.csp).toContain("script-src 'self'");

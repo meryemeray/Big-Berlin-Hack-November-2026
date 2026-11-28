@@ -114,6 +114,21 @@ h1 {
   color: var(--ng-muted);
 }
 
+.strict-note {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--ng-border);
+  border-radius: 10px;
+  background: var(--ng-chip-bg);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ng-text-soft);
+}
+
+.strict-note[hidden] {
+  display: none;
+}
+
 .policy:empty {
   display: none;
 }
@@ -178,6 +193,15 @@ h1 {
   box-shadow:
     0 1px 3px rgb(0 0 0 / 0.12),
     0 0 0 0.5px rgb(0 0 0 / 0.04);
+}
+
+.segmented input:disabled,
+.segmented label:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.segmented input:disabled + span {
+  opacity: 0.45;
 }
 
 .segmented input:focus-visible + span {
@@ -245,6 +269,15 @@ h1 {
 
 .toggle input:checked::after {
   transform: translateX(14px);
+}
+
+.toggle:has(input:disabled),
+.toggle input:disabled {
+  cursor: not-allowed;
+}
+
+.toggle input:disabled {
+  opacity: 0.5;
 }
 
 .toggle input:focus-visible {

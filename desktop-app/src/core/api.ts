@@ -1,4 +1,5 @@
 import type { EnforceAction, NutriGrade } from '../../../shared/contracts.ts';
+import type { CodeKind, LockCodesResult, LockResult, LockStatus } from './lock.ts';
 import type { AppSettings, SettingsPatch } from './settings.ts';
 
 /** IPC channels between the renderer (through the preload bridge) and the main process. */
@@ -14,7 +15,46 @@ export const IPC = {
   modelDownloadProgress: 'model:download-progress',
   /** main → renderer: the Help menu item was chosen. */
   showHelp: 'app:show-help',
+
+  lockStatus: 'lock:status',
+  lockBeginSetup: 'lock:begin-setup',
+  lockDismissSetup: 'lock:dismiss-setup',
+  lockSubmitSetup: 'lock:submit-setup',
+  lockCancelSetupStep: 'lock:cancel-setup-step',
+  lockFinishSetup: 'lock:finish-setup',
+  lockUnlock: 'lock:unlock',
+  lockSendCode: 'lock:send-code',
+  lockVerifyCode: 'lock:verify-code',
+  lockNow: 'lock:lock-now',
+  lockBeginStepUp: 'lock:begin-step-up',
+  lockCancelStepUp: 'lock:cancel-step-up',
+  lockSetStrictMode: 'lock:set-strict-mode',
+  lockNewBackupCodes: 'lock:new-backup-codes',
+  lockRemove: 'lock:remove',
+  /** renderer → main (send, not invoke): the user did something, push back the idle lock. */
+  lockActivity: 'lock:activity',
+  /** main → renderer: the lock changed by itself (idle, sleep) or after an action. */
+  lockChanged: 'lock:changed',
 } as const;
+
+/** Channels that work while the app is locked. Everything else is refused until unlock. */
+export const LOCK_CHANNELS: ReadonlySet<string> = new Set([
+  IPC.lockStatus,
+  IPC.lockBeginSetup,
+  IPC.lockDismissSetup,
+  IPC.lockSubmitSetup,
+  IPC.lockCancelSetupStep,
+  IPC.lockFinishSetup,
+  IPC.lockUnlock,
+  IPC.lockSendCode,
+  IPC.lockVerifyCode,
+  IPC.lockNow,
+  IPC.lockBeginStepUp,
+  IPC.lockCancelStepUp,
+  IPC.lockSetStrictMode,
+  IPC.lockNewBackupCodes,
+  IPC.lockRemove,
+]);
 
 export type ModelDownloadPhase = 'downloading' | 'importing' | 'switching' | 'ready' | 'error';
 
@@ -80,6 +120,31 @@ export interface NutriGuardApi {
     /** Downloads the fine-tuned LFM2.5-350M GGUF, imports it into Ollama, and activates it. */
     downloadFineTuned(): Promise<Result<ModelStatus>>;
     onDownloadProgress(listener: (progress: ModelDownloadProgress) => void): void;
+  };
+  /** The local app lock. Secrets never come back: only the status. */
+  lock: {
+    status(): Promise<LockStatus>;
+    /** From the App lock page, when no lock is set up yet. */
+    beginSetup(): Promise<LockResult>;
+    /** "Set up later". */
+    dismissSetup(): Promise<LockResult>;
+    /** Setup step 1: texts a code to confirm the number. */
+    submitSetup(password: string, phone: string): Promise<LockResult>;
+    cancelSetupStep(): Promise<LockResult>;
+    /** Setup step 2: returns the backup codes, shown once. */
+    finishSetup(code: string): Promise<LockCodesResult>;
+    unlock(password: string): Promise<LockResult>;
+    sendCode(): Promise<LockResult>;
+    /** The second factor, for unlocking or a strict-mode fresh code. */
+    verifyCode(kind: CodeKind, code: string): Promise<LockResult>;
+    lockNow(): Promise<LockResult>;
+    beginStepUp(): Promise<LockResult>;
+    cancelStepUp(): Promise<LockResult>;
+    setStrictMode(on: boolean): Promise<LockResult>;
+    newBackupCodes(): Promise<LockCodesResult>;
+    remove(): Promise<LockResult>;
+    activity(): void;
+    onChange(listener: (status: LockStatus) => void): void;
   };
   /** Called when the user picks Help › NutriGuard Help in the menu bar. */
   onShowHelp(listener: () => void): void;

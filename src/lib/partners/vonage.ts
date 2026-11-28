@@ -6,6 +6,10 @@
  *   2. Delivery     -> POST https://api.nexmo.com/v2/verify (SMS channel, Basic Auth)
  *   3. Verification -> POST https://api.nexmo.com/v2/verify/{request_id}
  *   4. Result       -> Server issues short-lived HMAC-SHA256 unlock token (zero client bypass)
+ *
+ * Response codes follow https://developer.vonage.com/en/api/verify.v2: start answers 202
+ * (409 = a verification to this number is still running); check answers 200 "completed",
+ * 400 wrong code, 404/410 request gone or too many wrong codes, 429 rate limited.
  */
 
 import crypto from "node:crypto";
@@ -16,6 +20,20 @@ export interface VonageConfig {
   brand?: string;
   hmacSecret?: string;
   fetchImpl?: typeof fetch;
+  /** Lifetime of the unlock token issued after a successful check (default 900 s). */
+  tokenTtlSeconds?: number;
+}
+
+/** A Vonage answer the caller may want to tell apart, e.g. 409 (code already on its way). */
+export class VonageVerifyError extends Error {
+  readonly status: number;
+
+  // No parameter properties: scripts/test-partners.mjs runs this file with Node's type stripping.
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "VonageVerifyError";
+    this.status = status;
+  }
 }
 
 const VONAGE_VERIFY_URL = "https://api.nexmo.com/v2/verify";
@@ -62,7 +80,7 @@ export function verifyUnlockToken(
 ): { valid: boolean; reason?: string } {
   const parts = token.split(".");
   if (parts.length !== 2) return { valid: false, reason: "Malformed token." };
-  const [payload, providedSig] = parts;
+  const [payload = "", providedSig = ""] = parts;
   const expectedSig = crypto.createHmac("sha256", hmacSecret).update(payload).digest("base64url");
 
   const a = Buffer.from(providedSig);
@@ -106,7 +124,7 @@ export async function startVerify2FA(
     }),
   });
   if (!res.ok) {
-    throw new Error(`Vonage Verify start failed with HTTP ${res.status}`);
+    throw new VonageVerifyError(`Vonage Verify start failed with HTTP ${res.status}`, res.status);
   }
   const data = (await res.json()) as { request_id?: string };
   if (!data.request_id) {
@@ -139,17 +157,41 @@ export async function checkVerify2FA(
     body: JSON.stringify({ code: cleanCode }),
   });
 
-  if (res.status === 400 || res.status === 401 || res.status === 410) {
+  // 400: wrong code, the request stays open (Vonage allows 3 tries).
+  if (res.status === 400) {
     return { verified: false, status: "denied" };
   }
+  // 404: unknown or already finished request. 410: too many wrong codes, workflow ended.
+  if (res.status === 404 || res.status === 410) {
+    return { verified: false, status: "expired" };
+  }
+  if (res.status === 429) {
+    return { verified: false, status: "rate_limited" };
+  }
   if (!res.ok) {
-    throw new Error(`Vonage Verify check failed with HTTP ${res.status}`);
+    // 401/403 mean bad API credentials, not a wrong code: surface them as errors.
+    throw new VonageVerifyError(`Vonage Verify check failed with HTTP ${res.status}`, res.status);
   }
   const data = (await res.json()) as { status?: string };
   if (data.status !== "completed") {
     return { verified: false, status: String(data.status ?? "denied") };
   }
 
-  const unlockToken = issueUnlockToken(scope, 900, getHmacSecret(cfg));
+  const unlockToken = issueUnlockToken(scope, cfg.tokenTtlSeconds ?? 900, getHmacSecret(cfg));
   return { verified: true, unlockToken, status: "completed" };
+}
+
+/**
+ * Cancels a running verification (DELETE /v2/verify/{request_id}), so a new code can be
+ * sent to the same number. Vonage only allows this 30 s after the start; callers should
+ * treat a failure as "the old request is still running".
+ */
+export async function cancelVerify2FA(requestId: string, cfg: VonageConfig = {}): Promise<boolean> {
+  if (!REQUEST_ID_RE.test(requestId)) return false;
+  const fetchFn = cfg.fetchImpl ?? fetch;
+  const res = await fetchFn(`${VONAGE_VERIFY_URL}/${encodeURIComponent(requestId)}`, {
+    method: "DELETE",
+    headers: { Authorization: getAuthHeader(cfg) },
+  });
+  return res.ok;
 }

@@ -20,11 +20,11 @@ import threading
 import time
 from collections import OrderedDict, deque
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import httpx
 import yaml
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -32,8 +32,10 @@ from pydantic import BaseModel, ConfigDict, Field
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parents[1]))  # ml/: desktop_lock is shared with the SLM bridges
 
 from clickhouse_sink import ClickHouseAnalyticsManager
+from desktop_lock import LOCKED_DETAIL, UNLOCK_HEADER, diet_change_allowed, strict_mode_on
 from diet_store import DietStore, DietValidationError
 from heuristics import heuristic_dev_classifier, regex_baseline
 from media_augment import (
@@ -584,6 +586,8 @@ def health() -> dict[str, Any]:
         "clickhouseConfigured": state.analytics.configured,
         "telemetryOptIn": state.analytics.opt_in,
         "offline": True,
+        # The desktop app's strict mode: the extension popup locks its switches when on.
+        "strictMode": strict_mode_on(),
     }
 
 
@@ -656,8 +660,19 @@ def get_diet() -> dict[str, Any]:
     return {"diet": state.diet_store.get(), "configVersion": state.config_version}
 
 
+@app.get("/admin/lock")
+def get_lock() -> dict[str, Any]:
+    return {"strictMode": strict_mode_on()}
+
+
 @app.put("/admin/diet")
-def put_diet(payload: dict[str, Any]) -> dict[str, Any]:
+def put_diet(
+    payload: dict[str, Any],
+    unlock_token: Annotated[str | None, Header(alias=UNLOCK_HEADER)] = None,
+) -> dict[str, Any]:
+    # Strict mode: only filters signed by the desktop app (after a fresh code) are taken.
+    if not diet_change_allowed(unlock_token):
+        raise HTTPException(status_code=423, detail=LOCKED_DETAIL)
     try:
         saved = state.diet_store.update(payload)
     except DietValidationError as exc:

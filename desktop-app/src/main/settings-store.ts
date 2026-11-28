@@ -34,6 +34,25 @@ export class SettingsStore {
     return run;
   }
 
+  async getStrictMode(): Promise<boolean> {
+    return (await this.get()).diet.strictModeLocked;
+  }
+
+  /**
+   * The only way to change `diet.strictModeLocked`: called by the app lock, never by a
+   * renderer patch (mergeSettings keeps the current value).
+   */
+  setStrictMode(on: boolean): Promise<void> {
+    const run = this.queue.then(async () => {
+      const current = await this.get();
+      const next: AppSettings = { ...current, diet: { ...current.diet, strictModeLocked: on } };
+      await this.write(next);
+      this.loaded = Promise.resolve(next);
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
   private async read(): Promise<AppSettings> {
     let text: string;
     try {

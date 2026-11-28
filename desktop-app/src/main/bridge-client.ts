@@ -9,6 +9,8 @@ const CLASSIFY_TIMEOUT_MS = 20_000;
 const MAX_MODELS = 100;
 const MAX_BRIDGE_ALLOWLIST = 100;
 const MAX_TEXT = 400;
+/** Checked by the bridge in strict mode; see ml/desktop_lock.py. */
+export const UNLOCK_HEADER = 'X-NutriGuard-Unlock';
 
 const GRADES = new Set<NutriGrade>(['A', 'B', 'C', 'D', 'E']);
 const ACTIONS = new Set<EnforceAction>(['allow', 'warn', 'blur', 'skip']);
@@ -56,8 +58,13 @@ export class BridgeClient {
    * Pushes the user's active filter diet to the local bridge (`PUT /admin/diet`).
    * Strict loopback-only; gracefully no-ops when the bridge is offline, returns 404/405
    * (older bridge), or runs the single-model SLM bridge without `/admin/diet`.
+   * `unlockToken` (from the app lock) lets the bridge accept the change in strict mode.
    */
-  async pushDiet(bridgeUrl: string, diet: UserDietProfile): Promise<Result<{ synced: boolean }>> {
+  async pushDiet(
+    bridgeUrl: string,
+    diet: UserDietProfile,
+    unlockToken: string | null = null,
+  ): Promise<Result<{ synced: boolean }>> {
     const origin = parseBridgeUrl(bridgeUrl);
     if (!origin) return nonLoopback();
     if (this.kinds.get(origin) === 'slm') return { ok: true, data: { synced: false } };
@@ -77,7 +84,10 @@ export class BridgeClient {
     try {
       response = await this.fetchImpl(new URL('/admin/diet', origin), {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(unlockToken ? { [UNLOCK_HEADER]: unlockToken } : {}),
+        },
         body: JSON.stringify(payload),
         redirect: 'error',
         signal: AbortSignal.timeout(STATUS_TIMEOUT_MS),

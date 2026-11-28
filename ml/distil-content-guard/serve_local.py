@@ -15,11 +15,16 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # ml/: shared desktop_lock
+from desktop_lock import strict_mode_on  # noqa: E402
 
 HOST = os.environ.get("NUTRIGUARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("NUTRIGUARD_PORT", "8787"))
@@ -268,6 +273,8 @@ class Handler(BaseHTTPRequestHandler):
                     "openaiBaseUrl": OPENAI_BASE_URL,
                     "configuredModel": OPENAI_MODEL,
                     "slmId": "fd206df0-7899-47f6-9781-bd35c8898c87",
+                    # The desktop app's strict mode: the extension popup locks its switches.
+                    "strictMode": strict_mode_on(),
                 },
             )
             return

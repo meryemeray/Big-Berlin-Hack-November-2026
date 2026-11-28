@@ -66,15 +66,20 @@ function defaultExecFile(
 ): Promise<{ stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     // Explicitly never uses a shell (shell: false) to eliminate command-injection risk.
-    execFileCb(file, [...args], { ...options, shell: false, encoding: 'utf8' }, (err, stdout, stderr) => {
-      if (err) {
-        const enriched = err as NodeJS.ErrnoException & { stderr?: string };
-        enriched.stderr = typeof stderr === 'string' ? stderr : '';
-        reject(enriched);
-        return;
-      }
-      resolve({ stdout: String(stdout ?? ''), stderr: String(stderr ?? '') });
-    });
+    execFileCb(
+      file,
+      [...args],
+      { ...options, shell: false, encoding: 'utf8' },
+      (err, stdout, stderr) => {
+        if (err) {
+          const enriched = err as NodeJS.ErrnoException & { stderr?: string };
+          enriched.stderr = typeof stderr === 'string' ? stderr : '';
+          reject(enriched);
+          return;
+        }
+        resolve({ stdout: String(stdout ?? ''), stderr: String(stderr ?? '') });
+      },
+    );
   });
 }
 
@@ -101,7 +106,11 @@ export class ModelDownloader {
   private readonly execFileImpl: ExecFileRunner;
   private inFlight: Promise<Result<InstalledModel>> | null = null;
 
-  constructor({ modelsDir, fetchImpl = fetch, execFileImpl = defaultExecFile }: ModelDownloaderDeps) {
+  constructor({
+    modelsDir,
+    fetchImpl = fetch,
+    execFileImpl = defaultExecFile,
+  }: ModelDownloaderDeps) {
     this.modelsDir = modelsDir;
     this.fetchImpl = fetchImpl;
     this.execFileImpl = execFileImpl;
@@ -126,7 +135,11 @@ export class ModelDownloader {
 
     try {
       await mkdir(this.modelsDir, { recursive: true });
-      emit({ phase: 'downloading', message: 'Downloading fine-tuned LFM2.5-350M (229 MB)…', percent: 0 });
+      emit({
+        phase: 'downloading',
+        message: 'Downloading fine-tuned LFM2.5-350M (229 MB)…',
+        percent: 0,
+      });
 
       const response = await this.fetchAllowlistedRelease();
       if (!response.ok) {
@@ -146,15 +159,11 @@ export class ModelDownloader {
     try {
       await writeFile(modelfilePath, FINE_TUNED_MODELFILE, { encoding: 'utf8', mode: 0o600 });
       emit({ phase: 'importing', message: 'Importing into Ollama…' });
-      await this.execFileImpl(
-        'ollama',
-        ['create', FINE_TUNED_OLLAMA_MODEL, '-f', modelfilePath],
-        {
-          cwd: this.modelsDir,
-          timeout: OLLAMA_CREATE_TIMEOUT_MS,
-          windowsHide: true,
-        },
-      );
+      await this.execFileImpl('ollama', ['create', FINE_TUNED_OLLAMA_MODEL, '-f', modelfilePath], {
+        cwd: this.modelsDir,
+        timeout: OLLAMA_CREATE_TIMEOUT_MS,
+        windowsHide: true,
+      });
     } catch (error) {
       return { ok: false, error: formatOllamaError(error) };
     }
@@ -254,7 +263,10 @@ export class ModelDownloader {
   }
 }
 
-function writeChunk(stream: ReturnType<typeof createWriteStream>, chunk: Uint8Array): Promise<void> {
+function writeChunk(
+  stream: ReturnType<typeof createWriteStream>,
+  chunk: Uint8Array,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const onError = (err: Error) => reject(err);
     stream.once('error', onError);

@@ -5,6 +5,8 @@ export interface RecordedRequest {
   method: string;
   path: string;
   body: unknown;
+  /** X-NutriGuard-Unlock: the app signs its filter pushes for strict mode. */
+  unlockToken?: string;
 }
 
 export interface FakeBridge {
@@ -39,7 +41,13 @@ export async function startFakeBridge(activeModel = 'heuristic-dev'): Promise<Fa
   const server = createServer(async (req, res) => {
     const body = req.method === 'POST' || req.method === 'PUT' ? await readJson(req) : undefined;
     const path = new URL(req.url ?? '/', 'http://localhost').pathname;
-    bridge.requests.push({ method: req.method ?? 'GET', path, body });
+    const unlock = req.headers['x-nutriguard-unlock'];
+    bridge.requests.push({
+      method: req.method ?? 'GET',
+      path,
+      body,
+      ...(typeof unlock === 'string' && { unlockToken: unlock }),
+    });
 
     const send = (status: number, payload: unknown) => {
       res.writeHead(status, { 'Content-Type': 'application/json' });

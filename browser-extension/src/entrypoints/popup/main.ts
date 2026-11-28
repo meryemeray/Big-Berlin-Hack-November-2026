@@ -1,6 +1,12 @@
 import { browser } from 'wxt/browser';
 import { type BlockMode, isBlockMode } from '../../core/block-mode';
-import type { GuardRequest, GuardStatus } from '../../core/messages';
+import type {
+  GuardRequest,
+  GuardStatus,
+  SlmHealthRequest,
+  SlmHealthResponse,
+} from '../../core/messages';
+import { popupLocks } from '../../core/strict-mode';
 import { blockAdsSetting, blockModeSetting, readBlockAds, readBlockMode } from '../../settings';
 import '../../styles/tokens.css';
 import './style.css';
@@ -34,6 +40,35 @@ const modeHintEl = getElement('mode-hint');
 const modeInputs = [...document.querySelectorAll<HTMLInputElement>('input[name="block-mode"]')];
 const adsToggle = getElement('block-ads') as HTMLInputElement;
 const adsCountEl = getElement('ads-count');
+const strictNoteEl = getElement('strict-note');
+
+// ---- Strict mode (desktop app) ----------------------------------------------
+
+/** Reported by the local bridge; the desktop app turns it on and off with a fresh code. */
+let strictMode = false;
+
+function currentMode(): BlockMode {
+  const checked = modeInputs.find((input) => input.checked)?.value;
+  return isBlockMode(checked) ? checked : 'blur';
+}
+
+function renderLocks(): void {
+  const locks = popupLocks(strictMode, currentMode(), adsToggle.checked);
+  for (const input of modeInputs) input.disabled = input.value === 'blur' && locks.blur;
+  adsToggle.disabled = locks.blockAds;
+  strictNoteEl.hidden = !strictMode;
+}
+
+async function refreshStrictMode(): Promise<void> {
+  try {
+    const request: SlmHealthRequest = { type: 'slm:health' };
+    const health = (await browser.runtime.sendMessage(request)) as SlmHealthResponse | undefined;
+    strictMode = health?.strictMode === true;
+  } catch {
+    strictMode = false; // bridge or background unavailable: nothing to enforce here
+  }
+  renderLocks();
+}
 
 // ---- Blur / destroy switch ------------------------------------------------
 
@@ -41,22 +76,33 @@ function renderMode(mode: BlockMode): void {
   for (const input of modeInputs) input.checked = input.value === mode;
   modeHintEl.textContent = MODE_HINTS[mode];
   blockedLabelEl.textContent = mode === 'destroy' ? 'Removed' : 'Blocked';
+  renderLocks();
 }
 
+let shownMode: BlockMode = 'blur';
 for (const input of modeInputs) {
   input.addEventListener('change', () => {
     if (!input.checked || !isBlockMode(input.value)) return;
+    if (input.value === 'blur' && popupLocks(strictMode, shownMode, adsToggle.checked).blur) {
+      renderMode(shownMode); // strict mode: no going back to Blur from here
+      return;
+    }
+    shownMode = input.value;
     renderMode(input.value);
     void blockModeSetting.setValue(input.value);
   });
 }
 
+const showMode = (mode: BlockMode) => {
+  shownMode = mode;
+  renderMode(mode);
+};
 void readBlockMode()
-  .then(renderMode)
-  .catch(() => renderMode('blur'));
+  .then(showMode)
+  .catch(() => showMode('blur'));
 try {
   blockModeSetting.watch((mode) => {
-    if (isBlockMode(mode)) renderMode(mode);
+    if (isBlockMode(mode)) showMode(mode);
   });
 } catch {
   // Storage unavailable (e.g. stale extension state before reload); keep status polling alive.
@@ -65,15 +111,24 @@ try {
 // ---- Block ads switch ------------------------------------------------------
 
 adsToggle.addEventListener('change', () => {
+  if (!adsToggle.checked && strictMode) {
+    adsToggle.checked = true; // strict mode: switching ad blocking off needs the app
+    return;
+  }
   void blockAdsSetting.setValue(adsToggle.checked);
+  renderLocks();
 });
 
+const showAds = (on: boolean) => {
+  adsToggle.checked = on;
+  renderLocks();
+};
 void readBlockAds()
-  .then((on) => (adsToggle.checked = on))
-  .catch(() => (adsToggle.checked = true));
+  .then(showAds)
+  .catch(() => showAds(true));
 try {
   blockAdsSetting.watch((on) => {
-    if (typeof on === 'boolean') adsToggle.checked = on;
+    if (typeof on === 'boolean') showAds(on);
   });
 } catch {
   // Storage unavailable; the switch still reflects the last read.
@@ -132,6 +187,7 @@ function ordinal(n: number): string {
 }
 
 async function refresh(): Promise<void> {
+  void refreshStrictMode();
   renderStatus(await requestStatus());
 }
 

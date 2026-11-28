@@ -1298,6 +1298,313 @@ textarea.input {
   padding: 0 16px 14px 38px;
 }
 
+/* ---- App lock ------------------------------------------------------------ */
+
+.brand-text {
+  min-width: 0;
+}
+
+/* "Lock NutriGuard" sits above the model status at the bottom of the sidebar. */
+.sidebar-lock {
+  margin-top: auto;
+}
+
+.sidebar-lock:not([hidden]) + .sidebar-status {
+  margin-top: 0;
+}
+
+.sidebar-lock[hidden] {
+  display: none;
+}
+
+.lock-screen {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  place-items: center;
+  min-height: 100vh;
+  padding: 48px 24px;
+  overflow-y: auto;
+  background: var(--ng-bg);
+}
+
+/* macOS: the window is dragged by the empty space above the card. */
+.lock-drag {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 52px;
+}
+
+html[data-platform='darwin'] .lock-drag {
+  -webkit-app-region: drag;
+}
+
+/* Same glass card as the settings groups, with the pointer light. */
+.lock-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(400px, 100%);
+  padding: 28px 28px 24px;
+  overflow: hidden;
+  border: 1px solid var(--ng-border);
+  border-radius: 18px;
+  background: var(--ng-surface);
+  box-shadow:
+    var(--ng-shadow),
+    0 18px 50px rgb(0 0 0 / 0.08);
+  user-select: text;
+}
+
+.lock-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.lock-logo {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 6px;
+  border-radius: 11px;
+}
+
+.lock-logo .logo-icon {
+  width: 21px;
+  height: 21px;
+}
+
+.lock-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.lock-text,
+.lock-lead {
+  margin: 0;
+  color: var(--ng-text-soft);
+}
+
+.lock-lead {
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.lock-form,
+.code-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lock-form .field-error {
+  padding: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ng-text-soft);
+}
+
+.field .input {
+  flex: none;
+  height: 34px;
+}
+
+.field-hint {
+  margin: -4px 0 0;
+  font-size: 11.5px;
+  color: var(--ng-muted);
+}
+
+.code-input {
+  flex: none;
+  height: 42px;
+  font-family: var(--ng-mono);
+  font-size: 20px;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+
+.code-input.is-backup {
+  font-size: 17px;
+  letter-spacing: 0.12em;
+}
+
+.code-input::placeholder {
+  letter-spacing: 0.2em;
+  opacity: 0.5;
+}
+
+.lock-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lock-actions .button {
+  height: 34px;
+}
+
+.lock-notice {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ng-health-fair);
+}
+
+.lock-notice:empty {
+  display: none;
+}
+
+.lock-warning {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--ng-health-fair) 35%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ng-health-fair) 9%, transparent);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.lock-warning .icon {
+  margin-top: 1px;
+  color: var(--ng-health-fair);
+}
+
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ng-text-soft);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.link-button .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.link-button:hover {
+  color: var(--ng-text);
+  text-decoration: underline;
+}
+
+.link-button[hidden] {
+  display: none;
+}
+
+.backup-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backup-code {
+  padding: 7px 0;
+  border: 1px solid var(--ng-border);
+  border-radius: 8px;
+  background: var(--ng-chip-bg);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  user-select: text;
+}
+
+.codes-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 16px 16px;
+}
+
+.codes-panel[hidden] {
+  display: none;
+}
+
+.strict-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -12px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--ng-border);
+  border-radius: 10px;
+  background: var(--ng-chip-bg);
+  font-size: 12px;
+  color: var(--ng-text-soft);
+}
+
+.strict-note[hidden],
+.section[hidden] {
+  display: none;
+}
+
+.page-error {
+  padding: 0 2px;
+}
+
+/* Strict mode's fresh-code check. */
+.step-up {
+  width: min(380px, calc(100vw - 48px));
+  padding: 26px 26px 18px;
+  border: 1px solid var(--ng-border);
+  border-radius: 18px;
+  background: var(--ng-surface);
+  color: var(--ng-text);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.25);
+}
+
+.step-up[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.step-up::backdrop {
+  background: rgb(0 0 0 / 0.28);
+  backdrop-filter: blur(6px);
+}
+
+.dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dialog-body > .lock-text {
+  text-align: center;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before {

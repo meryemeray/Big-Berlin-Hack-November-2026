@@ -98,6 +98,7 @@ async function probeHealth(): Promise<SlmHealthResponse> {
       activeModel?: unknown;
       configuredModel?: unknown;
       configVersion?: unknown;
+      strictMode?: unknown;
     };
     const rawModel = data.activeModel ?? data.configuredModel;
     const model =
@@ -113,6 +114,7 @@ async function probeHealth(): Promise<SlmHealthResponse> {
       online: true,
       model,
       ...(configVersion !== undefined ? { configVersion } : {}),
+      strictMode: data.strictMode === true,
     };
     cachedHealth = { at: now, value };
     return value;

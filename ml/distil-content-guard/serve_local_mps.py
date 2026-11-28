@@ -60,6 +60,9 @@ HOST = os.environ.get("NUTRIGUARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("NUTRIGUARD_PORT", "8787"))
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent.parent
+sys.path.insert(0, str(HERE.parent))  # ml/: desktop_lock is shared with the other bridge
+
+from desktop_lock import LOCKED_DETAIL, UNLOCK_HEADER, diet_change_allowed, strict_mode_on  # noqa: E402
 
 _NUTRISCORE_DIR = REPO_ROOT / "ml" / "experiments" / "nutriscore-v2"
 if _NUTRISCORE_DIR.is_dir() and str(_NUTRISCORE_DIR) not in sys.path:
@@ -983,6 +986,7 @@ class Handler(BaseHTTPRequestHandler):
                     "qwenReady": ENGINE.qwen_ready,
                     "availableModels": ENGINE.available_models,
                     "cacheSize": 0,
+                    "strictMode": strict_mode_on(),
                     "slmIds": {
                         MODEL_QWEN: "fd206df0-7899-47f6-9781-bd35c8898c87",
                         MODEL_LFM: "c3d30a87-af6d-45fb-b522-f7373a30545d",
@@ -993,11 +997,18 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/admin/diet":
             self._send_json(200, {"diet": ENGINE.active_diet or {}, "configVersion": ENGINE.config_version})
             return
+        if self.path == "/admin/lock":
+            self._send_json(200, {"strictMode": strict_mode_on()})
+            return
         self._send_json(404, {"error": "not_found"})
 
     def do_PUT(self) -> None:
         assert ENGINE is not None
         if self.path == "/admin/diet":
+            # Strict mode: only filters signed by the desktop app (after a fresh code) are taken.
+            if not diet_change_allowed(self.headers.get(UNLOCK_HEADER)):
+                self._send_json(423, {"detail": LOCKED_DETAIL})
+                return
             body = self._read_json_body()
             if body is None:
                 self._send_json(400, {"error": "invalid_json"})

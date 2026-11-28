@@ -20,6 +20,8 @@ sys.path.insert(0, str(ML_DIR))
 # Never read the user's real saved filters (~/.nutriguard/active_diet.json) at import time.
 _DIET_DIR = tempfile.TemporaryDirectory()
 os.environ["NUTRIGUARD_DIET_PATH"] = str(Path(_DIET_DIR.name) / "active_diet.json")
+# Nor the desktop app's strict mode (~/.nutriguard/desktop-lock.json).
+os.environ["NUTRIGUARD_DESKTOP_LOCK_PATH"] = str(Path(_DIET_DIR.name) / "desktop-lock.json")
 
 from build_dataset import audit_splits
 from dataset_sources.adversarial_eval import ADVERSARIAL_EVAL

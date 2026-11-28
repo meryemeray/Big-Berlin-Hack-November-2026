@@ -1,12 +1,23 @@
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, Menu, type MenuItemConstructorOptions, nativeTheme } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  Menu,
+  type MenuItemConstructorOptions,
+  nativeTheme,
+  powerMonitor,
+} from 'electron';
 import { IPC } from '../core/api.ts';
+import { AppLock } from './app-lock.ts';
 import { BridgeClient } from './bridge-client.ts';
 import { registerIpc } from './ipc.ts';
+import { BridgeLockWriter, LockFileStore } from './lock-store.ts';
 import { ModelDownloader } from './model-downloader.ts';
 import { createAppUrlCheck, denyAllPermissions, lockDownWebContents } from './security.ts';
 import { SettingsStore } from './settings-store.ts';
+import { createVonageVerifier, loadVonageKeys, redirectVonageTo } from './verifier.ts';
 
 const isMac = process.platform === 'darwin';
 const devServerUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
@@ -18,10 +29,48 @@ const isAppUrl = createAppUrlCheck(devServerUrl, pathToFileURL(rendererFile).hre
 const userDataOverride = process.env.NUTRIGUARD_USER_DATA_DIR;
 if (!app.isPackaged && userDataOverride) app.setPath('userData', userDataOverride);
 
+/** Development and E2E only: ignored in the packaged app. */
+function devOverride(name: string): string | undefined {
+  return app.isPackaged ? undefined : process.env[name]?.trim() || undefined;
+}
+
+/**
+ * Vonage keys come from .env.local (see .env.example): next to the app data in the
+ * packaged app, the repo root or desktop-app/ in development. Never sent to the renderer.
+ */
+function envFiles(): string[] {
+  const override = devOverride('NUTRIGUARD_ENV_FILE');
+  if (override) return [override];
+  if (app.isPackaged) return [join(app.getPath('userData'), '.env.local')];
+  const desktopDir = join(import.meta.dirname, '../..');
+  return [join(desktopDir, '..', '.env.local'), join(desktopDir, '.env.local')];
+}
+
+function createAppLock(store: SettingsStore): AppLock {
+  // E2E: a fake Vonage on loopback; real Vonage can't be reached from a test run.
+  const fakeVonage = devOverride('NUTRIGUARD_FAKE_VONAGE_URL');
+  const fetchImpl = fakeVonage ? redirectVonageTo(fakeVonage) : fetch;
+  if (!fetchImpl) throw new Error('NUTRIGUARD_FAKE_VONAGE_URL must be a loopback http address.');
+  const idleOverride = Number(devOverride('NUTRIGUARD_IDLE_LOCK_MS'));
+  return new AppLock({
+    persistence: new LockFileStore(join(app.getPath('userData'), 'lock.json')),
+    verifier: createVonageVerifier(loadVonageKeys(envFiles()), fetchImpl),
+    strictStore: store,
+    // Shared with the local bridge, which enforces strict mode on PUT /admin/diet.
+    bridgeLock: new BridgeLockWriter(
+      devOverride('NUTRIGUARD_DESKTOP_LOCK_PATH') ??
+        join(homedir(), '.nutriguard', 'desktop-lock.json'),
+    ),
+    ...(idleOverride > 0 && { idleLockMs: idleOverride }),
+    onChange: (status) => mainWindow?.webContents.send(IPC.lockChanged, status),
+  });
+}
+
 app.enableSandbox();
 lockDownWebContents(isAppUrl);
 
 let mainWindow: BrowserWindow | null = null;
+let appLock: AppLock | null = null;
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -52,6 +101,8 @@ function createWindow(): BrowserWindow {
   win.once('ready-to-show', () => win.show());
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null;
+    // macOS keeps running without a window: reopening it asks for the password again.
+    appLock?.lock();
   });
 
   if (devServerUrl) void win.loadURL(devServerUrl);
@@ -101,14 +152,21 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow.focus();
   });
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     app.setAppUserModelId('dev.nutriguard.desktop');
     denyAllPermissions();
     buildMenu();
+    const store = new SettingsStore(join(app.getPath('userData'), 'settings.json'));
+    const lock = createAppLock(store);
+    await lock.init();
+    appLock = lock;
+    powerMonitor.on('lock-screen', () => lock.lock());
+    powerMonitor.on('suspend', () => lock.lock());
     registerIpc({
-      store: new SettingsStore(join(app.getPath('userData'), 'settings.json')),
+      store,
       bridge: new BridgeClient(),
       downloader: new ModelDownloader({ modelsDir: join(app.getPath('userData'), 'models') }),
+      lock,
       isAppUrl,
     });
     mainWindow = createWindow();
