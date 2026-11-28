@@ -372,7 +372,7 @@ export function createDownloadHub(
             h(
               'p',
               { class: 'panel-sub' },
-              'Only asks for local storage and 127.0.0.1:8787. Zero remote hosts, zero tracking, Shadow DOM isolated.',
+              'Only asks for local storage and 127.0.0.1 (8787 for the model, 8788 for Reel speech-to-text). Zero remote hosts, zero tracking, Shadow DOM isolated.',
             ),
             extArtifactSlot,
             extStepsSlot,
