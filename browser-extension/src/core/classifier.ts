@@ -122,7 +122,8 @@ export function createBridgeClassifier(transport: BridgeTransport): Classifier {
       } catch {
         // Bridge unreachable: fall back to deterministic mock verdict.
       }
-      return mockClassifier.classify(signal);
+      // Marked, so live mode doesn't blur a real post with the made-up demo reason.
+      return { ...(await mockClassifier.classify(signal)), unavailable: true };
     },
   };
 }
