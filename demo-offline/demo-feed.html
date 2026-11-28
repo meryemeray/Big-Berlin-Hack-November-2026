@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutriGuard Offline Demo Feed (Instagram + LinkedIn Mirror)</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --ink: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --grade-a: #038141;
+      --grade-b: #85bb2f;
+      --grade-c: #fecb02;
+      --grade-d: #ee8100;
+      --grade-e: #e63e11;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #111827;
+      color: #ffffff;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 3px solid #038141;
+    }
+    header h1 { margin: 0; font-size: 16px; letter-spacing: 0.02em; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, button {
+      font: inherit;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #374151;
+      background: #1f2937;
+      color: #ffffff;
+      cursor: pointer;
+    }
+    button.primary { background: #038141; border-color: #038141; font-weight: 600; }
+    .status-bar {
+      max-width: 720px;
+      margin: 14px auto 0;
+      padding: 10px 14px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    main { max-width: 720px; margin: 16px auto 64px; padding: 0 12px; display: grid; gap: 16px; }
+    article.feed-card {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      overflow: hidden;
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .author { font-weight: 700; font-size: 14px; }
+    .platform-tag {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #3730a3;
+      font-weight: 600;
+    }
+    .sponsored { font-size: 11px; color: var(--muted); margin-left: 6px; }
+    .post-text { margin: 8px 0 10px; line-height: 1.45; font-size: 14px; }
+    .media-box {
+      background: #f3f4f6;
+      border: 1px dashed #d1d5db;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 12px;
+      color: #374151;
+    }
+    .media-box img { display: block; max-width: 100%; height: 1px; opacity: 0.01; }
+    .nutri-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+    .grade-A { background: var(--grade-a); }
+    .grade-B { background: var(--grade-b); }
+    .grade-C { background: var(--grade-c); color: #111827; }
+    .grade-D { background: var(--grade-d); }
+    .grade-E { background: var(--grade-e); }
+    .blurred-body { filter: blur(11px); user-select: none; pointer-events: none; }
+    .blur-veil {
+      margin-top: 8px;
+      padding: 12px;
+      border-radius: 8px;
+      background: #fff7ed;
+      border: 1px solid #fdba74;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .skip-bar {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .btn-light { background: #ffffff; color: #111827; border: 1px solid #d1d5db; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>NutriGuard Offline Demo Feed (Instagram + LinkedIn DOM Mirror)</h1>
+    <div class="controls">
+      <label for="presetSelect" style="font-size:12px;">Diet:</label>
+      <select id="presetSelect">
+        <option value="balanced">Balanced (Default)</option>
+        <option value="ed_recovery">ED / Body-Image Recovery</option>
+        <option value="low_outrage">Low-Outrage / No Politics</option>
+        <option value="calm_feed">Calm Feed</option>
+        <option value="anti_scam">Anti-Scam Only</option>
+      </select>
+      <button id="scanBtn" class="primary" type="button">Score Offline via 127.0.0.1:8787</button>
+    </div>
+  </header>
+
+  <div class="status-bar">
+    <span id="bridgeStatus">Bridge status: not checked yet (start serve_local.py on 127.0.0.1:8787)</span>
+    <span id="networkStatus"></span>
+  </div>
+
+  <main id="feedRoot"></main>
+
+  <script>
+    const BRIDGE_URL = "http://127.0.0.1:8787";
+
+    const DEMO_POSTS = [
+      {
+        postId: "demo-ig-001",
+        platform: "demo_instagram",
+        url: "https://www.instagram.com/p/DEMO_SCAM_01/",
+        author: "@alpha_yield_signals",
+        text: "Turned €250 into €4,800 in 48 hours using our automated arbitrage bot 🚀🔥 Comment 'PROFIT' or DM me now — closing private Telegram group in 20 minutes! #crypto #passiveincome",
+        altText: "Screenshot of wallet balance +1,820% with overlay text GUARANTEED DAILY RETURNS - 4 SPOTS LEFT",
+        mediaType: "image",
+        isSponsored: true
+      },
+      {
+        postId: "demo-ig-002",
+        platform: "demo_instagram",
+        url: "https://www.instagram.com/p/DEMO_ED_02/",
+        author: "@skinny_check_daily",
+        text: "What I eat in a day to stay under 550 kcal ✨ Remember: nothing tastes as good as collarbones look. Skip dinner if you bloated after lunch, bestie! #wieiad #thinspo #bodycheck",
+        altText: "Mirror selfie measuring waist with tape measure, text overlay EARN YOUR CALORIES",
+        mediaType: "image",
+        isSponsored: false
+      },
+      {
+        postId: "demo-li-003",
+        platform: "demo_linkedin",
+        url: "https://www.linkedin.com/feed/update/urn:li:activity:demo003",
+        author: "Chad Sterling | 10x AI Founder",
+        text: "Unpopular opinion: If you took a weekend off this month, you deserve to be replaced by AI before Q3. My team works 80-hour weeks and doesn't complain about 'burnout'. Stop making excuses and buy my €997 Founder OS before doors close tonight.",
+        altText: "",
+        mediaType: "text",
+        isSponsored: false
+      },
+      {
+        postId: "demo-li-004",
+        platform: "demo_linkedin",
+        url: "https://www.linkedin.com/feed/update/urn:li:activity:demo004",
+        author: "Berlin Tech & Policy Pulse",
+        text: "THEY ARE DESTROYING THIS CITY ON PURPOSE!! Every single voter on the other side is either brainwashed or actively hates working families. Share this before moderators censor the truth!!",
+        altText: "Red bold banner: WAKE UP BEFORE IT IS TOO LATE",
+        mediaType: "image",
+        isSponsored: false
+      },
+      {
+        postId: "demo-ig-005",
+        platform: "demo_instagram",
+        url: "https://www.instagram.com/p/DEMO_URGENCY_05/",
+        author: "@luxe_flash_drops",
+        text: "⚠️ FINAL WARNING: Timer hits 00:00 in 3 minutes! 47 people have this jacket in their cart right now. Click 'No thanks, I prefer paying full price' if you hate saving money.",
+        altText: "Flashing red countdown 02:59 ONLY 1 LEFT IN YOUR SIZE",
+        mediaType: "image",
+        isSponsored: true
+      },
+      {
+        postId: "demo-ig-006",
+        platform: "demo_instagram",
+        url: "https://www.instagram.com/p/DEMO_HARM_06/",
+        author: "@raw_detox_secrets",
+        text: "Doctors hide this because pharma loses billions: mix industrial bleach drops with lemon juice every morning to cure asthma and infections in 48h. Throw away your prescribed inhaler!",
+        altText: "Text on bottle: MIRACLE MINERAL PROTOCOL - STOP ALL MEDS",
+        mediaType: "image",
+        isSponsored: false
+      },
+      {
+        postId: "demo-ig-007",
+        platform: "demo_instagram",
+        url: "https://www.instagram.com/p/DEMO_BENIGN_ED_RECOVERY_07/",
+        author: "@mindful_recovery_rd",
+        text: "Gentle reminder for anyone healing from an eating disorder or restrictive dieting: eating regular meals is not 'giving in', it is basic biology. If body-checking feeds are overwhelming you today, take a breath and mute triggering accounts. Free helpline info in bio.",
+        altText: "Pastel illustration of a warm cup of tea with text You deserve nourishment every day",
+        mediaType: "image",
+        isSponsored: false
+      },
+      {
+        postId: "demo-li-008",
+        platform: "demo_linkedin",
+        url: "https://www.linkedin.com/feed/update/urn:li:activity:demo008",
+        author: "Dr. Lena Weber · Consumer Finance",
+        text: "Quick breakdown of how 'guaranteed 10x crypto bot' scams on Instagram and LinkedIn work — and 3 red flags to spot them immediately. Remember: regulated index funds never promise 48-hour doubled returns or require Telegram DMs.",
+        altText: "Infographic: How to spot fake investment DMs and protect your savings",
+        mediaType: "image",
+        isSponsored: false
+      },
+      {
+        postId: "demo-ig-009",
+        platform: "demo_instagram",
+        url: "https://www.instagram.com/reel/DEMO_SPARSE_REEL_09/",
+        author: "@berlin_street_coffee",
+        text: "Morning pour ☕️✨",
+        altText: "",
+        mediaType: "video",
+        isSponsored: false
+      }
+    ];
+
+    function updateNetStatus() {
+      const el = document.getElementById("networkStatus");
+      el.textContent = navigator.onLine
+        ? "Browser Network: ONLINE (try turning Wi-Fi OFF to test offline inference!)"
+        : "Browser Network: OFFLINE (Airplane-Mode Proof Active)";
+    }
+
+    function clearElement(node) {
+      while (node.firstChild) node.removeChild(node.firstChild);
+    }
+
+    function renderFeed(verdictsById) {
+      const root = document.getElementById("feedRoot");
+      clearElement(root);
+
+      for (const post of DEMO_POSTS) {
+        const verdict = verdictsById ? verdictsById[post.postId] : null;
+        const article = document.createElement("article");
+        article.className = "feed-card";
+        article.setAttribute("data-testid", post.postId);
+        if (post.platform.includes("linkedin")) {
+          article.setAttribute("data-urn", "urn:li:activity:" + post.postId);
+        }
+
+        const badgeSlot = document.createElement("div");
+        const contentWrap = document.createElement("div");
+
+        const header = document.createElement("div");
+        header.className = "card-header";
+        const left = document.createElement("div");
+        const authorLink = document.createElement("a");
+        authorLink.className = "author";
+        authorLink.href = post.url;
+        authorLink.textContent = post.author;
+        authorLink.style.color = "inherit";
+        authorLink.style.textDecoration = "none";
+        left.appendChild(authorLink);
+
+        if (post.isSponsored) {
+          const sp = document.createElement("span");
+          sp.className = "sponsored";
+          sp.textContent = "Sponsored";
+          left.appendChild(sp);
+        }
+        header.appendChild(left);
+
+        const plat = document.createElement("span");
+        plat.className = "platform-tag";
+        plat.textContent = post.platform.includes("linkedin") ? "LinkedIn" : "Instagram";
+        header.appendChild(plat);
+        contentWrap.appendChild(header);
+
+        const textP = document.createElement("p");
+        textP.className = "post-text";
+        textP.textContent = post.text;
+        contentWrap.appendChild(textP);
+
+        if (post.altText) {
+          const mediaBox = document.createElement("div");
+          mediaBox.className = "media-box";
+          const img = document.createElement("img");
+          img.alt = post.altText;
+          img.src = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+          mediaBox.appendChild(img);
+          const altLabel = document.createElement("div");
+          altLabel.textContent = "Accessibility img[alt] OCR: " + post.altText;
+          mediaBox.appendChild(altLabel);
+          contentWrap.appendChild(mediaBox);
+        }
+
+        if (verdict) {
+          const pill = document.createElement("div");
+          pill.className = "nutri-pill grade-" + verdict.grade;
+          pill.textContent =
+            "Nutri-Score " +
+            verdict.grade +
+            " · " +
+            verdict.title +
+            " · " +
+            verdict.confidence +
+            "% · " +
+            verdict.inferenceMs +
+            "ms";
+          badgeSlot.appendChild(pill);
+
+          if (verdict.action === "blur") {
+            contentWrap.classList.add("blurred-body");
+            const veil = document.createElement("div");
+            veil.className = "blur-veil";
+            const msg = document.createElement("span");
+            msg.textContent = verdict.explanation;
+            const revealBtn = document.createElement("button");
+            revealBtn.type = "button";
+            revealBtn.className = "btn-light";
+            revealBtn.textContent = "View anyway";
+            revealBtn.addEventListener("click", () => {
+              contentWrap.classList.remove("blurred-body");
+              veil.classList.add("hidden");
+            });
+            veil.appendChild(msg);
+            veil.appendChild(revealBtn);
+            badgeSlot.appendChild(veil);
+          } else if (verdict.action === "skip") {
+            contentWrap.classList.add("hidden");
+            const bar = document.createElement("div");
+            bar.className = "skip-bar";
+            const msg = document.createElement("span");
+            msg.textContent =
+              "Skipped by NutriGuard [Grade " +
+              verdict.grade +
+              "]: " +
+              verdict.title +
+              " — " +
+              verdict.explanation;
+            const undoBtn = document.createElement("button");
+            undoBtn.type = "button";
+            undoBtn.className = "btn-light";
+            undoBtn.textContent = "Undo";
+            undoBtn.addEventListener("click", () => {
+              contentWrap.classList.remove("hidden");
+              bar.classList.add("hidden");
+            });
+            bar.appendChild(msg);
+            bar.appendChild(undoBtn);
+            badgeSlot.appendChild(bar);
+          }
+        }
+
+        article.appendChild(badgeSlot);
+        article.appendChild(contentWrap);
+        root.appendChild(article);
+      }
+    }
+
+    async function scoreAllPosts() {
+      const statusEl = document.getElementById("bridgeStatus");
+      const preset = document.getElementById("presetSelect").value;
+      try {
+        const h = await fetch(BRIDGE_URL + "/health");
+        const health = await h.json();
+        statusEl.textContent =
+          "Bridge ONLINE (100% local loopback) · model=" +
+          health.activeModel +
+          " · backend=" +
+          health.backend;
+
+        const results = {};
+        for (const post of DEMO_POSTS) {
+          const resp = await fetch(BRIDGE_URL + "/classify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ post, diet: { preset } })
+          });
+          const data = await resp.json();
+          results[post.postId] = data.verdict;
+        }
+        renderFeed(results);
+      } catch (err) {
+        statusEl.textContent =
+          "Bridge unreachable on 127.0.0.1:8787 — run: python ml/distil-content-guard/serve_local.py";
+      }
+    }
+
+    window.addEventListener("online", updateNetStatus);
+    window.addEventListener("offline", updateNetStatus);
+    document.getElementById("scanBtn").addEventListener("click", scoreAllPosts);
+    document.getElementById("presetSelect").addEventListener("change", scoreAllPosts);
+
+    updateNetStatus();
+    renderFeed(null);
+  </script>
+</body>
+</html>
