@@ -10,6 +10,8 @@ export type PostKind = 'post' | 'reel';
 
 export type GuardAction = 'allow' | 'warn' | 'blur' | 'skip';
 
+export type NutriGrade = 'A' | 'B' | 'C' | 'D' | 'E';
+
 export type RuleFlag =
   'scam_fomo' | 'dangerous_harm' | 'outrage_bait' | 'body_image_pressure' | 'dark_pattern_urgency';
 
@@ -42,4 +44,6 @@ export interface Verdict {
   reason: string;
   /** 0 (toxic) – 100 (healthy). Drives the health meter. */
   healthScore: number;
+  /** Optional Nutri-Score letter grade (A–E) returned by nutriscore-v2 bridge. */
+  grade?: NutriGrade;
 }

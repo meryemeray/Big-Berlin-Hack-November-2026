@@ -1,11 +1,13 @@
 import type { EnforceAction, NutriGrade, UserDietProfile } from '../../../shared/contracts.ts';
 import type { BridgeKind, ModelStatus, Result, TestVerdict } from '../core/api.ts';
+import { parseBridgeUrl } from '../core/bridge-url.ts';
 import { dietToSlmPolicy } from '../core/slm.ts';
 
 /** Health checks should feel instant; a classify may first load the model into Ollama. */
 const STATUS_TIMEOUT_MS = 2500;
 const CLASSIFY_TIMEOUT_MS = 20_000;
 const MAX_MODELS = 100;
+const MAX_BRIDGE_ALLOWLIST = 100;
 const MAX_TEXT = 400;
 
 const GRADES = new Set<NutriGrade>(['A', 'B', 'C', 'D', 'E']);
@@ -25,23 +27,79 @@ export class BridgeClient {
   constructor(private readonly fetchImpl: Fetch = fetch) {}
 
   async status(bridgeUrl: string): Promise<Result<ModelStatus>> {
-    const res = await this.request(bridgeUrl, '/health', { method: 'GET' }, STATUS_TIMEOUT_MS);
+    const origin = parseBridgeUrl(bridgeUrl);
+    if (!origin) return nonLoopback();
+    const res = await this.request(origin, '/health', { method: 'GET' }, STATUS_TIMEOUT_MS);
     if (!res.ok) return res;
-    const status = parseStatus(bridgeUrl, res.data);
-    if (status.ok) this.kinds.set(bridgeUrl, status.data.kind);
+    const status = parseStatus(origin, res.data);
+    if (status.ok) this.kinds.set(origin, status.data.kind);
     return status;
   }
 
   async selectModel(bridgeUrl: string, modelId: string): Promise<Result<ModelStatus>> {
-    if (this.kinds.get(bridgeUrl) === 'slm') return singleModel();
-    const res = await this.request(bridgeUrl, '/admin/model', json({ modelId }), STATUS_TIMEOUT_MS);
-    return res.ok ? this.status(bridgeUrl) : res;
+    const origin = parseBridgeUrl(bridgeUrl);
+    if (!origin) return nonLoopback();
+    if (this.kinds.get(origin) === 'slm') return singleModel();
+    const res = await this.request(origin, '/admin/model', json({ modelId }), STATUS_TIMEOUT_MS);
+    return res.ok ? this.status(origin) : res;
   }
 
   async clearCache(bridgeUrl: string): Promise<Result<ModelStatus>> {
-    if (this.kinds.get(bridgeUrl) === 'slm') return singleModel();
-    const res = await this.request(bridgeUrl, '/admin/cache/clear', json({}), STATUS_TIMEOUT_MS);
-    return res.ok ? this.status(bridgeUrl) : res;
+    const origin = parseBridgeUrl(bridgeUrl);
+    if (!origin) return nonLoopback();
+    if (this.kinds.get(origin) === 'slm') return singleModel();
+    const res = await this.request(origin, '/admin/cache/clear', json({}), STATUS_TIMEOUT_MS);
+    return res.ok ? this.status(origin) : res;
+  }
+
+  /**
+   * Pushes the user's active filter diet to the local bridge (`PUT /admin/diet`).
+   * Strict loopback-only; gracefully no-ops when the bridge is offline, returns 404/405
+   * (older bridge), or runs the single-model SLM bridge without `/admin/diet`.
+   */
+  async pushDiet(bridgeUrl: string, diet: UserDietProfile): Promise<Result<{ synced: boolean }>> {
+    const origin = parseBridgeUrl(bridgeUrl);
+    if (!origin) return nonLoopback();
+    if (this.kinds.get(origin) === 'slm') return { ok: true, data: { synced: false } };
+
+    // Omit strictModeLocked on the wire; the bridge never trusts client-supplied lock state.
+    const payload = {
+      preset: diet.preset,
+      rules: diet.rules,
+      minSeverityToEnforce: diet.minSeverityToEnforce,
+      allowlistedAuthors: diet.allowlistedAuthors.slice(0, MAX_BRIDGE_ALLOWLIST),
+    };
+
+    let response: Response;
+    try {
+      response = await this.fetchImpl(new URL('/admin/diet', origin), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        redirect: 'error',
+        signal: AbortSignal.timeout(STATUS_TIMEOUT_MS),
+      });
+    } catch {
+      // Bridge offline or timed out: diet remains persisted locally and syncs when online.
+      return { ok: true, data: { synced: false } };
+    }
+
+    if (response.status === 404 || response.status === 405) {
+      return { ok: true, data: { synced: false } };
+    }
+
+    if (!response.ok) {
+      let data: unknown;
+      try {
+        data = await response.json();
+      } catch {
+        data = undefined;
+      }
+      const detail = isRecord(data) && typeof data.detail === 'string' ? `: ${data.detail}` : '';
+      return { ok: false, error: `The model server answered ${response.status}${clip(detail)}` };
+    }
+
+    return { ok: true, data: { synced: true } };
   }
 
   async classify(
@@ -49,9 +107,11 @@ export class BridgeClient {
     text: string,
     diet: UserDietProfile,
   ): Promise<Result<TestVerdict>> {
-    let kind = this.kinds.get(bridgeUrl);
+    const origin = parseBridgeUrl(bridgeUrl);
+    if (!origin) return nonLoopback();
+    let kind = this.kinds.get(origin);
     if (!kind) {
-      const status = await this.status(bridgeUrl);
+      const status = await this.status(origin);
       if (!status.ok) return status;
       kind = status.data.kind;
     }
@@ -66,14 +126,14 @@ export class BridgeClient {
         altText: [],
         policy: dietToSlmPolicy(diet),
       };
-      const res = await this.request(bridgeUrl, '/classify', json(body), CLASSIFY_TIMEOUT_MS);
+      const res = await this.request(origin, '/classify', json(body), CLASSIFY_TIMEOUT_MS);
       if (!res.ok) return res;
       const verdict = parseSlmVerdict(res.data);
       return verdict ? { ok: true, data: verdict } : unexpected();
     }
 
     const body = { post: { postId: 'nutriguard-desktop-test', platform: 'other', text }, diet };
-    const res = await this.request(bridgeUrl, '/classify', json(body), CLASSIFY_TIMEOUT_MS);
+    const res = await this.request(origin, '/classify', json(body), CLASSIFY_TIMEOUT_MS);
     if (!res.ok) return res;
     const verdict = isRecord(res.data) ? parseVerdict(res.data.verdict) : null;
     return verdict ? { ok: true, data: verdict } : unexpected();
@@ -85,9 +145,12 @@ export class BridgeClient {
     init: RequestInit,
     timeoutMs: number,
   ): Promise<Result<unknown>> {
+    const origin = parseBridgeUrl(bridgeUrl);
+    if (!origin) return nonLoopback();
+
     let response: Response;
     try {
-      response = await this.fetchImpl(new URL(path, bridgeUrl), {
+      response = await this.fetchImpl(new URL(path, origin), {
         ...init,
         // Never follow a redirect away from the loopback bridge.
         redirect: 'error',
@@ -98,8 +161,8 @@ export class BridgeClient {
       return {
         ok: false,
         error: timedOut
-          ? `The model at ${bridgeUrl} didn't answer in time.`
-          : `Can't reach the model at ${bridgeUrl}. Is it running?`,
+          ? `The model at ${origin} didn't answer in time.`
+          : `Can't reach the model at ${origin}. Is it running?`,
       };
     }
 
@@ -131,6 +194,10 @@ function unexpected<T>(): Result<T> {
 
 function singleModel<T>(): Result<T> {
   return { ok: false, error: 'This bridge runs a single model.' };
+}
+
+function nonLoopback<T>(): Result<T> {
+  return { ok: false, error: 'Bridge address must be a local loopback URL.' };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

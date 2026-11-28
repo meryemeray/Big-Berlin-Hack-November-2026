@@ -35,7 +35,37 @@ models:
     think: false
     max_tokens: 64
     temperature: 0.0
-    description: "Distil Labs Run 1 (SLM e294f9f3) — LFM2.5-350M compact Nutri-Score perception (96.7% judge, 0% benign FPR)"
+    description: "Distil Labs Run 1 (SLM e294f9f3) — LFM2.5-350M compact Nutri-Score perception (94.0% F1, 100% safety recall)"
+    offline: true
+
+  distil-lfm2-350m-v2:
+    backend: ollama
+    ollama_model: "nutriguard-lfm2-350m-v2"
+    tier: distil_slm
+    think: false
+    max_tokens: 64
+    temperature: 0.0
+    description: "Distil Labs v2 (SLM c3d30a87) — LFM2.5-350M satire/sarcasm/slang + sensitive-Reels hardened"
+    offline: true
+
+  distil-qwen35-08b-v2:
+    backend: ollama
+    ollama_model: "nutriguard-qwen35-08b-v2"
+    tier: distil_slm
+    think: false
+    max_tokens: 64
+    temperature: 0.0
+    description: "Distil Labs v2 (SLM a75c7dd1) — Qwen3.5-0.8B satire/sarcasm/slang + sensitive-Reels hardened"
+    offline: true
+
+  distil-lfm25-12b-v2:
+    backend: ollama
+    ollama_model: "nutriguard-lfm25-12b-v2"
+    tier: distil_slm
+    think: false
+    max_tokens: 64
+    temperature: 0.0
+    description: "Distil Labs v2 (SLM 38aa7309) — LFM2.5-1.2B-Instruct high-nuance satire & sensitive-Reels anchor"
     offline: true
 
   distil-qwen3-0.6b-v1:
