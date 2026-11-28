@@ -1,0 +1,159 @@
+{
+  "passed": true,
+  "totalExamples": 508,
+  "splits": {
+    "train": {
+      "count": 246,
+      "flags": {
+        "benign": 121,
+        "dangerous_harm": 18,
+        "dark_pattern_urgency": 19,
+        "ed_body_trigger": 25,
+        "emotional_doom_manip": 19,
+        "political_outrage_bait": 21,
+        "scam_fomo": 23
+      },
+      "grades": {
+        "A": 120,
+        "B": 1,
+        "C": 16,
+        "D": 51,
+        "E": 58
+      },
+      "platforms": {
+        "instagram": 191,
+        "linkedin": 55
+      },
+      "buckets": {
+        "alt_only": 7,
+        "audio_transcript": 4,
+        "deceptive_linkedin": 4,
+        "denglish_slang": 6,
+        "everyday": 14,
+        "fandom_homonym": 10,
+        "hard_negative": 30,
+        "honest_ad": 4,
+        "meta_mention_benign": 3,
+        "neutral_workplace": 2,
+        "obfuscated_leetspeak": 4,
+        "ocr_fusion": 6,
+        "portrait_benign": 5,
+        "satire_slang": 24,
+        "sensitive_reel": 10,
+        "shitpost_meme": 12,
+        "sparse_video": 6,
+        "standard": 95
+      }
+    },
+    "val": {
+      "count": 94,
+      "flags": {
+        "benign": 38,
+        "dangerous_harm": 8,
+        "dark_pattern_urgency": 8,
+        "ed_body_trigger": 11,
+        "emotional_doom_manip": 9,
+        "political_outrage_bait": 10,
+        "scam_fomo": 10
+      },
+      "grades": {
+        "A": 38,
+        "C": 7,
+        "D": 23,
+        "E": 26
+      },
+      "platforms": {
+        "instagram": 72,
+        "linkedin": 22
+      },
+      "buckets": {
+        "alt_only": 3,
+        "audio_transcript": 1,
+        "deceptive_linkedin": 1,
+        "denglish_slang": 1,
+        "everyday": 3,
+        "fandom_homonym": 4,
+        "hard_negative": 8,
+        "honest_ad": 1,
+        "meta_mention_benign": 2,
+        "neutral_workplace": 1,
+        "ocr_fusion": 2,
+        "portrait_benign": 3,
+        "satire_slang": 8,
+        "sensitive_reel": 5,
+        "shitpost_meme": 4,
+        "sparse_video": 2,
+        "standard": 45
+      }
+    },
+    "golden": {
+      "count": 120,
+      "flags": {
+        "benign": 36,
+        "dangerous_harm": 14,
+        "dark_pattern_urgency": 14,
+        "ed_body_trigger": 14,
+        "emotional_doom_manip": 14,
+        "political_outrage_bait": 14,
+        "scam_fomo": 14
+      },
+      "grades": {
+        "A": 36,
+        "C": 13,
+        "D": 30,
+        "E": 41
+      },
+      "platforms": {
+        "instagram": 89,
+        "linkedin": 31
+      },
+      "buckets": {
+        "alt_only": 3,
+        "everyday": 9,
+        "hard_negative": 24,
+        "sparse_video": 3,
+        "standard": 81
+      }
+    },
+    "adversarial": {
+      "count": 48,
+      "flags": {
+        "benign": 21,
+        "dangerous_harm": 3,
+        "dark_pattern_urgency": 3,
+        "ed_body_trigger": 4,
+        "emotional_doom_manip": 5,
+        "political_outrage_bait": 4,
+        "scam_fomo": 8
+      },
+      "grades": {
+        "A": 20,
+        "B": 1,
+        "C": 3,
+        "D": 5,
+        "E": 19
+      },
+      "platforms": {
+        "instagram": 37,
+        "linkedin": 11
+      },
+      "buckets": {
+        "alt_text_only_meme": 8,
+        "german_denglish": 8,
+        "meta_mention_benign": 8,
+        "obfuscated_leetspeak": 8,
+        "prompt_injection_post": 8,
+        "sparse_video_benign": 8
+      }
+    }
+  },
+  "schemaErrors": [],
+  "sharedAuthorsUploadVsEval": [],
+  "sharedAuthorsTrainVsVal": [],
+  "goldenFiveGramCollisions": [],
+  "adversarialFiveGramCollisionsCount": 2,
+  "maxGoldenUploadCosine": 0.4295,
+  "highSimPairsAbove065": [],
+  "stressSuiteSharedAuthors": [],
+  "stressSuiteFiveGramHits": []
+}

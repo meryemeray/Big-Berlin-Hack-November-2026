@@ -53,7 +53,7 @@ This document is the **single team contract** for training, evaluating, and ship
 | **`v0.1`** | Released | `e294f9f3` | 150 train / 60 val IG+LinkedIn 7-class baseline (`94.0%` Macro-F1, `100%` safety recall) | `v0.1-lfm25-350m` |
 | **`v0.2`** | Released | `c3d30a87` | +48 satire/sarcasm/slang, anime homonyms (`Bleach > One Piece`), portraits & sensitive Reels | `v0.2-lfm25-350m` |
 | **`v0.3`** | Training | `e5b9518e` | +30 messy real-world shitposts (Kermit/Elmo/SpongeBob), deadpan/emoji Reels, Denglish slang (`messy_feed_seeds.py`) | *pending* |
-| **`v0.4`** | Seeds ready | *queued after v0.3* | +22 `[OCR]:` image-text fusion (harm + benign), honest DE/EN brand ads (`@somat3886` class), obfuscated leetspeak, Reel `[AUDIO]:` transcripts (`ocr_audio_ad_seeds.py`) | *queued* |
+| **`v0.4`** | Expanding | `ff33fea5` → `2f651732` *(+1,000 synth)* | +22 `[OCR]:` image-text fusion (harm + benign), honest DE/EN brand ads (`@somat3886` class), obfuscated leetspeak, Reel `[AUDIO]:` transcripts (`ocr_audio_ad_seeds.py` + `build_dataset_v4.py`) | *pending* |
 
 ---
 

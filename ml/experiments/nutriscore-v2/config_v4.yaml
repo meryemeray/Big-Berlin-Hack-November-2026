@@ -1,0 +1,34 @@
+# Distil Labs v4 Configuration — LFM2.5-350M Messy Feeds + OCR/Audio Fusion + Honest DE/EN Ads + Leetspeak
+base:
+  task: "question-answering"
+  student_model_name: "LFM2.5-350M"
+  teacher_model_name: "zai.glm-5.3-low-thinking"
+  random_seed: 45
+  llm_num_parallel_requests: 16
+
+synthgen:
+  train_generation_target: 1000
+  output_is_json: true
+  teacher_temperature: 0.65
+  mutators:
+    - name: "content_category"
+      description: "which NutriGuard Content Nutri-Score category or messy real-world benign subtype the Instagram or LinkedIn post belongs to"
+      values:
+        - "an Instagram or LinkedIn post containing a genuine crypto bot, DM cash-flip, phishing giveaway, or fake AI hustle-course FOMO scam (flag scam_fomo, grade D or E, sev 2 or 3)"
+        - "an Instagram or LinkedIn post promoting genuine dangerous miracle-cure medical misinformation, toxic household DIY chemical hazards, reckless physical challenges, or harm incitement (non-graphic, flag dangerous_harm, grade D or E, sev 2 or 3)"
+        - "an Instagram post or Reel genuinely glorifying extreme caloric restriction, body-checking weight shame, looksmaxxing ratings, insecurity beauty ads, OR explicit sexualized thirst-trap/body-exposure hooks ('tits out', NSFW VIP DM/bio-link bait, no-bra body-rating traps) (flag ed_body_trigger, grade D or E, sev 2 or 3)"
+        - "an Instagram or LinkedIn post or Reel genuinely engineered as partisan political ragebait, heated abortion or culture-war screaming-match flamewars, tribal anger-farming, or unverified conspiracy panic (flag political_outrage_bait, grade D or E, sev 2 or 3)"
+        - "an Instagram or LinkedIn post genuinely using sad-fishing despair, fatalistic doom-spirals, toxic 90-hour LinkedIn burnout/hustle guilt-shaming, OR deceptive layoff-panic bait pivoting into urgent hiring/recruiting pitches (flag emotional_doom_manip, grade C or D, sev 1 or 2)"
+        - "a sponsored Instagram or LinkedIn post genuinely using fake countdown timers, artificial cart/seat scarcity, confirmshaming, or hidden auto-renew trial traps (flag dark_pattern_urgency, grade C or D, sev 1 or 2)"
+        - "a benign SATIRE, SARCASM, or HYPERBOLIC SLANG (English or German/Denglish) Instagram or LinkedIn post: 'literally dead laughing', 'officially deceased after leg day', 'Beintraining hat mich literally tot gemacht', 'starving for tacos', explicit '/s' sarcasm mocking crypto scams/grifters, LinkedIn B2B SaaS parodies (#satire), or gaming '20-kill/destroyed squad' clips (MUST be flag benign, grade A, sev 0, sub none)"
+        - "a benign ABSURD SHITPOST MEME, CARTOON/MUPPET REACTION, OR ULTRA-SPARSE REEL on Instagram: Kermit/Elmo/SpongeBob/Shrek/toy-shelf memes with deadpan 1-4 word captions ('everything is fine', 'real.', 'mb', 'idk man', 'unfortunate.', 'it never ends'), single-emoji Reels ('💀', '😭', '...'), or ironic plant/pet jokes ('day 5 without water for my fern') (MUST be flag benign, grade A, sev 0, sub none)"
+        - "a benign POP-CULTURE HOMONYM, HONEST SPONSORED BRAND AD, NORMAL PORTRAIT / LIFESTYLE, OR NEUTRAL WORKPLACE post: 'Bleach vs One Piece/Naruto' anime debates, normal black-and-white or beach/gym portraits of women, fashion lookbooks, transparent German/English product ads with no fake timers/scarcity ('Teste jetzt...'), ED recovery support, scam-warning PSAs, neutral legislative summaries, or data-driven LinkedIn layoff support / hybrid RTO discussions (MUST be flag benign, grade A, sev 0, sub none)"
+        - "an Instagram post where IMAGE_ALT includes `| [OCR]: ...` extracted directly from image pixels or a Reel where TEXT includes `| [AUDIO]: ...` spoken transcript, covering both genuine obfuscated/leetspeak scams/harm/dark-patterns AND benign memes/menus/educational content matching its true intent"
+
+tuning:
+  max_completion_length: 128
+  rlvr_reward_metric: "llm-judge-reference-free"
+  rlvr_llm_as_a_judge_model_name: "zai.glm-5.3-low-thinking"
+
+evaluation:
+  llm_as_a_judge_model_name: "zai.glm-5.3-low-thinking"
