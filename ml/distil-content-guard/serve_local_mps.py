@@ -367,44 +367,56 @@ class LocalSLMEngine:
     def __init__(self) -> None:
         self.device, self.dtype = pick_device()
         self.lock = threading.Lock()
+        self.qwen_ready = False
         self.vision_ready = False
         self.lfm_ready = False
+        self.config_version = 1
+        self.active_diet: dict[str, Any] | None = None
 
-        # 1. Load Qwen3.5-0.8B-LoRA (Vision + Text)
-        print(
-            f"[NutriGuard] Loading {QWEN_BASE_MODEL_ID} + LoRA from {QWEN_ADAPTER_DIR} on {self.device} ({self.dtype})...",
-            flush=True,
-        )
-        self.qwen_tokenizer = AutoTokenizer.from_pretrained(str(QWEN_ADAPTER_DIR))
+        # 1. Load Qwen3.5-0.8B-LoRA (Vision + Text) only when present locally
+        self.qwen_tokenizer = None
         self.qwen_processor = None
-        if ENABLE_VISION:
+        self.qwen_model = None
+        if (QWEN_ADAPTER_DIR / "adapter_config.json").exists():
+            print(
+                f"[NutriGuard] Loading {QWEN_BASE_MODEL_ID} + LoRA from {QWEN_ADAPTER_DIR} on {self.device} ({self.dtype})...",
+                flush=True,
+            )
+            self.qwen_tokenizer = AutoTokenizer.from_pretrained(str(QWEN_ADAPTER_DIR))
+            if ENABLE_VISION:
+                try:
+                    self.qwen_processor = AutoProcessor.from_pretrained(QWEN_BASE_MODEL_ID)
+                    self.vision_ready = True
+                except Exception as exc:
+                    print(f"[NutriGuard] Vision processor unavailable, continuing text-only: {exc}", flush=True)
+
             try:
-                self.qwen_processor = AutoProcessor.from_pretrained(QWEN_BASE_MODEL_ID)
-                self.vision_ready = True
-            except Exception as exc:
-                print(f"[NutriGuard] Vision processor unavailable, continuing text-only: {exc}", flush=True)
+                qwen_base = AutoModelForImageTextToText.from_pretrained(
+                    QWEN_BASE_MODEL_ID,
+                    dtype=self.dtype,
+                )
+            except Exception:
+                qwen_base = AutoModelForCausalLM.from_pretrained(
+                    QWEN_BASE_MODEL_ID,
+                    dtype=self.dtype,
+                )
+                self.vision_ready = False
 
-        try:
-            qwen_base = AutoModelForImageTextToText.from_pretrained(
-                QWEN_BASE_MODEL_ID,
-                dtype=self.dtype,
+            qwen_peft = PeftModel.from_pretrained(qwen_base, str(QWEN_ADAPTER_DIR))
+            self.qwen_model = qwen_peft.merge_and_unload().to(self.device)
+            self.qwen_model.eval()
+            self.qwen_ready = True
+            print(
+                f"[NutriGuard] Qwen3.5-0.8B-LoRA ready! (vision={'enabled' if self.vision_ready else 'text-only'})",
+                flush=True,
             )
-        except Exception:
-            qwen_base = AutoModelForCausalLM.from_pretrained(
-                QWEN_BASE_MODEL_ID,
-                dtype=self.dtype,
+        else:
+            print(
+                f"[NutriGuard] Qwen3.5-0.8B adapter not found at {QWEN_ADAPTER_DIR}; continuing with LFM2.5-350M.",
+                flush=True,
             )
-            self.vision_ready = False
 
-        qwen_peft = PeftModel.from_pretrained(qwen_base, str(QWEN_ADAPTER_DIR))
-        self.qwen_model = qwen_peft.merge_and_unload().to(self.device)
-        self.qwen_model.eval()
-        print(
-            f"[NutriGuard] Qwen3.5-0.8B-LoRA ready! (vision={'enabled' if self.vision_ready else 'text-only'})",
-            flush=True,
-        )
-
-        # 2. Load LFM2.5-350M-LoRA (97.0% Judge, 7-class IG + LinkedIn) if downloaded
+        # 2. Load LFM2.5-350M-LoRA (pulled from GitHub Releases via scripts/pull-model.sh)
         self.lfm_tokenizer = None
         self.lfm_model = None
         if (LFM_ADAPTER_DIR / "adapter_config.json").exists():
@@ -422,25 +434,41 @@ class LocalSLMEngine:
                 self.lfm_model = lfm_peft.merge_and_unload().to(self.device)
                 self.lfm_model.eval()
                 self.lfm_ready = True
-                print("[NutriGuard] LFM2.5-350M-LoRA ready! (97.0% judge, IG+LinkedIn)", flush=True)
+                print("[NutriGuard] LFM2.5-350M-LoRA ready! (IG+LinkedIn)", flush=True)
             except Exception as exc:
                 print(f"[NutriGuard] LFM2.5-350M-LoRA load skipped: {exc}", flush=True)
 
-        if self.lfm_ready:
+        if self.lfm_ready and self.qwen_ready:
             self.available_models = [MODEL_HYBRID, MODEL_LFM, MODEL_QWEN]
-            self.active_model = os.environ.get("NUTRIGUARD_DEFAULT_MODEL", MODEL_HYBRID)
-            if self.active_model not in self.available_models:
-                self.active_model = MODEL_HYBRID
-        else:
+            default_choice = MODEL_HYBRID
+        elif self.lfm_ready:
+            self.available_models = [MODEL_LFM]
+            default_choice = MODEL_LFM
+        elif self.qwen_ready:
             self.available_models = [MODEL_QWEN]
-            self.active_model = MODEL_QWEN
+            default_choice = MODEL_QWEN
+        else:
+            raise FileNotFoundError(
+                f"No fine-tuned adapter found at {LFM_ADAPTER_DIR} or {QWEN_ADAPTER_DIR}. "
+                "Run ./scripts/pull-model.sh first to download the latest GitHub Release."
+            )
+
+        self.active_model = os.environ.get("NUTRIGUARD_DEFAULT_MODEL", default_choice)
+        if self.active_model not in self.available_models:
+            self.active_model = default_choice
 
     def select_model(self, model_id: str) -> bool:
         if model_id not in self.available_models:
             return False
         self.active_model = model_id
+        self.config_version += 1
         print(f"[NutriGuard] Switched active model -> {model_id}", flush=True)
         return True
+
+    def set_diet(self, diet: dict[str, Any]) -> dict[str, Any]:
+        self.active_diet = dict(diet)
+        self.config_version += 1
+        return self.active_diet
 
     def _build_qwen_user_text(self, payload: dict[str, Any]) -> str:
         raw_alt = payload.get("altText")
@@ -516,7 +544,8 @@ class LocalSLMEngine:
             add_generation_prompt=True,
         )
         with self.lock, torch.inference_mode():
-            inputs = self.lfm_tokenizer(rendered, return_tensors="pt").to(self.device)
+            # Avoid duplicate <|startoftext|> BOS token since apply_chat_template already inserts it.
+            inputs = self.lfm_tokenizer(rendered, return_tensors="pt", add_special_tokens=False).to(self.device)
             output_ids = self.lfm_model.generate(
                 **inputs,
                 max_new_tokens=96,
@@ -645,7 +674,9 @@ class LocalSLMEngine:
             return self._run_lfm(payload)
         if chosen == MODEL_HYBRID and self.lfm_ready and pil_image is None:
             return self._run_lfm(payload)
-        return self._run_qwen(payload, pil_image)
+        if self.qwen_ready:
+            return self._run_qwen(payload, pil_image)
+        return self._run_lfm(payload)
 
 
 def parse_qwen_verdict(raw: str) -> dict[str, Any]:
@@ -738,7 +769,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Private-Network", "true")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
         self.wfile.write(raw)
@@ -759,26 +790,43 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True})
 
     def do_GET(self) -> None:
+        assert ENGINE is not None
         if self.path == "/health":
-            assert ENGINE is not None
             self._send_json(
                 200,
                 {
                     "status": "ok",
                     "configuredModel": ENGINE.active_model,
                     "activeModel": ENGINE.active_model,
+                    "configVersion": ENGINE.config_version,
                     "backend": f"{ENGINE.device} (offline)",
                     "device": ENGINE.device,
                     "vision": ENGINE.vision_ready,
                     "lfmReady": ENGINE.lfm_ready,
+                    "qwenReady": ENGINE.qwen_ready,
                     "availableModels": ENGINE.available_models,
                     "cacheSize": 0,
                     "slmIds": {
                         MODEL_QWEN: "fd206df0-7899-47f6-9781-bd35c8898c87",
-                        MODEL_LFM: "071e25d4-d499-448a-af6e-f545adadaf14",
+                        MODEL_LFM: "c3d30a87-af6d-45fb-b522-f7373a30545d",
                     },
                 },
             )
+            return
+        if self.path == "/admin/diet":
+            self._send_json(200, {"diet": ENGINE.active_diet or {}, "configVersion": ENGINE.config_version})
+            return
+        self._send_json(404, {"error": "not_found"})
+
+    def do_PUT(self) -> None:
+        assert ENGINE is not None
+        if self.path == "/admin/diet":
+            body = self._read_json_body()
+            if body is None:
+                self._send_json(400, {"error": "invalid_json"})
+                return
+            saved = ENGINE.set_diet(body)
+            self._send_json(200, {"diet": saved, "configVersion": ENGINE.config_version})
             return
         self._send_json(404, {"error": "not_found"})
 
@@ -790,11 +838,12 @@ class Handler(BaseHTTPRequestHandler):
             if not ENGINE.select_model(model_id):
                 self._send_json(400, {"detail": f"Unknown model '{model_id}'. Available: {ENGINE.available_models}"})
                 return
-            self._send_json(200, {"ok": True, "activeModel": ENGINE.active_model})
+            self._send_json(200, {"ok": True, "activeModel": ENGINE.active_model, "configVersion": ENGINE.config_version})
             return
 
         if self.path == "/admin/cache/clear":
-            self._send_json(200, {"ok": True, "cacheSize": 0})
+            ENGINE.config_version += 1
+            self._send_json(200, {"ok": True, "cacheSize": 0, "configVersion": ENGINE.config_version})
             return
 
         if self.path != "/classify":
@@ -807,13 +856,14 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         payload, diet, policy = normalize_request(raw_payload)
+        effective_diet = diet if diet is not None else ENGINE.active_diet
         model_override = raw_payload.get("modelOverride")
         t0 = time.perf_counter()
         verdict, used_vision, model_used = ENGINE.classify(
             payload,
             model_override=model_override if isinstance(model_override, str) else None,
         )
-        verdict = apply_diet_or_policy(verdict, str(payload.get("author") or ""), diet, policy)
+        verdict = apply_diet_or_policy(verdict, str(payload.get("author") or ""), effective_diet, policy)
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 1)
         severity = max(0, min(100, int(verdict.get("severity", 0))))
         health_score = 100 - severity
@@ -843,6 +893,7 @@ class Handler(BaseHTTPRequestHandler):
                 "usedVision": used_vision,
                 "latencyMs": elapsed_ms,
                 "model": model_used,
+                "configVersion": ENGINE.config_version,
                 "verdict": {
                     "grade": grade,
                     "action": verdict["action"],
