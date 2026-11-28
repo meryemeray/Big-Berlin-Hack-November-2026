@@ -17,14 +17,19 @@ export default defineContentScript({
     if (!adapter) return;
 
     // Read the mode before the first scan so destroy mode never flashes a blocked post.
-    const guard = new FeedGuard(adapter, bridgeClassifier, await readBlockMode());
+    const initialMode = await readBlockMode().catch(() => 'blur' as const);
+    const guard = new FeedGuard(adapter, bridgeClassifier, initialMode);
     guard.start(ctx);
 
     // Switching modes in the popup applies to open tabs immediately.
-    const unwatch = blockModeSetting.watch((mode) => {
-      if (isBlockMode(mode)) guard.setMode(mode);
-    });
-    ctx.onInvalidated(unwatch);
+    try {
+      const unwatch = blockModeSetting.watch((mode) => {
+        if (isBlockMode(mode)) guard.setMode(mode);
+      });
+      ctx.onInvalidated(unwatch);
+    } catch {
+      // Storage unavailable; continue guarding with default mode.
+    }
 
     const onMessage = (
       message: unknown,

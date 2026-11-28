@@ -71,6 +71,16 @@ function toExtensionSignal(preloaded: PreloadedPost): PostSignal {
   };
 }
 
+const SPARSE_ALT_RE = /^(?:photo by|may be an image of|.*profile picture)/i;
+
+function hasMeaningfulSignal(signal: PostSignal): boolean {
+  if (signal.imageUrl) return true;
+  if (signal.caption.trim().length >= 8) return true;
+  if (signal.adLinkText?.trim()) return true;
+  const altJoined = signal.altText.join(' ').trim();
+  return altJoined.length >= 24 && !SPARSE_ALT_RE.test(altJoined);
+}
+
 /**
  * Owns all DOM enforcement for one tab: counts feed items as they appear, classifies
  * them via the local Distil Labs SLM when online (using Instagram preload tap + local
@@ -83,12 +93,13 @@ export class FeedGuard {
   private blockedCount = 0;
   private engine: 'slm' | 'demo' = 'demo';
   private modelName: string | undefined;
+  private ready = false;
   private readonly preloadIndex = new PreloadIndex();
   private readonly preloadedVerdicts = new Map<string, Verdict>();
   private readonly preclassifyQueue: PreloadedPost[] = [];
   private preclassifyRunning = false;
   private readonly decisionsByKey = new Map<string, Decision>();
-  private readonly decisionsByElement = new WeakMap<HTMLElement, Decision>();
+  private decisionsByElement = new WeakMap<HTMLElement, Decision>();
   private readonly entries = new WeakMap<HTMLElement, BlockedEntry>();
   private readonly overlays = new WeakMap<HTMLElement, BlockedOverlay>();
   private readonly blocked = new Set<HTMLElement>();
@@ -131,15 +142,21 @@ export class FeedGuard {
     });
 
     if (this.classifier.checkHealth) {
-      void this.classifier.checkHealth().then((health) => {
-        if (health.online) {
-          this.engine = 'slm';
-          this.modelName = health.model;
-          this.resetForLiveSlm();
-        }
-        this.scan();
-      });
+      void this.classifier
+        .checkHealth()
+        .catch(() => ({ online: false as const }))
+        .then((health) => {
+          this.ready = true;
+          if (health.online) {
+            this.engine = 'slm';
+            this.modelName = health.model;
+            this.resetForLiveSlm();
+            for (const post of this.preloadIndex.all()) this.enqueuePreclassify(post);
+          }
+          this.scan();
+        });
     } else {
+      this.ready = true;
       this.scan();
     }
   }
@@ -177,6 +194,7 @@ export class FeedGuard {
   private resetForLiveSlm(): void {
     for (const post of [...this.blocked]) this.unblock(post);
     this.decisionsByKey.clear();
+    this.decisionsByElement = new WeakMap();
     this.seenCount = 0;
     this.blockedCount = 0;
   }
@@ -217,6 +235,8 @@ export class FeedGuard {
   }
 
   private scan(): void {
+    if (!this.ready) return;
+
     for (const post of [...this.blocked]) {
       if (!post.isConnected) {
         this.blocked.delete(post);
@@ -271,16 +291,17 @@ export class FeedGuard {
       return;
     }
 
+    const signal = preloaded
+      ? toExtensionSignal(preloaded)
+      : this.adapter.extractSignal(post, location);
+    // Do not permanently mark skeleton/unhydrated DOM nodes as seen — wait for caption or media.
+    if (!preloaded && !hasMeaningfulSignal(signal)) return;
+
     const seq = ++this.seenCount;
     const decision: Decision = { seq, block: false, revealed: false };
     this.decisionsByElement.set(post, decision);
     if (key) this.decisionsByKey.set(key, decision);
     post.setAttribute(SEQ_ATTR, String(seq));
-
-    const signal = preloaded
-      ? toExtensionSignal(preloaded)
-      : this.adapter.extractSignal(post, location);
-    if (!signal.caption && signal.altText.length === 0 && !signal.imageUrl) return;
 
     // Instant 0ms path: verdict already computed during Instagram preload window.
     const precomputed = preloaded ? this.preloadedVerdicts.get(preloaded.signal.id) : undefined;
@@ -304,7 +325,11 @@ export class FeedGuard {
     if (!post.isConnected || decision.revealed) return;
     decision.verdict = verdict;
     decision.kind = kind;
-    if (verdict.action === 'blur' || verdict.action === 'skip') {
+    const shouldFlag =
+      verdict.action === 'blur' ||
+      verdict.action === 'skip' ||
+      (verdict.action === 'warn' && verdict.flags.length > 0);
+    if (shouldFlag) {
       decision.block = true;
       this.blockedCount++;
       this.applyBlockedVisual(post, decision, verdict, kind);
