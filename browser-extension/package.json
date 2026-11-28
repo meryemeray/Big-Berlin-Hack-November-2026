@@ -16,9 +16,10 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run test:e2e",
-    "postinstall": "wxt prepare",
+    "postinstall": "patch-package && wxt prepare",
     "test:e2e": "wxt build && playwright test",
-    "test:live": "wxt build && playwright test -c playwright.live.config.ts"
+    "test:live": "wxt build && playwright test -c playwright.live.config.ts",
+    "test:dev-reload": "node scripts/check-dev-reconnect.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -27,6 +28,7 @@
     "eslint": "^10.0.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.14.0",
+    "patch-package": "^8.0.1",
     "prettier": "^3.10.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",

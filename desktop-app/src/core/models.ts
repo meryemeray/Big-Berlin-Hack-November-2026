@@ -17,6 +17,8 @@ const TIER_LABELS: Record<ModelTier, string> = {
 /** Matches the bridge's registry ids (ml/experiments/nutriscore-v2/models/registry.yaml). */
 const FAMILY_LABELS: [RegExp, string][] = [
   [/qwen3\.5/i, 'Qwen3.5 0.8B'],
+  // The fine-tuned 350M run is on LFM2.5 (Distil Labs SLM e294f9f3, see nutriscore-v2/run-log.md).
+  [/distil-lfm2-350m/i, 'LFM2.5 350M'],
   [/lfm2-1\.2b/i, 'LFM2 1.2B'],
   [/lfm2/i, 'LFM2 350M'],
   [/qwen3/i, 'Qwen3 0.6B'],
