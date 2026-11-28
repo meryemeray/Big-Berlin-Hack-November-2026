@@ -134,7 +134,8 @@ export function postFromNode(
     .filter(Boolean)
     .join(' | ');
   const isAd = ad !== null;
-  const isPaidPartnership = media.is_paid_partnership === true || arr(media.sponsor_tags).length > 0;
+  const isPaidPartnership =
+    media.is_paid_partnership === true || arr(media.sponsor_tags).length > 0;
   const adLinkText = isAd ? str(media.link_text) : '';
   const audioTitle = audioTitleOf(media);
 
@@ -232,8 +233,9 @@ export function audioUrlFromDash(manifest: string): string | null {
 
 /** mediaPresentationDuration="PT1M3.5S" → 63.5 */
 export function durationFromDash(manifest: string): number | null {
-  const match =
-    /mediaPresentationDuration="PT(?:([\d.]+)H)?(?:([\d.]+)M)?(?:([\d.]+)S)?"/.exec(manifest);
+  const match = /mediaPresentationDuration="PT(?:([\d.]+)H)?(?:([\d.]+)M)?(?:([\d.]+)S)?"/.exec(
+    manifest,
+  );
   if (!match) return null;
   const [, h = '0', m = '0', s = '0'] = match;
   const seconds = Number(h) * 3600 + Number(m) * 60 + Number(s);
@@ -241,12 +243,15 @@ export function durationFromDash(manifest: string): number | null {
 }
 
 function decodeXmlEntities(text: string): string {
-  return text.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(amp|lt|gt|quot|apos));/gi, (entity, dec, hex, name) => {
-    const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : null;
-    if (code !== null) return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
-    const named: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-    return named[String(name).toLowerCase()] ?? entity;
-  });
+  return text.replace(
+    /&(?:#(\d+)|#x([0-9a-f]+)|(amp|lt|gt|quot|apos));/gi,
+    (entity, dec, hex, name) => {
+      const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : null;
+      if (code !== null) return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+      const named: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+      return named[String(name).toLowerCase()] ?? entity;
+    },
+  );
 }
 
 function mediaTypeOf(media: Json): MediaType {

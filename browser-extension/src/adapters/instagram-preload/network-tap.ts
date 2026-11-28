@@ -157,8 +157,7 @@ function tapFetch(emit: (posts: PreloadedPost[]) => void): void {
   window.fetch = function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
     const response = originalFetch.call(this, input, init);
     try {
-      const url =
-        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       if (GRAPHQL_URL_RE.test(url)) {
         response
           .then((r) => r.clone().text())

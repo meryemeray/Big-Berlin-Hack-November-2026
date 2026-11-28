@@ -94,7 +94,7 @@ export class PreloadIndex {
 export function postCodeFromArticle(article: Element): string | null {
   for (const link of article.querySelectorAll('a[href*="/p/"], a[href*="/reel/"]')) {
     const match = /\/(?:p|reel)\/([A-Za-z0-9_-]+)/.exec(link.getAttribute('href') ?? '');
-    if (match) return match[1];
+    if (match?.[1]) return match[1];
   }
   return null;
 }

@@ -10,25 +10,25 @@ It never changes, blocks or delays a request.
 
 ## How Instagram loads the feed (measured Nov 28, 2026)
 
-| Step | What happens |
-|---|---|
-| Page load | First **4 posts** are embedded in the HTML as `<script type="application/json" data-sjs>` blocks. No post markup is sent; Instagram's JS draws the posts from this data. |
-| Shortly after load | Next **10 posts** are fetched with `POST /graphql/query` (`PolarisFeedRootPaginationCachedQuery`), without any scrolling. |
-| While scrolling | Each further page of 10 is requested before you reach the end. Instagram's server took 5–11 s per page. |
-| On screen | Only ~8 posts exist in the page at once. Posts far off screen are removed and **rebuilt as new elements** when you scroll back. |
+| Step               | What happens                                                                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Page load          | First **4 posts** are embedded in the HTML as `<script type="application/json" data-sjs>` blocks. No post markup is sent; Instagram's JS draws the posts from this data. |
+| Shortly after load | Next **10 posts** are fetched with `POST /graphql/query` (`PolarisFeedRootPaginationCachedQuery`), without any scrolling.                                                |
+| While scrolling    | Each further page of 10 is requested before you reach the end. Instagram's server took 5–11 s per page.                                                                  |
+| On screen          | Only ~8 posts exist in the page at once. Posts far off screen are removed and **rebuilt as new elements** when you scroll back.                                          |
 
 Data arrives **1–11 s before** the post appears when scrolling normally, and only
 **~0.1–0.5 s before** when you scroll faster than Instagram can load.
 
 ## Files
 
-| File | Runs in | Purpose |
-|---|---|---|
+| File             | Runs in                                    | Purpose                                                                                                                 |
+| ---------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | `network-tap.ts` | page (`"world": "MAIN"`, `document_start`) | Reads the inline HTML blocks and `/graphql/query` responses (XHR, fetch as fallback), sends posts to the content script |
-| `client.ts` | extension content script | `subscribePreloadedPosts()` receives posts; `PreloadIndex` finds the post for a feed `<article>` |
-| `parse.ts` | both | Instagram JSON → `PreloadedPost` (pure functions) |
-| `types.ts` | both | `PostSignal`, `PreloadedPost` |
-| `events.ts` | both | Names of the two DOM events between page and content script |
+| `client.ts`      | extension content script                   | `subscribePreloadedPosts()` receives posts; `PreloadIndex` finds the post for a feed `<article>`                        |
+| `parse.ts`       | both                                       | Instagram JSON → `PreloadedPost` (pure functions)                                                                       |
+| `types.ts`       | both                                       | `PostSignal`, `PreloadedPost`                                                                                           |
+| `events.ts`      | both                                       | Names of the two DOM events between page and content script                                                             |
 
 No Chrome APIs are used, so the module works with any build setup.
 
@@ -105,7 +105,8 @@ One `PostSignal` per post (example with made-up data):
 Ads also carry `adLinkText` (e.g. `"Sign up"`, `"Learn more"`), and Reels carry `audioTitle`.
 
 **For the training data (WP 1):** make the examples look like this.
-- `altText` holds only object labels such as *"May be an image of text."* — **never the text
+
+- `altText` holds only object labels such as _"May be an image of text."_ — **never the text
   written inside the image**. In 18 descriptions checked, none contained it.
 - Reels have **no `altText`**, and some posts have **no caption** either (2 of 15 seen), so
   `author`, `hashtags` and `audioTitle` may be all there is.
@@ -115,12 +116,12 @@ Ads also carry `adLinkText` (e.g. `"Sign up"`, `"Learn more"`), and Reels carry 
 
 Each `PreloadedPost` also has `media`: one entry per image or video, one per carousel slide.
 
-| Field | What it is | Measured |
-|---|---|---|
-| `imageUrl` (+ width, height) | The image, or a video's cover frame, at the smallest size ≥ 640 px wide (`IMAGE_TARGET_WIDTH` in `parse.ts`) | 29–100 KB |
-| `audioUrl` | Videos: **audio-only track** (AAC in MP4) — the input for speech recognition | 46–119 KB for 6–13 s |
-| `videoUrl` | Videos: full MP4 with sound, for when there's no audio-only track | — |
-| `durationSec`, `hasAudio` | Video length; `false` when Instagram marks it silent (skip transcription) | — |
+| Field                        | What it is                                                                                                   | Measured             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------- |
+| `imageUrl` (+ width, height) | The image, or a video's cover frame, at the smallest size ≥ 640 px wide (`IMAGE_TARGET_WIDTH` in `parse.ts`) | 29–100 KB            |
+| `audioUrl`                   | Videos: **audio-only track** (AAC in MP4) — the input for speech recognition                                 | 46–119 KB for 6–13 s |
+| `videoUrl`                   | Videos: full MP4 with sound, for when there's no audio-only track                                            | —                    |
+| `durationSec`, `hasAudio`    | Video length; `false` when Instagram marks it silent (skip transcription)                                    | —                    |
 
 The links are signed Instagram CDN URLs: they stay valid for days and **need no login
 cookies**, so the local model server can download them itself. The extension only has to send
@@ -152,10 +153,10 @@ labels as an upgrade that may arrive after the post is already on screen.
 
 ## Tests
 
-Parser tests on synthetic data, from the repo root:
+Parser tests on synthetic data run as part of the `browser-extension` Vitest suite:
 
 ```bash
-npx esbuild extension/adapters/instagram-preload/parse.test.ts --bundle --platform=node --format=esm --outfile=/tmp/ig-parse.test.mjs && node --test /tmp/ig-parse.test.mjs
+cd browser-extension && npm test
 ```
 
 Checked live on a logged-in feed (Nov 28, 2026), with the tap added to an already-loaded

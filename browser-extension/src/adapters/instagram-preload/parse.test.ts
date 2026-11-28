@@ -1,10 +1,9 @@
 /**
  * Parser tests on synthetic data shaped like Instagram's (no real posts).
- * Run from the repo root:
- *   npx esbuild extension/adapters/instagram-preload/parse.test.ts --bundle --platform=node --format=esm --outfile=/tmp/ig-parse.test.mjs && node --test /tmp/ig-parse.test.mjs
+ * Runs with `npm test` inside `browser-extension/`.
  */
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   FEED_KEY,
   audioUrlFromDash,
@@ -16,7 +15,8 @@ import {
 } from './parse';
 
 const CDN = 'https://scontent-ber1-1.cdninstagram.com/v/t51.1-15';
-const imgUrl = (file: string, size: number) => `${CDN}/${file}?stp=dst-jpg_e35_p${size}x${size}&oe=6B10B709`;
+const imgUrl = (file: string, size: number) =>
+  `${CDN}/${file}?stp=dst-jpg_e35_p${size}x${size}&oe=6B10B709`;
 const img = (file: string) => ({
   candidates: [
     { url: imgUrl(file, 1080), width: 1080, height: 1350 },
@@ -25,7 +25,8 @@ const img = (file: string) => ({
   ],
 });
 
-const AUDIO_URL = 'https://scontent-ber1-1.cdninstagram.com/o1/v/t2/f2/m69/audio_123.mp4?efg=x&_nc_ht=y&oh=z';
+const AUDIO_URL =
+  'https://scontent-ber1-1.cdninstagram.com/o1/v/t2/f2/m69/audio_123.mp4?efg=x&_nc_ht=y&oh=z';
 const dashManifest = (audioBaseUrl: string) =>
   `<?xml version="1.0" encoding="UTF-8"?><MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT1M3.5S">` +
   `<Period id="0"><AdaptationSet id="0" contentType="video"><Representation id="1v" mimeType="video/mp4" width="360">` +
@@ -65,7 +66,9 @@ const adNode = {
         accessibility_caption: null,
         link_text: 'Learn more',
         image_versions2: img('444_555_666_n.jpg'),
-        video_versions: [{ url: 'https://scontent.cdninstagram.com/v/ad_video.mp4?x=1', width: 720 }],
+        video_versions: [
+          { url: 'https://scontent.cdninstagram.com/v/ad_video.mp4?x=1', width: 720 },
+        ],
         video_duration: 13.4,
         has_audio: true,
       },
@@ -103,7 +106,11 @@ const carouselNode = {
     accessibility_caption: 'Photo by carol. May be an image of flowers.',
     is_paid_partnership: true,
     carousel_media: [
-      { media_type: 1, accessibility_caption: 'May be an image of a cake.', image_versions2: img('1_2_3_n.jpg') },
+      {
+        media_type: 1,
+        accessibility_caption: 'May be an image of a cake.',
+        image_versions2: img('1_2_3_n.jpg'),
+      },
       {
         media_type: 2,
         accessibility_caption: '',
@@ -141,7 +148,9 @@ const inlineBlock = {
                   {
                     __bbox: {
                       complete: true,
-                      result: { data: connection([photoNode, adNode, suggestedReelNode, noMediaNode]) },
+                      result: {
+                        data: connection([photoNode, adNode, suggestedReelNode, noMediaNode]),
+                      },
                     },
                   },
                 ],
@@ -165,6 +174,7 @@ test('reads posts nested inside an inline HTML block and skips nodes without med
 
 test('normal post: caption, alt text, author, deduplicated hashtags, media keys', () => {
   const [photo] = postsFromJson(inlineBlock, 'inline-html');
+  assert.ok(photo);
   assert.equal(photo.signal.author, 'alice');
   assert.equal(photo.signal.caption, photoNode.media.caption.text);
   assert.equal(photo.signal.altText, photoNode.media.accessibility_caption);
@@ -177,6 +187,7 @@ test('normal post: caption, alt text, author, deduplicated hashtags, media keys'
 
 test('ad: marked sponsored, keeps call-to-action text', () => {
   const ad = postsFromJson(inlineBlock, 'inline-html')[1];
+  assert.ok(ad);
   assert.equal(ad.signal.isAd, true);
   assert.equal(ad.signal.isSponsored, true);
   assert.equal(ad.signal.adLinkText, 'Learn more');
@@ -187,6 +198,7 @@ test('ad: marked sponsored, keeps call-to-action text', () => {
 
 test('suggested reel: no caption or alt text, keeps audio title', () => {
   const reel = postsFromJson(inlineBlock, 'inline-html')[2];
+  assert.ok(reel);
   assert.equal(reel.signal.isSuggested, true);
   assert.equal(reel.signal.mediaType, 'reel');
   assert.equal(reel.signal.caption, '');
@@ -197,6 +209,7 @@ test('suggested reel: no caption or alt text, keeps audio title', () => {
 
 test('carousel: joins every image description, collects every image, paid partnership', () => {
   const [caro] = postsFromJson(connection([carouselNode]), 'xhr');
+  assert.ok(caro);
   assert.equal(
     caro.signal.altText,
     'Photo by carol. May be an image of flowers. | May be an image of a cake.',
@@ -226,15 +239,23 @@ test('non-feed responses return nothing', () => {
 
 test('media: photo picks the smallest image at least 640 px wide', () => {
   const [photo] = postsFromJson(inlineBlock, 'inline-html');
+  assert.ok(photo);
   assert.deepEqual(photo.media, [
-    { kind: 'image', imageUrl: imgUrl('111_222_333_n.jpg', 640), imageWidth: 640, imageHeight: 800 },
+    {
+      kind: 'image',
+      imageUrl: imgUrl('111_222_333_n.jpg', 640),
+      imageWidth: 640,
+      imageHeight: 800,
+    },
   ]);
 });
 
 test('media: reel gets cover image, decoded audio-only link and duration; non-CDN video link dropped', () => {
   const reel = postsFromJson(inlineBlock, 'inline-html')[2];
+  assert.ok(reel);
   assert.equal(reel.media.length, 1);
   const [video] = reel.media;
+  assert.ok(video);
   assert.equal(video.kind, 'video');
   assert.equal(video.imageUrl, imgUrl('777_888_999_n.jpg', 640));
   assert.equal(video.audioUrl, AUDIO_URL); // &amp; decoded back to &
@@ -245,14 +266,18 @@ test('media: reel gets cover image, decoded audio-only link and duration; non-CD
 
 test('media: video ad without a manifest keeps the MP4 link and video_duration', () => {
   const ad = postsFromJson(inlineBlock, 'inline-html')[1];
-  assert.equal(ad.media[0].kind, 'video');
-  assert.equal(ad.media[0].videoUrl, 'https://scontent.cdninstagram.com/v/ad_video.mp4?x=1');
-  assert.equal(ad.media[0].durationSec, 13.4);
-  assert.equal('audioUrl' in ad.media[0], false);
+  assert.ok(ad);
+  const [firstMedia] = ad.media;
+  assert.ok(firstMedia);
+  assert.equal(firstMedia.kind, 'video');
+  assert.equal(firstMedia.videoUrl, 'https://scontent.cdninstagram.com/v/ad_video.mp4?x=1');
+  assert.equal(firstMedia.durationSec, 13.4);
+  assert.equal('audioUrl' in firstMedia, false);
 });
 
 test('media: carousel lists one item per slide, mixing images and videos', () => {
   const [caro] = postsFromJson(connection([carouselNode]), 'xhr');
+  assert.ok(caro);
   assert.deepEqual(
     caro.media.map((m) => [m.kind, m.audioUrl ?? null, m.hasAudio ?? null]),
     [
@@ -277,7 +302,9 @@ test('dash helpers: audio link only from Instagram CDN over https, duration pars
 
 test('mediaKeyFromUrl', () => {
   assert.equal(
-    mediaKeyFromUrl('https://scontent-dus1-1.cdninstagram.com/v/t51.82787-15/930975891_18115980710602785_7772549644853923041_n.jpg?stp=dst-jpg_e35_tt6&x=1'),
+    mediaKeyFromUrl(
+      'https://scontent-dus1-1.cdninstagram.com/v/t51.82787-15/930975891_18115980710602785_7772549644853923041_n.jpg?stp=dst-jpg_e35_tt6&x=1',
+    ),
     '930975891_18115980710602785_7772549644853923041_n.jpg',
   );
   assert.equal(mediaKeyFromUrl('blob:https://www.instagram.com/abc'), null);
