@@ -7,11 +7,14 @@ import {
   toAppAction,
 } from '../../core/categories.ts';
 import {
-  addTrustedAccount,
+  addTopic,
   applyPreset,
-  removeTrustedAccount,
+  removeTopic,
+  setAlwaysShowFollowing,
   setRule,
   setSensitivity,
+  setTopicAction,
+  type TopicAction,
 } from '../../core/settings.ts';
 import { helpLink, sectionHead, segmented } from '../components.ts';
 import { h, uid } from '../dom.ts';
@@ -82,35 +85,50 @@ export function createFiltersView(state: SettingsState, navigate: Navigate): Vie
     onChange: (level) => void state.update({ diet: setSensitivity(state.current.diet, level) }),
   });
 
-  // ---- Trusted accounts -----------------------------------------------------
-  const accountInput = h('input', {
+  // ---- People you follow ----------------------------------------------------
+  const following = segmented({
+    label: 'Always show posts from people I follow',
+    options: [
+      { value: 'on', label: 'On' },
+      { value: 'off', label: 'Off' },
+    ],
+    onChange: (value) =>
+      void state.update({ diet: setAlwaysShowFollowing(state.current.diet, value === 'on') }),
+  });
+
+  // ---- Your topics ----------------------------------------------------------
+  const TOPIC_OPTIONS = ACTION_OPTIONS.filter(
+    (option): option is (typeof ACTION_OPTIONS)[number] & { action: TopicAction } =>
+      option.action !== 'allow',
+  ).map(({ action, label }) => ({ value: action, label }));
+  const topicInput = h('input', {
     class: 'input',
     type: 'text',
-    placeholder: '@handle or LinkedIn name',
-    'aria-label': 'Account to trust',
-    maxlength: 80,
+    placeholder: 'e.g. cat, crypto, climate change',
+    'aria-label': 'Topic to hide',
+    maxlength: 60,
     autocomplete: 'off',
     spellcheck: 'false',
   });
-  const accountError = h('p', { class: 'field-error', role: 'alert' });
-  const accountForm = h(
+  const topicError = h('p', { class: 'field-error', role: 'alert' });
+  const topicForm = h(
     'form',
     { class: 'inline-form' },
-    accountInput,
+    topicInput,
     h('button', { class: 'button', type: 'submit' }, icon('plus'), 'Add'),
   );
-  accountForm.addEventListener('submit', (event) => {
+  topicForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    const result = addTrustedAccount(state.current.diet, accountInput.value);
+    const result = addTopic(state.current.diet, topicInput.value);
     if (!result.ok) {
-      accountError.textContent = result.error;
+      topicError.textContent = result.error;
       return;
     }
-    accountError.textContent = '';
-    accountInput.value = '';
+    topicError.textContent = '';
+    topicInput.value = '';
     void state.update({ diet: result.diet });
   });
-  const accountList = h('ul', { class: 'chips', 'aria-label': 'Trusted accounts' });
+  const topicList = h('div', { class: 'topic-list', 'aria-label': 'Your topics', role: 'list' });
 
   const el = h(
     'section',
@@ -168,8 +186,39 @@ export function createFiltersView(state: SettingsState, navigate: Navigate): Vie
     h(
       'section',
       { class: 'section' },
-      sectionHead('Trusted accounts', 'Posts from these accounts are always shown.'),
-      h('div', { class: 'group', 'data-glass': true }, accountForm, accountError, accountList),
+      sectionHead(
+        'People you follow',
+        'Their own posts skip the categories above. Your topics below still apply.',
+      ),
+      h(
+        'div',
+        { class: 'group', 'data-glass': true },
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'div',
+            { class: 'row-text' },
+            h('div', { class: 'row-title' }, 'Always show posts from people I follow'),
+            h(
+              'div',
+              { class: 'row-desc' },
+              'Instagram: accounts you follow. LinkedIn: your 1st-degree connections. ',
+              'Ads and suggested posts are always checked.',
+            ),
+          ),
+          following.el,
+        ),
+      ),
+    ),
+    h(
+      'section',
+      { class: 'section' },
+      sectionHead(
+        'Your topics',
+        'Anything else you don’t want to see. Found in captions, hashtags, image descriptions and what’s said in Reels.',
+      ),
+      h('div', { class: 'group', 'data-glass': true }, topicForm, topicError, topicList),
     ),
   );
 
@@ -185,24 +234,39 @@ export function createFiltersView(state: SettingsState, navigate: Navigate): Vie
     sensitivityHint.textContent =
       SENSITIVITY_OPTIONS.find((o) => o.level === diet.minSeverityToEnforce)?.hint ?? '';
 
-    accountList.replaceChildren(
-      ...(diet.allowlistedAuthors.length
-        ? diet.allowlistedAuthors.map((account) => trustedChip(account))
-        : [h('li', { class: 'chips-empty' }, 'No trusted accounts yet.')]),
+    following.set(diet.alwaysShowFollowing ? 'on' : 'off');
+    topicList.replaceChildren(
+      ...(diet.customTopics.length
+        ? diet.customTopics.map(({ term, action }) => topicRow(term, action))
+        : [h('p', { class: 'chips-empty' }, 'No topics yet. Try “cat”.')]),
     );
   });
 
-  function trustedChip(account: string): HTMLElement {
+  function topicRow(term: string, action: TopicAction): HTMLElement {
+    const control = segmented({
+      label: `${term}: what to do`,
+      options: TOPIC_OPTIONS,
+      className: 'actions',
+      onChange: (next) =>
+        void state.update({ diet: setTopicAction(state.current.diet, term, next) }),
+    });
+    control.set(action);
     const remove = h(
       'button',
-      { type: 'button', class: 'chip-remove', 'aria-label': `Stop trusting ${account}` },
+      { type: 'button', class: 'chip-remove', 'aria-label': `Remove topic ${term}` },
       icon('close'),
     );
     remove.addEventListener('click', () => {
-      void state.update({ diet: removeTrustedAccount(state.current.diet, account) });
-      accountInput.focus();
+      void state.update({ diet: removeTopic(state.current.diet, term) });
+      topicInput.focus();
     });
-    return h('li', { class: 'chip' }, h('span', {}, account), remove);
+    return h(
+      'div',
+      { class: 'row topic-row', role: 'listitem', 'data-topic': term },
+      h('div', { class: 'row-text' }, h('div', { class: 'row-title' }, term)),
+      control.el,
+      remove,
+    );
   }
 
   return { id: 'filters', title: 'Content filters', icon: 'shield', el };

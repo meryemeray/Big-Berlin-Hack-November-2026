@@ -32,8 +32,12 @@ const GLOSSARY: [term: string, meaning: string][] = [
     'The model rates every match as mild, moderate or severe. High acts on mild cases too, Low only on severe ones.',
   ],
   [
-    'Trusted accounts',
-    'Posts from these accounts are always shown, whatever your filters say. Use an Instagram handle or a LinkedIn name.',
+    'People you follow',
+    'When on, posts from accounts you follow on Instagram and your 1st-degree connections on LinkedIn skip the categories. Ads and suggested posts are always checked.',
+  ],
+  [
+    'Your topics',
+    'Words you don’t want to see, like “cat”. They’re found in captions, hashtags (#catsofinstagram), Instagram’s image descriptions and what’s said in Reels, and apply to everyone, people you follow included. Posts with none of these words, like a cat video with only music, aren’t caught yet.',
   ],
   ['Grade', 'A Nutri-Score for the post, like on food labels: A is healthy, E is harmful.'],
   [
@@ -206,7 +210,7 @@ export function createHelpView(navigate: Navigate): View {
         h(
           'p',
           { class: 'prose' },
-          'Posts, filters and trusted accounts stay on this computer. The model runs locally, and the app only talks to addresses on this device. Your settings are saved in a file in NutriGuard’s app data folder.',
+          'Posts, filters and your topics stay on this computer. The model runs locally, and the app only talks to addresses on this device. Your settings are saved in a file in NutriGuard’s app data folder, and the local model keeps a copy so the browser extension can use them.',
         ),
       ),
     ),
