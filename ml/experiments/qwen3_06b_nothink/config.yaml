@@ -1,0 +1,14 @@
+# Experiment 2: Qwen3-0.6B (No-Think) Multilingual & Slang Variant
+project: nutriguard-qwen3-0.6b-nothink
+student_model: Qwen3-0.6B
+task: classification
+disable_thinking: true
+train_file: ../../distil-content-guard/data/distil_upload/train.jsonl
+val_file: ../../distil-content-guard/data/distil_upload/test.jsonl
+job_description: ../../distil-content-guard/job_description.json
+epochs: 4
+quantization: Q4_K_M
+hypothesis: >
+  Tests whether Qwen3-0.6B outperforms LFM2-350M on German/Denglish Berlin posts,
+  obfuscated scam slang, and nuanced meta-mention hard negatives when thinking tokens
+  are strictly disabled.

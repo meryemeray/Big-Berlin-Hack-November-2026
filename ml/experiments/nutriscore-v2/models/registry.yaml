@@ -1,0 +1,69 @@
+# Local Inference Registry — Hot-swappable across all parallel post-training experiments
+default_model: heuristic-dev
+
+models:
+  heuristic-dev:
+    backend: heuristic
+    tier: heuristic
+    description: "Zero-latency offline deterministic baseline (unblocks extension & UI during training)"
+    offline: true
+
+  base-lfm2-350m:
+    backend: ollama
+    ollama_model: "hf.co/LiquidAI/LFM2-350M-GGUF:Q4_K_M"
+    tier: base_slm
+    think: false
+    max_tokens: 48
+    temperature: 0.0
+    description: "Untuned LFM2-350M baseline for Distil Labs comparison"
+    offline: true
+
+  base-qwen3-0.6b:
+    backend: ollama
+    ollama_model: "qwen3:0.6b"
+    tier: base_slm
+    think: false
+    max_tokens: 48
+    temperature: 0.0
+    description: "Untuned Qwen3-0.6B (think disabled) baseline"
+    offline: true
+
+  distil-lfm2-350m-v1:
+    backend: ollama
+    ollama_model: "nutriguard-lfm2-350m-v1"
+    tier: distil_slm
+    think: false
+    max_tokens: 48
+    temperature: 0.0
+    description: "Distil Labs Run 1 — LFM2-350M compact Nutri-Score perception"
+    offline: true
+
+  distil-qwen3-0.6b-v1:
+    backend: ollama
+    ollama_model: "nutriguard-qwen3-0.6b-v1"
+    tier: distil_slm
+    think: false
+    max_tokens: 48
+    temperature: 0.0
+    description: "Distil Labs Run 2 — Qwen3-0.6B no-think multilingual & schema ablation"
+    offline: true
+
+  distil-lfm2-1.2b-diet:
+    backend: ollama
+    ollama_model: "nutriguard-lfm2-1.2b-diet"
+    tier: distil_slm
+    think: false
+    max_tokens: 64
+    temperature: 0.0
+    description: "Distil Labs Run 3 — Policy-conditioned custom user-diet SLM"
+    offline: true
+
+  distil-qwen3-0.6b-multisurface:
+    backend: ollama
+    ollama_model: "nutriguard-qwen3-0.6b-multisurface"
+    tier: distil_slm
+    think: false
+    max_tokens: 48
+    temperature: 0.0
+    description: "Distil Labs Run 4 — Multi-surface (IG + LinkedIn + Checkout + ToS clauses)"
+    offline: true

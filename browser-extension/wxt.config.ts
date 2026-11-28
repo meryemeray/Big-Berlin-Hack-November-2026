@@ -12,7 +12,8 @@ export default defineConfig({
   manifest: {
     name: 'NutriGuard',
     description: 'On-device content guard for Instagram and LinkedIn feeds.',
-    // No permissions needed: the popup talks to our own content script via tabs.sendMessage.
-    permissions: [],
+    // Only `storage`, for the blur/destroy setting. The popup talks to our own content
+    // script via tabs.sendMessage, which needs no permission.
+    permissions: ['storage'],
   },
 });

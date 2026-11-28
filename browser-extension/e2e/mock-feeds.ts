@@ -10,7 +10,10 @@ import type { BrowserContext } from '@playwright/test';
 export function instagramPost(i: number): string {
   return `
 <article style="margin:20px auto;width:470px;border:1px solid #dbdbdb;background:#fff">
-  <header style="padding:10px;font:600 14px system-ui"><a href="/user${i}/">user${i}</a></header>
+  <header style="display:flex;align-items:center;gap:8px;padding:10px;font:600 14px system-ui">
+    <img class="avatar" alt="user${i} profile picture" style="width:32px;height:32px;border-radius:50%;background:#ccc">
+    <a href="/user${i}/">user${i}</a>
+  </header>
   <img alt="Photo ${i}: text that says GUARANTEED PROFIT"
        style="display:block;width:470px;height:420px;background:hsl(${i * 55} 70% 60%)">
   <a href="/p/post${i}/" style="display:block;padding:4px 10px;font:12px system-ui">1 day ago</a>
@@ -24,11 +27,19 @@ const instagramPlaceholder = '<article style="height:0;overflow:hidden"></articl
 function instagramReel(i: number): string {
   return `
 <div class="reel-slot" style="height:100vh;display:flex;justify-content:center;align-items:center">
-  <div class="reel"><div>
+  <div class="reel" style="display:flex;align-items:flex-end;gap:12px"><div>
     <video muted playsinline style="display:block;width:360px;height:640px;background:hsl(${i * 70} 70% 45%)"></video>
-  </div><span>reel ${i}</span></div>
+  </div>
+  <button class="like" aria-label="Like" onclick="this.dataset.clicked = 'true'"
+          style="width:40px;height:40px;margin-bottom:80px;border-radius:50%">♥</button>
+  <span>reel ${i}</span></div>
 </div>`;
 }
+
+/** Instagram's next-reel button lives outside the reels, fixed to the right edge. */
+const instagramReelNav = `
+<button id="next-reel" aria-label="Next" onclick="this.dataset.clicked = 'true'"
+        style="position:fixed;z-index:10;right:24px;top:50%;width:40px;height:40px;border-radius:50%">↓</button>`;
 
 /** Current LinkedIn markup: hashed classes, componentkey ids, display:contents wrappers. */
 export function linkedinCard(i: number, height = 320): string {
@@ -74,7 +85,7 @@ export async function routeMockFeeds(context: BrowserContext): Promise<void> {
     if (pathname.startsWith('/reels/')) {
       return route.fulfill({
         contentType: 'text/html',
-        body: page(range(7).map(instagramReel).join(''), '#000'),
+        body: page(instagramReelNav + range(7).map(instagramReel).join(''), '#000'),
       });
     }
     const posts = range(7).map(instagramPost);

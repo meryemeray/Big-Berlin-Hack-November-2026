@@ -1,0 +1,127 @@
+[
+  {
+    "domain": "instagram.com",
+    "displayName": "Instagram",
+    "policyGrade": "C",
+    "observedGrade": "D",
+    "effectiveGrade": "D",
+    "pillars": {
+      "dataPrivacy": 34,
+      "aiTrainingTransparency": 42,
+      "darkPatternResistance": 38,
+      "algorithmicWellbeing": 29,
+      "userControlAndExit": 51
+    },
+    "decisionChecks": {
+      "trains_ai_on_user_data": 0.91,
+      "sells_or_shares_ad_profiles": 0.94,
+      "algorithmic_engagement_maximization": 0.96,
+      "difficult_chronological_opt_out": 0.88,
+      "minor_body_image_risk": 0.86
+    },
+    "quotes": [
+      {
+        "pillar": "ai_training",
+        "quote": "We use public posts, photos, and captions from adult accounts to develop and improve generative AI models unless users submit a regional objection form.",
+        "sourceUrl": "https://privacycenter.instagram.com/policy",
+        "severity": "high"
+      },
+      {
+        "pillar": "algorithmic_addiction",
+        "quote": "Feed and Reels ranking prioritizes predicted watch time, shares, and engagement signals over chronological order by default.",
+        "sourceUrl": "https://transparency.meta.com/",
+        "severity": "high"
+      }
+    ],
+    "tavilyStats": { "mappedUrls": 14, "extractedDocs": 4, "newsIncidents": 5 },
+    "observedBreakdown": {
+      "totalEvents": 84210,
+      "gradeDistribution": { "A": 26105, "B": 18526, "C": 16842, "D": 13474, "E": 9263 },
+      "topFlags": [
+        { "flag": "ed_body_trigger", "share": 0.14 },
+        { "flag": "dark_pattern_urgency", "share": 0.12 },
+        { "flag": "scam_fomo", "share": 0.09 }
+      ]
+    },
+    "scannedAt": "2026-11-28T15:00:00Z",
+    "source": "local_seed"
+  },
+  {
+    "domain": "linkedin.com",
+    "displayName": "LinkedIn",
+    "policyGrade": "C",
+    "observedGrade": "C",
+    "effectiveGrade": "C",
+    "pillars": {
+      "dataPrivacy": 52,
+      "aiTrainingTransparency": 46,
+      "darkPatternResistance": 55,
+      "algorithmicWellbeing": 58,
+      "userControlAndExit": 64
+    },
+    "decisionChecks": {
+      "trains_ai_on_user_data": 0.84,
+      "sells_or_shares_ad_profiles": 0.78,
+      "algorithmic_engagement_maximization": 0.81,
+      "difficult_chronological_opt_out": 0.67,
+      "minor_body_image_risk": 0.12
+    },
+    "quotes": [
+      {
+        "pillar": "ai_training",
+        "quote": "Profile details and public posts may be used to train content-generating AI models where permitted, subject to account-level data privacy opt-out.",
+        "sourceUrl": "https://www.linkedin.com/legal/privacy-policy",
+        "severity": "medium"
+      }
+    ],
+    "tavilyStats": { "mappedUrls": 12, "extractedDocs": 4, "newsIncidents": 3 },
+    "observedBreakdown": {
+      "totalEvents": 49120,
+      "gradeDistribution": { "A": 18665, "B": 13262, "C": 8842, "D": 5403, "E": 2948 },
+      "topFlags": [
+        { "flag": "emotional_doom_manip", "share": 0.11 },
+        { "flag": "scam_fomo", "share": 0.08 },
+        { "flag": "political_outrage_bait", "share": 0.06 }
+      ]
+    },
+    "scannedAt": "2026-11-28T15:00:00Z",
+    "source": "local_seed"
+  },
+  {
+    "domain": "wikipedia.org",
+    "displayName": "Wikipedia",
+    "policyGrade": "A",
+    "observedGrade": "A",
+    "effectiveGrade": "A",
+    "pillars": {
+      "dataPrivacy": 96,
+      "aiTrainingTransparency": 94,
+      "darkPatternResistance": 95,
+      "algorithmicWellbeing": 98,
+      "userControlAndExit": 97
+    },
+    "decisionChecks": {
+      "trains_ai_on_user_data": 0.05,
+      "sells_or_shares_ad_profiles": 0.02,
+      "algorithmic_engagement_maximization": 0.03,
+      "difficult_chronological_opt_out": 0.02,
+      "minor_body_image_risk": 0.02
+    },
+    "quotes": [
+      {
+        "pillar": "data_privacy",
+        "quote": "We do not sell or rent your nonpublic personal information, nor do we serve third-party behavioral advertisements.",
+        "sourceUrl": "https://foundation.wikimedia.org/wiki/Policy:Privacy_policy",
+        "severity": "low"
+      }
+    ],
+    "tavilyStats": { "mappedUrls": 9, "extractedDocs": 3, "newsIncidents": 0 },
+    "observedBreakdown": {
+      "totalEvents": 18400,
+      "gradeDistribution": { "A": 17664, "B": 552, "C": 147, "D": 28, "E": 9 },
+      "topFlags": []
+    },
+    "scannedAt": "2026-11-28T15:00:00Z",
+    "source": "local_seed"
+  }
+]

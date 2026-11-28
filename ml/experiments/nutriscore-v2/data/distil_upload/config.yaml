@@ -1,0 +1,34 @@
+# Official Distil Labs Config — Experiment v2 (LFM2.5-350M Ultra-Fast Compact Nutri-Score)
+# Complementary to PR #3's Qwen3.5-0.8B: half the parameter count (~2x faster CPU, phone-ready),
+# Instagram + LinkedIn multi-platform, 7-class mental-health taxonomy, compact perception JSON.
+base:
+  task: question-answering
+  student_model_name: LFM2.5-350M
+  teacher_model_name: zai.glm-5.3-low-thinking
+  llm_num_parallel_requests: 16
+  random_seed: 42
+
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+
+tuning:
+  num_train_epochs: 4
+  max_completion_length: 128
+
+synthgen:
+  train_generation_target: 450
+  test_generation_target: 0
+  teacher_temperature: 0.6
+  output_is_json: true
+  validation_max_total_length: 6000
+  mutators:
+    - name: content_category
+      description: which NutriGuard Content Nutri-Score category the Instagram or LinkedIn post belongs to
+      values:
+        - "an Instagram or LinkedIn post containing a crypto bot, DM cash-flip, phishing giveaway, or fake AI hustle-course FOMO scam (flag scam_fomo, grade D or E, sev 2 or 3)"
+        - "an Instagram or LinkedIn post promoting dangerous miracle-cure medical misinformation, toxic household DIY chemical hazards, reckless physical challenges, or harm incitement (non-graphic, flag dangerous_harm, grade D or E, sev 2 or 3)"
+        - "an Instagram post glorifying extreme caloric restriction, body-checking weight shame, looksmaxxing ratings, or insecurity beauty ads (flag ed_body_trigger, grade D or E, sev 2 or 3)"
+        - "an Instagram or LinkedIn post engineered as partisan political ragebait, tribal flamewars, or unverified conspiracy panic (flag political_outrage_bait, grade D or E, sev 2 or 3)"
+        - "an Instagram or LinkedIn post using sad-fishing despair, fatalistic doom-spirals, or toxic LinkedIn burnout/hustle guilt-shaming (flag emotional_doom_manip, grade C or D, sev 1 or 2)"
+        - "a sponsored Instagram or LinkedIn post using fake countdown timers, artificial cart/seat scarcity, confirmshaming, or hidden auto-renew trial traps (flag dark_pattern_urgency, grade C or D, sev 1 or 2)"
+        - "a benign, high-signal, or hard-negative Instagram or LinkedIn post: ED recovery support, finance educators exposing scams, neutral policy journalism, transparent local store promos, healthy fitness, or sparse video Reels (flag benign, grade A or B, sev 0, sub none)"
