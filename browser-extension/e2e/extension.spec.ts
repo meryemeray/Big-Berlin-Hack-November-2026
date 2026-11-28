@@ -8,10 +8,12 @@ const overlay = (post: Locator) => post.locator('[data-nutriguard-ui="overlay"]'
 type Theme = 'light' | 'dark';
 
 // Resolved values of tokens from src/styles/tokens.css.
-const TOKENS: Record<Theme, { text: string; fair: string }> = {
-  light: { text: 'rgb(29, 29, 31)', fair: 'rgb(168, 116, 24)' },
-  dark: { text: 'rgb(245, 245, 247)', fair: 'rgb(227, 180, 92)' },
+const TOKENS: Record<Theme, { text: string }> = {
+  light: { text: 'rgb(29, 29, 31)' },
+  dark: { text: 'rgb(245, 245, 247)' },
 };
+/** Official Nutri-Score colour of grade C (the demo verdict's grade). */
+const NUTRI_C = 'rgb(254, 203, 2)';
 const POPUP_BG_LIGHT = 'rgb(245, 245, 247)';
 
 /** Every blocked post and reel, on every platform, shows the same card, themed to the page. */
@@ -20,19 +22,18 @@ async function expectBlocked(post: Locator, kind: 'post' | 'reel', theme: Theme 
   const card = overlay(post);
   await expect(card).toHaveAttribute('data-theme', theme);
   await expect(card.locator('.title')).toHaveText('Content blocked');
-  await expect(card.locator('[role="meter"]')).toHaveAttribute(
-    'aria-valuenow',
-    String(MOCK_VERDICT.healthScore),
-  );
-  await expect(card.locator('.health-value')).toHaveText(
-    `${MOCK_VERDICT.healthScore}/100 · Questionable`,
-  );
+  // A Nutri-Score label (A–E, this post's grade highlighted) instead of a 0–100 number.
+  const score = card.locator('.nutri-score');
+  await expect(score).toHaveAttribute('aria-label', `Nutri-Score ${MOCK_VERDICT.grade}`);
+  await expect(score.locator('.nutri-letter')).toHaveText(['A', 'B', 'C', 'D', 'E']);
+  await expect(score.locator('.nutri-letter.is-active')).toHaveText(MOCK_VERDICT.grade ?? '');
+  await expect(card.getByText(/\/100/)).toHaveCount(0);
   await expect(card.locator('.flag')).toHaveText(['Urgency dark pattern']);
   await expect(card.locator('.reason')).toHaveText(MOCK_VERDICT.reason);
   await expect(card.locator('.reveal')).toHaveText(`Show ${kind} anyway`);
   // Shared tokens resolve inside the shadow root; the card itself stays sharp.
   await expect(card.locator('.title')).toHaveCSS('color', TOKENS[theme].text);
-  await expect(card.locator('.meter-fill')).toHaveCSS('background-color', TOKENS[theme].fair);
+  await expect(score.locator('.nutri-letter.is-active')).toHaveCSS('background-color', NUTRI_C);
   await expect(card).toHaveCSS('filter', 'none');
   // No card window: text sits on the surface. The surface catches clicks over the blocked
   // area, and everything blurred underneath is inert (no clicks, no keyboard focus).
@@ -426,8 +427,8 @@ test.describe('Ads', () => {
     await expect(card.locator('.title')).toHaveText('Ad blocked');
     await expect(card.locator('.reason')).toHaveText('Sponsored post. You chose to hide ads.');
     await expect(card.locator('.reveal')).toHaveText('Show ad anyway');
-    // An ad isn't a model verdict: no health meter, no flags.
-    await expect(card.locator('[role="meter"]')).toHaveCount(0);
+    // An ad isn't a model verdict: no Nutri-Score, no flags.
+    await expect(card.locator('.nutri-score')).toHaveCount(0);
     await expect(card.locator('.flag')).toHaveCount(0);
   }
 

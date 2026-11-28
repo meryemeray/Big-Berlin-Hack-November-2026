@@ -92,6 +92,7 @@ export async function readSettings(userDataDir: string): Promise<{
     alwaysShowFollowing: boolean;
     customTopics: { term: string; action: string }[];
     strictModeLocked: boolean;
+    maxGrade: string;
   };
   model: { bridgeUrl: string; modelId: string | null };
 }> {

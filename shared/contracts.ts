@@ -127,6 +127,11 @@ export interface UserDietProfile {
   alwaysShowFollowing?: boolean;
   /** The user's own topics; they apply to every post, followed accounts included. */
   customTopics?: CustomTopic[];
+  /**
+   * Worst Nutri-Score grade the user still wants to see: "C" shows A–C and blurs D and E.
+   * "E" (the default) shows everything. Followed accounts skip it, like the categories.
+   */
+  maxGrade?: NutriGrade;
 }
 
 /**

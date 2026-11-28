@@ -16,6 +16,7 @@ import math
 import os
 import re
 import sys
+import threading
 import time
 from collections import OrderedDict, deque
 from pathlib import Path
@@ -33,6 +34,7 @@ REPO_ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1]))  # ml/: desktop_lock is shared with the SLM bridges
 
+from clickhouse_sink import ClickHouseAnalyticsManager
 from desktop_lock import LOCKED_DETAIL, UNLOCK_HEADER, diet_change_allowed, strict_mode_on
 from diet_store import DietStore, DietValidationError
 from heuristics import heuristic_dev_classifier, regex_baseline
@@ -42,7 +44,7 @@ from media_augment import (
     ocr_enabled_from_env,
     stt_enabled_from_env,
 )
-from policy_engine import DIET_PRESETS, apply_policy
+from policy_engine import DIET_PRESETS, apply_policy, find_topic, resolve_diet
 from prompt_format import (
     SYSTEM_PROMPT,
     format_post_prompt,
@@ -53,6 +55,29 @@ from prompt_format import (
 REGISTRY_PATH = HERE / "models" / "registry.yaml"
 THINK_TAG_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 JSON_OBJ_RE = re.compile(r"\{[^{}]*\}")
+GENERIC_ALT_RE = re.compile(
+    r"^(?:photo by\b|may be an image of\b|no photo description available|.*profile picture|.*profilbild)",
+    re.IGNORECASE,
+)
+
+
+def is_sparse_empty_post(post_dict: dict[str, Any]) -> bool:
+    """True only when caption (alphanumeric), OCR, STT transcript, meaningful altText, and ad CTA are all absent."""
+    text = str(post_dict.get("text", "") or "").strip()
+    text_lower = text.lower()
+    if "[audio]:" in text_lower or "spoken in the video:" in text_lower:
+        return False
+    if len(re.sub(r"[\W_]+", "", text)) >= 3:
+        return False
+    alt = str(post_dict.get("altText", "") or "").strip()
+    if "[ocr]:" in alt.lower():
+        return False
+    if len(alt) >= 24 and not GENERIC_ALT_RE.match(alt):
+        return False
+    meta = str(post_dict.get("metadataSummary", "") or "").strip()
+    if "cta=" in meta.lower():
+        return False
+    return True
 
 
 class PostSignalModel(BaseModel):
@@ -187,6 +212,32 @@ class ClassifyRequestModel(BaseModel):
 
 class ModelSwitchModel(BaseModel):
     modelId: str = Field(min_length=1, max_length=128)
+
+
+class TelemetryOptInModel(BaseModel):
+    enabled: bool
+
+
+PREFERRED_DISTIL_MODELS: tuple[str, ...] = (
+    "distil-lfm2-350m-v3",
+    "distil-lfm2-350m-v2",
+    "distil-lfm2-350m-v1",
+    "distil-qwen35-08b-v2",
+    "distil-lfm25-12b-v2",
+)
+
+
+def pick_best_installed_model(registry: dict[str, Any], usable: list[str]) -> str:
+    """Choose the highest-priority installed Distil fine-tuned model when NUTRIGUARD_MODEL is unset."""
+    usable_set = set(usable)
+    for candidate in PREFERRED_DISTIL_MODELS:
+        if candidate in usable_set:
+            return candidate
+    models = registry.get("models") or {}
+    for model_id in usable:
+        if (models.get(model_id) or {}).get("tier") == "distil_slm":
+            return model_id
+    return str(registry.get("default_model", "heuristic-dev"))
 
 
 def load_registry() -> dict[str, Any]:
@@ -393,6 +444,7 @@ class BridgeState:
         self.max_cache = max_cache
         self.cache: OrderedDict[str, tuple[dict[str, Any], int]] = OrderedDict()
         self.diet_store = DietStore()
+        self.analytics = ClickHouseAnalyticsManager()
         self.config_version: int = 1
         self.live_log: deque[dict[str, Any]] = deque(maxlen=50)
 
@@ -406,7 +458,11 @@ class BridgeState:
         verdict: dict[str, Any],
         perception: dict[str, Any],
         media_trace: dict[str, Any],
+        *,
+        fast_path: bool = False,
     ) -> None:
+        ocr_chars = len(str(media_trace.get("ocrText") or ""))
+        stt_chars = len(str(media_trace.get("transcript") or media_trace.get("sttText") or ""))
         self.live_log.append(
             {
                 "ts": round(time.time(), 3),
@@ -414,11 +470,13 @@ class BridgeState:
                 "mediaType": post_dict.get("mediaType", "text"),
                 "author": str(post_dict.get("author", ""))[:80],
                 "isSponsored": bool(post_dict.get("isSponsored")),
+                "isFollowing": bool(post_dict.get("isFollowing")),
+                "fastPath": bool(fast_path),
                 "textPreview": str(post_dict.get("text", ""))[:180],
                 "altPreview": str(post_dict.get("altText", ""))[:120],
                 "metaPreview": str(post_dict.get("metadataSummary", ""))[:120],
-                "ocrChars": len(str(media_trace.get("ocrText") or "")),
-                "sttChars": len(str(media_trace.get("sttText") or "")),
+                "ocrChars": ocr_chars,
+                "sttChars": stt_chars,
                 "grade": perception.get("grade"),
                 "flag": perception.get("flag"),
                 "sev": perception.get("sev"),
@@ -429,6 +487,24 @@ class BridgeState:
                 "cacheHit": verdict.get("cacheHit"),
             }
         )
+        self.analytics.record_classification(
+            platform=str(post_dict.get("platform", "other")),
+            grade=str(verdict.get("grade") or perception.get("grade") or "B"),
+            flag=str(perception.get("flag") or "benign"),
+            action=str(verdict.get("action") or "allow"),
+            latency_ms=float(verdict.get("inferenceMs") or 0.0),
+            model_version=str(verdict.get("modelId") or self.active_model),
+            cache_hit=bool(verdict.get("cacheHit")),
+            fast_path=bool(fast_path),
+            ocr_chars=ocr_chars,
+            stt_chars=stt_chars,
+        )
+        if (
+            self.analytics.opt_in
+            and self.analytics.configured
+            and self.analytics.status()["queuedEvents"] >= 10
+        ):
+            threading.Thread(target=self.analytics.flush, daemon=True).start()
 
     def usable_models(self) -> list[str]:
         """Cached briefly: clients poll /health every few seconds."""
@@ -507,10 +583,43 @@ def health() -> dict[str, Any]:
         "cacheSize": len(state.cache),
         "ocrEnabled": ocr_enabled_from_env(),
         "sttEnabled": stt_enabled_from_env(),
+        "clickhouseConfigured": state.analytics.configured,
+        "telemetryOptIn": state.analytics.opt_in,
         "offline": True,
         # The desktop app's strict mode: the extension popup locks its switches when on.
         "strictMode": strict_mode_on(),
     }
+
+
+@app.get("/analytics/stats")
+def analytics_stats() -> dict[str, Any]:
+    """Local zero-PII session Digital Nutrition stats & ClickHouse opt-in sink status."""
+    return state.analytics.status()
+
+
+@app.get("/analytics/platforms")
+def analytics_platforms(domain: str | None = None) -> dict[str, Any]:
+    """Real-time ClickHouse AggregatingMergeTree platform rollups (with offline local fallback)."""
+    try:
+        return state.analytics.query_platform_index(domain=domain)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/analytics/benchmarks")
+def analytics_benchmarks() -> dict[str, Any]:
+    """ClickHouse AI benchmark leaderboard (`ai_benchmark_traces` or local frozen artifact)."""
+    return state.analytics.query_benchmark_leaderboard()
+
+
+@app.post("/admin/telemetry/opt-in")
+def set_telemetry_opt_in(req: TelemetryOptInModel) -> dict[str, Any]:
+    return state.analytics.set_opt_in(req.enabled)
+
+
+@app.post("/admin/telemetry/flush")
+def flush_telemetry() -> dict[str, Any]:
+    return state.analytics.flush()
 
 
 @app.get("/live-log")
@@ -592,11 +701,49 @@ def _format_classify_response(verdict: dict[str, Any], perception: dict[str, Any
 
 @app.post("/classify")
 def classify(req: ClassifyRequestModel) -> dict[str, Any]:
+    t0 = time.perf_counter()
     model_id = req.modelOverride or state.active_model
     profile = state.get_profile(model_id)
     post_dict = req.resolve_post()
+    effective_diet = req.diet if req.diet is not None else state.diet_store.get()
+    resolved_diet = resolve_diet(effective_diet)
     image_url = req.post.imageUrl if req.post is not None else req.imageUrl
     audio_url = req.post.audioUrl if req.post is not None else req.audioUrl
+
+    # Zero-inference <1ms fast-path for organic posts from followed accounts when the user
+    # enabled "Always show posts from people I follow". Turning that setting OFF in Desktop App
+    # disables this bypass and runs the full local OCR + STT + Distil SLM pipeline on them too.
+    followed_organic = bool(
+        resolved_diet["alwaysShowFollowing"]
+        and post_dict.get("isFollowing")
+        and not post_dict.get("isSponsored")
+        and not post_dict.get("isSuggested")
+    )
+    if followed_organic:
+        media_trace: dict[str, Any] = {"ocrText": "", "transcript": "", "skipped": "followed_fastpath"}
+        if resolved_diet["customTopics"] and find_topic(resolved_diet["customTopics"], post_dict) is None:
+            post_dict, media_trace = augment_post_dict(
+                post_dict,
+                image_url=image_url,
+                audio_url=audio_url,
+                enable_ocr=ocr_enabled_from_env(),
+                enable_stt=stt_enabled_from_env(),
+            )
+        perception = {"grade": "A", "flag": "benign", "sev": 0, "sub": "none"}
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        verdict = apply_policy(
+            perception,
+            author=post_dict["author"],
+            confidence=100,
+            model_id=model_id,
+            inference_ms=elapsed_ms,
+            cache_hit=False,
+            diet_override=effective_diet,
+            post=post_dict,
+        )
+        state.record_live_event(post_dict, verdict, perception, media_trace, fast_path=True)
+        return _format_classify_response(verdict, perception)
+
     post_dict, media_trace = augment_post_dict(
         post_dict,
         image_url=image_url,
@@ -604,10 +751,8 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
         enable_ocr=ocr_enabled_from_env(),
         enable_stt=stt_enabled_from_env(),
     )
-    effective_diet = req.diet if req.diet is not None else state.diet_store.get()
     cache_key = f"{model_id}:{compute_post_hash(post_dict)}"
 
-    t0 = time.perf_counter()
     cached = state.cache_get(cache_key)
     if cached is not None:
         perception, confidence = cached
@@ -626,7 +771,13 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
         return _format_classify_response(verdict, perception)
 
     backend = profile["backend"]
-    if backend == "heuristic":
+    used_fallback = False
+    sparse_fast_path = False
+    if is_sparse_empty_post(post_dict):
+        perception = {"grade": "A", "flag": "benign", "sev": 0, "sub": "none"}
+        confidence = 95
+        sparse_fast_path = True
+    elif backend == "heuristic":
         perception, confidence = heuristic_dev_classifier(post_dict)
     elif backend == "regex":
         perception, confidence = regex_baseline(post_dict)
@@ -634,9 +785,10 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
         try:
             perception, confidence, _, _, _ = infer_via_ollama(post_dict, profile)
         except Exception as exc:
-            # Fail-safe local fallback if Ollama daemon is restarting
+            # Fail-safe local fallback if Ollama daemon is restarting — never poison SLM cache!
             perception, confidence = heuristic_dev_classifier(post_dict)
             model_id = f"{model_id}:fallback"
+            used_fallback = True
             _ = exc
     elif backend == "llama_server":
         try:
@@ -644,11 +796,13 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
         except Exception:
             perception, confidence = heuristic_dev_classifier(post_dict)
             model_id = f"{model_id}:fallback"
+            used_fallback = True
     else:
         raise HTTPException(status_code=500, detail=f"Unsupported backend: {backend}")
 
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
-    state.cache_set(cache_key, (perception, confidence))
+    if not used_fallback:
+        state.cache_set(cache_key, (perception, confidence))
     verdict = apply_policy(
         perception,
         author=post_dict["author"],
@@ -659,13 +813,39 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
         diet_override=effective_diet,
         post=post_dict,
     )
-    state.record_live_event(post_dict, verdict, perception, media_trace)
+    state.record_live_event(post_dict, verdict, perception, media_trace, fast_path=sparse_fast_path)
     return _format_classify_response(verdict, perception)
+
+
+def _warmup_ollama_background(model_id: str) -> None:
+    """Preload active Ollama model into VRAM asynchronously so Post #1 avoids cold-start lag."""
+    try:
+        profile = state.get_profile(model_id)
+        if profile.get("backend") != "ollama":
+            return
+        infer_via_ollama(
+            {
+                "platform": "instagram",
+                "author": "@warmup",
+                "text": "Morning coffee walk in Berlin.",
+                "altText": "",
+                "metadataSummary": "",
+                "mediaType": "text",
+                "isSponsored": False,
+            },
+            profile,
+            timeout_s=60.0,
+        )
+    except Exception:
+        pass
 
 
 if __name__ == "__main__":
     import importlib.util
     import uvicorn
+
+    if not os.environ.get("NUTRIGUARD_MODEL", "").strip():
+        state.active_model = pick_best_installed_model(state.registry, state.usable_models())
 
     if (
         os.environ.get("ENABLE_OCR") is None
@@ -673,6 +853,8 @@ if __name__ == "__main__":
         and importlib.util.find_spec("rapidocr_onnxruntime") is not None
     ):
         os.environ["ENABLE_OCR"] = "1"
+
+    threading.Thread(target=_warmup_ollama_background, args=(state.active_model,), daemon=True).start()
 
     host = os.environ.get("NUTRIGUARD_BRIDGE_HOST", "127.0.0.1")
     if host not in ("127.0.0.1", "localhost"):

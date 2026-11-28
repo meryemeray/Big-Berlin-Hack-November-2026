@@ -123,35 +123,6 @@
   color: var(--ng-muted);
 }
 
-.grade-pill {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 3px;
-  padding: 2px 8px;
-  border-radius: var(--ng-radius-pill);
-  background: var(--ng-chip-bg);
-  color: var(--accent);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-shadow: none;
-  white-space: nowrap;
-}
-
-.grade-pill.grade-a,
-.grade-pill.grade-b {
-  color: var(--ng-health-good);
-}
-
-.grade-pill.grade-c {
-  color: var(--ng-health-fair);
-}
-
-.grade-pill.grade-d,
-.grade-pill.grade-e {
-  color: var(--ng-health-poor);
-}
-
 .reason {
   margin: 0;
   max-width: 280px;
@@ -160,41 +131,81 @@
   color: var(--ng-text-soft);
 }
 
-.health {
-  width: 220px;
-}
-
-.health-row {
+.nutri-score {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  font-size: 12px;
-  margin-bottom: 5px;
 }
 
-.health-label {
-  color: var(--ng-muted);
-}
-
-.health-value {
+.nutri-label {
+  font-size: 11px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--ng-text);
+  color: var(--ng-muted);
   white-space: nowrap;
 }
 
-.meter {
-  height: 4px;
-  border-radius: var(--ng-radius-pill);
-  background: var(--ng-track);
-  overflow: hidden;
+/* The European label: A dark green to E red, in the official Nutri-Score colours. */
+.nutri-scale {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--ng-chip-bg);
 }
 
-.meter-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
+.nutri-letter {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: none;
+  opacity: 0.38;
+}
+
+.nutri-letter:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.nutri-letter:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.nutri-letter.grade-a {
+  background: #038141;
+}
+
+.nutri-letter.grade-b {
+  background: #85bb2f;
+  color: #1d2a0a;
+}
+
+.nutri-letter.grade-c {
+  background: #fecb02;
+  color: #3d3000;
+}
+
+.nutri-letter.grade-d {
+  background: #ee8100;
+}
+
+.nutri-letter.grade-e {
+  background: #e63e11;
+}
+
+/* This post's grade: full colour, bigger, lifted out of the strip. */
+.nutri-letter.is-active {
+  position: relative;
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  margin: -3px 1px;
+  border-radius: 6px;
+  font-size: 14px;
+  opacity: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
 .flags {
@@ -315,10 +326,6 @@
   margin: 0;
 }
 
-:host([data-layout='strip']) .grade-pill {
-  margin-top: 0;
-}
-
 :host([data-layout='strip']) .reason {
   grid-area: reason;
   max-width: 400px;
@@ -329,9 +336,8 @@
   overflow: hidden;
 }
 
-:host([data-layout='strip']) .health {
+:host([data-layout='strip']) .nutri-score {
   grid-area: health;
-  width: 210px;
 }
 
 :host([data-layout='strip']) .flags {

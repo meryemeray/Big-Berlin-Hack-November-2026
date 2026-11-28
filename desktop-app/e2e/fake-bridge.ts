@@ -91,8 +91,9 @@ export async function startFakeBridge(activeModel = 'heuristic-dev'): Promise<Fa
           customTopics?: { term: string; action: string }[];
         };
       };
+      const words = post.text.toLowerCase().split(/[^\p{L}\p{N}]+/u);
       const topic = diet.customTopics?.find(({ term }) =>
-        new RegExp(`\\b${term}s?\\b`, 'i').test(post.text),
+        words.some((word) => word === term || word === `${term}s`),
       );
       if (topic) {
         return send(200, {

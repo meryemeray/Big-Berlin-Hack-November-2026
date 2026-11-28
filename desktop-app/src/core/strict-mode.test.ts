@@ -5,6 +5,7 @@ import {
   defaultSettings,
   removeTopic,
   setAlwaysShowFollowing,
+  setMaxGrade,
   setRule,
   setSensitivity,
   setTopicAction,
@@ -42,6 +43,12 @@ describe('isLooser', () => {
     const diet = base();
     expect(isLooser(diet, setAlwaysShowFollowing(diet, true))).toBe(true);
     expect(isLooser(setAlwaysShowFollowing(diet, true), diet)).toBe(false);
+  });
+
+  it('is true when the Nutri-Score limit lets more grades through', () => {
+    const diet = setMaxGrade(base(), 'C');
+    expect(isLooser(diet, setMaxGrade(diet, 'D'))).toBe(true);
+    expect(isLooser(diet, setMaxGrade(diet, 'B'))).toBe(false);
   });
 
   it('is true when a topic is removed or only blurred', () => {

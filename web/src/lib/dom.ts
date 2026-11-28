@@ -1,0 +1,170 @@
+type AttrValue = string | number | boolean | null | undefined;
+type Child = Node | string | null | undefined | false;
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * Safe DOM element builder. Text children are appended as text nodes so nothing
+ * is ever parsed as raw HTML (zero innerHTML / zero XSS surface).
+ */
+export function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, AttrValue> = {},
+  ...children: (Child | Child[])[]
+): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    if (value === null || value === undefined || value === false) continue;
+    el.setAttribute(name, value === true ? '' : String(value));
+  }
+  for (const child of children.flat()) {
+    if (child !== null && child !== undefined && child !== false) {
+      el.append(child);
+    }
+  }
+  return el;
+}
+
+const STROKE_PATHS = {
+  shield: ['M12 3 4.5 6v5.6c0 4.5 3.2 8.3 7.5 9.4 4.3-1.1 7.5-4.9 7.5-9.4V6Z'],
+  download: ['M12 4v11', 'M7.5 11.5 12 16l4.5-4.5', 'M5 19.5h14'],
+  check: ['M5 12.5 9.5 17 19 7.5'],
+  copy: [
+    'M9 9h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z',
+    'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',
+  ],
+  external: ['M14 5h5v5', 'M10 14 19 5', 'M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4'],
+  sun: [
+    'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
+    'M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  ],
+  moon: ['M20.2 14.8A8.5 8.5 0 0 1 9.2 3.8a8.5 8.5 0 1 0 11 11Z'],
+  lock: [
+    'M6 11h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z',
+    'M8 11V7.5a4 4 0 0 1 8 0V11',
+  ],
+  chip: [
+    'M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z',
+    'M10 10h4v4h-4Z',
+    'M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3',
+  ],
+  eye: [
+    'M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z',
+    'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
+  ],
+  eyeOff: [
+    'M3 3l18 18',
+    'M10.6 10.6a2.5 2.5 0 0 0 3.4 3.4',
+    'M9.9 5.3A9.6 9.6 0 0 1 12 5c6 0 9.5 7 9.5 7a16.8 16.8 0 0 1-3.1 4.1',
+    'M6.2 6.2A16.5 16.5 0 0 0 2.5 12s3.5 7 9.5 7a9.7 9.7 0 0 0 4.3-1',
+  ],
+  chrome: [
+    'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z',
+    'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z',
+    'M12 8.5h8.2M8.9 13.7 4.7 6.6M15.1 13.7l-4.2 7.1',
+  ],
+  firefox: [
+    'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z',
+    'M15.5 8.5c-1.8-.9-4-.4-5 1.3-1 1.7-.4 4 1.3 5 1.6.9 3.6.5 4.7-.9',
+  ],
+  apple: [
+    'M12 7c1.6-2 4-2 5.2-.3 1.4 2 .8 6-1.2 9.2-.8 1.2-1.7 2.1-2.8 2.1-.9 0-1.4-.5-2.2-.5s-1.3.5-2.2.5c-1.1 0-2-.9-2.8-2.1-2-3.2-2.6-7.2-1.2-9.2C6 5 8.4 5 10 7c.6.4 1.4.4 2 0Z',
+    'M12 5.5c.3-1.4 1.3-2.4 2.5-2.8',
+  ],
+  windows: [
+    'M4 5.8 11 4.8v6.5H4V5.8Z',
+    'M12.5 4.6 20 3.5v7.8h-7.5V4.6Z',
+    'M4 12.8h7v6.5l-7-1v-5.5Z',
+    'M12.5 12.8H20v7.7l-7.5-1.1v-6.6Z',
+  ],
+  linux: [
+    'M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11Z',
+    'M8 9.5 11 12l-3 2.5',
+    'M12.5 14.5H16',
+  ],
+  chevronDown: ['M6.5 9.5 12 15l5.5-5.5'],
+  arrowRight: ['M5 12h14', 'M13.5 6.5 19 12l-5.5 5.5'],
+  sparkles: ['M12 3.5 13.9 10.1 20.5 12 13.9 13.9 12 20.5 10.1 13.9 3.5 12 10.1 10.1Z'],
+  github: [
+    'M9 19c-4 1.3-4-2-5.5-2.5m11 4.5v-3.2a2.8 2.8 0 0 0-.8-2.2c2.7-.3 5.5-1.3 5.5-6a4.7 4.7 0 0 0-1.2-3.2 4.3 4.3 0 0 0-.1-3.2s-1-.3-3.3 1.2a11.4 11.4 0 0 0-6 0C6.3 2.9 5.3 3.2 5.3 3.2a4.3 4.3 0 0 0-.1 3.2A4.7 4.7 0 0 0 4 9.6c0 4.7 2.8 5.7 5.5 6a2.8 2.8 0 0 0-.8 2.2V21',
+  ],
+} as const;
+
+export type IconName = keyof typeof STROKE_PATHS;
+
+export function icon(name: IconName, className = 'icon'): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.75');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', className);
+
+  for (const d of STROKE_PATHS[name]) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+/**
+ * Adds the signature soft specular pointer light to `[data-glass]` surfaces.
+ */
+export function wireGlassPointerLight(root: HTMLElement | Document = document): void {
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reducedMotion) return;
+
+  root.addEventListener('pointermove', (event: Event) => {
+    const pe = event as PointerEvent;
+    const target = (pe.target as Element | null)?.closest<HTMLElement>('[data-glass]');
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    target.style.setProperty('--mx', `${Math.round(pe.clientX - rect.left)}px`);
+    target.style.setProperty('--my', `${Math.round(pe.clientY - rect.top)}px`);
+    target.classList.add('is-lit');
+  });
+
+  root.addEventListener(
+    'pointerleave',
+    (event) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.matches?.('[data-glass]')) {
+        target.classList.remove('is-lit');
+      }
+    },
+    true,
+  );
+}
+
+/**
+ * Adds the exact extension frosted-veil specular light + subtle 3px text parallax.
+ */
+export function wireVeilParallax(veil: HTMLElement, content: HTMLElement): void {
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reducedMotion) return;
+
+  veil.addEventListener('pointermove', (event) => {
+    const rect = veil.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    const nx = rect.width ? (x / rect.width - 0.5) * 2 : 0;
+    const ny = rect.height ? (y / rect.height - 0.5) * 2 : 0;
+
+    veil.style.setProperty('--mx', `${Math.round(x)}px`);
+    veil.style.setProperty('--my', `${Math.round(y)}px`);
+    veil.classList.add('is-active');
+
+    content.style.setProperty('--px', `${(nx * 3).toFixed(1)}px`);
+    content.style.setProperty('--py', `${(ny * 3).toFixed(1)}px`);
+  });
+
+  veil.addEventListener('pointerleave', () => {
+    veil.classList.remove('is-active');
+    content.style.setProperty('--px', '0px');
+    content.style.setProperty('--py', '0px');
+  });
+}

@@ -76,6 +76,7 @@ export class BridgeClient {
       minSeverityToEnforce: diet.minSeverityToEnforce,
       allowlistedAuthors: diet.allowlistedAuthors.slice(0, MAX_BRIDGE_ALLOWLIST),
       alwaysShowFollowing: diet.alwaysShowFollowing ?? true,
+      maxGrade: diet.maxGrade ?? 'E',
       customTopics: diet.customTopics ?? [],
     };
 

@@ -1,6 +1,7 @@
 import type {
   ContentFlag,
   CustomTopic,
+  NutriGrade,
   DietPresetId,
   EnforceAction,
   UserDietProfile,
@@ -26,7 +27,10 @@ export const MAX_TOPIC_CHARS = 40;
  * `allowlistedAuthors` is always empty.
  */
 export type AppDiet = UserDietProfile &
-  Required<Pick<UserDietProfile, 'alwaysShowFollowing' | 'customTopics'>>;
+  Required<Pick<UserDietProfile, 'alwaysShowFollowing' | 'customTopics' | 'maxGrade'>>;
+
+/** Nutri-Score grades, best to worst. */
+export const NUTRI_GRADES: readonly NutriGrade[] = ['A', 'B', 'C', 'D', 'E'];
 export type TopicAction = CustomTopic['action'];
 
 export interface ModelSettings {
@@ -80,6 +84,7 @@ function presetDiet(id: PresetId, keep?: AppDiet): AppDiet {
     strictModeLocked: keep?.strictModeLocked ?? false,
     // A preset is about the categories; your own choices below them stay.
     alwaysShowFollowing: keep?.alwaysShowFollowing ?? true,
+    maxGrade: keep?.maxGrade ?? 'E',
     customTopics: (keep?.customTopics ?? []).map((topic) => ({ ...topic })),
   };
 }
@@ -115,6 +120,11 @@ export function setSensitivity(diet: AppDiet, level: Sensitivity): AppDiet {
 
 export function setAlwaysShowFollowing(diet: AppDiet, on: boolean): AppDiet {
   return { ...diet, alwaysShowFollowing: on };
+}
+
+/** "C": show posts graded A–C, blur D and E. "E": show everything. */
+export function setMaxGrade(diet: AppDiet, grade: NutriGrade): AppDiet {
+  return { ...diet, maxGrade: grade };
 }
 
 /** " #Climate  Change " → "climate change"; null if it isn't a plain word or phrase. */
@@ -211,6 +221,9 @@ function normalizeDiet(raw: unknown, fallback: AppDiet): AppDiet {
         ? raw.alwaysShowFollowing
         : fallback.alwaysShowFollowing,
     customTopics: topics,
+    maxGrade: NUTRI_GRADES.includes(raw.maxGrade as NutriGrade)
+      ? (raw.maxGrade as NutriGrade)
+      : fallback.maxGrade,
   };
 }
 

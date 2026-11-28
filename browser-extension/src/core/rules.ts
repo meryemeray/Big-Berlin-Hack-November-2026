@@ -1,4 +1,4 @@
-import type { RuleFlag } from './types';
+import type { NutriGrade, RuleFlag, Verdict } from './types';
 
 export const RULE_LABELS: Record<RuleFlag, string> = {
   scam_fomo: 'Scam / FOMO',
@@ -27,3 +27,28 @@ export const HEALTH_BAND_LABELS: Record<HealthBand, string> = {
   fair: 'Questionable',
   good: 'Healthy',
 };
+
+/** Nutri-Score grades, best to worst. */
+export const NUTRI_GRADES: readonly NutriGrade[] = ['A', 'B', 'C', 'D', 'E'];
+
+/**
+ * Grade for a verdict that comes without one (the fine-tuned Distil bridge and the demo verdict
+ * only give a 0–100 health score). Same bands the nutriscore-v2 bridge uses to turn a grade into
+ * a health score: A ≈ 94, B ≈ 82, C ≈ 49–58, D ≈ 23–32, E ≈ 5–14.
+ */
+export function gradeFromHealth(score: number): NutriGrade {
+  const s = clampScore(score);
+  if (s >= 88) return 'A';
+  if (s >= 70) return 'B';
+  if (s >= 40) return 'C';
+  if (s >= 18) return 'D';
+  return 'E';
+}
+
+export function verdictGrade(verdict: Pick<Verdict, 'grade' | 'healthScore'>): NutriGrade {
+  return verdict.grade ?? gradeFromHealth(verdict.healthScore);
+}
+
+export function gradeBand(grade: NutriGrade): HealthBand {
+  return grade === 'A' || grade === 'B' ? 'good' : grade === 'C' ? 'fair' : 'poor';
+}

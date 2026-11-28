@@ -56,6 +56,10 @@ const GLOSSARY: [term: string, meaning: string][] = [
     'The model rates every match as mild, moderate or severe. High acts on mild cases too, Low only on severe ones.',
   ],
   [
+    'Show posts graded',
+    'Your Nutri-Score limit. With A–C, posts graded D or E are blurred; with A–E everything is shown and only the categories apply. Posts from people you follow are always shown.',
+  ],
+  [
     'People you follow',
     'When on, posts from accounts you follow on Instagram and your 1st-degree connections on LinkedIn skip the categories. Ads and suggested posts are always checked.',
   ],

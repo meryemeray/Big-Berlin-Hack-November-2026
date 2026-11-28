@@ -149,7 +149,8 @@ class TestCustomTopics(unittest.TestCase):
             {"text": "Look at my cat!"},
             {"text": "Two Cats sleeping"},
             {"text": "the cat's bed"},
-            {"text": "sunday vibes #catsofinstagram"},
+            {"text": "sunday vibes #CatsOfInstagram"},
+            {"text": "#cats"},
             {"text": "", "altText": "May be an image of cat and indoor"},
             {"text": "", "altText": ["Photo by x", "May be an image of cat"]},
             {"text": "New drop\n\nSpoken in the video: my cat ate the plant"},
@@ -160,6 +161,20 @@ class TestCustomTopics(unittest.TestCase):
         topics = resolve_diet(self.CATS)["customTopics"]
         for text in ["Pick a category", "education matters", "#education", "concatenate", "scatter"]:
             self.assertIsNone(find_topic(topics, {"text": text}), text)
+
+    def test_short_topics_do_not_match_unrelated_hashtags(self) -> None:
+        ai = sanitize_topics(["ai"])
+        for text in ["#airbnb", "#aid", "#AIRBNB", "#aisle", "said again", "#maintenance"]:
+            self.assertIsNone(find_topic(ai, {"text": text}), text)
+        for text in ["#ai", "#AI", "#AIArt", "#AI_art", "#ai2026", "AI is everywhere", "new #ais"]:
+            self.assertIsNotNone(find_topic(ai, {"text": text}), text)
+        cat = sanitize_topics(["cat"])
+        for text in ["#category", "#catholic", "#cattle"]:
+            self.assertIsNone(find_topic(cat, {"text": text}), text)
+
+    def test_longer_topics_match_as_hashtag_prefix(self) -> None:
+        crypto = sanitize_topics(["crypto"])
+        self.assertIsNotNone(find_topic(crypto, {"text": "#cryptocurrency to the moon"}))
 
     def test_phrases_match_with_spaces_hyphens_or_as_one_hashtag(self) -> None:
         topics = sanitize_topics(["Climate Change"])
@@ -186,6 +201,36 @@ class TestCustomTopics(unittest.TestCase):
         )
         self.assertEqual(topics, [{"term": "cat", "action": "blur"}, {"term": "dogs", "action": "blur"}])
         self.assertEqual(len(sanitize_topics([f"topic {i}" for i in range(50)])), 30)
+
+
+def graded(grade, flag="benign", sev=0):
+    return {"grade": grade, "flag": flag, "sev": sev, "sub": "none"}
+
+
+class TestNutriScoreLimit(unittest.TestCase):
+    def test_up_to_c_shows_a_to_c_and_blurs_d_and_e(self) -> None:
+        limit = {"maxGrade": "C"}
+        for grade in ("A", "B", "C"):
+            self.assertEqual(verdict_for(graded(grade), {"text": "x"}, limit)["action"], "allow", grade)
+        for grade in ("D", "E"):
+            v = verdict_for(graded(grade), {"text": "x"}, limit)
+            self.assertEqual(v["action"], "blur", grade)
+            self.assertEqual(v["reason"], f"Nutri-Score {grade}: you only show posts graded A–C.")
+
+    def test_e_or_no_limit_shows_everything(self) -> None:
+        for limit in ({"maxGrade": "E"}, {}, {"maxGrade": "nonsense"}):
+            self.assertEqual(verdict_for(graded("E"), {"text": "x"}, limit)["action"], "allow", limit)
+
+    def test_limit_only_makes_verdicts_stricter(self) -> None:
+        # A category rule that removes the post wins over the limit's blur.
+        v = verdict_for(graded("E", "scam_fomo", 3), {"text": "x"}, {"maxGrade": "C", "rules": {"scam_fomo": "skip"}})
+        self.assertEqual(v["action"], "skip")
+
+    def test_people_you_follow_skip_the_limit_but_not_your_topics(self) -> None:
+        followed = {"text": "my cat", "isFollowing": True}
+        self.assertEqual(verdict_for(graded("E"), followed, {"maxGrade": "B"})["action"], "allow")
+        topics = {"maxGrade": "B", "customTopics": ["cat"]}
+        self.assertEqual(verdict_for(graded("E"), followed, topics)["action"], "blur")
 
 
 class TestFollowingRule(unittest.TestCase):
@@ -312,6 +357,30 @@ class TestLocalBridgeAPI(unittest.TestCase):
                 put_diet(payload)
             self.assertEqual(ctx.exception.status_code, 422)
 
+    def test_keyword_fallback_is_not_cached_as_the_models_answer(self) -> None:
+        import serve_local
+
+        req = ClassifyRequestModel(
+            platform="instagram", caption="Guaranteed 10x returns, DM me", modelOverride="distil-lfm2-350m-v2"
+        )
+        with mock.patch.object(serve_local, "infer_via_ollama", side_effect=ConnectionError("loading")):
+            first = classify(req)
+        self.assertTrue(first["verdict"]["modelId"].endswith(":fallback"))
+        self.assertEqual(len(state.cache), 0)
+
+        model_answer = ({"grade": "A", "flag": "benign", "sev": 0, "sub": "none"}, 90, None, None, None)
+        with mock.patch.object(serve_local, "infer_via_ollama", return_value=model_answer):
+            second = classify(req)  # the model is back: asked again, not served from cache
+        self.assertEqual((second["verdict"]["modelId"], second["action"]), ("distil-lfm2-350m-v2", "allow"))
+        self.assertEqual(len(state.cache), 1)
+
+    def test_nutriscore_limit_is_saved_and_validated(self) -> None:
+        put_diet({"maxGrade": "c"})
+        self.assertEqual(state.diet_store.get()["maxGrade"], "C")
+        with self.assertRaises(HTTPException) as ctx:
+            put_diet({"maxGrade": "F"})
+        self.assertEqual(ctx.exception.status_code, 422)
+
     def test_following_flag_from_the_extension_is_honored(self) -> None:
         put_diet({"preset": "balanced"})
         scam = "Guaranteed 10x returns, DM me for the crypto bot"
@@ -376,6 +445,97 @@ class TestLocalBridgeAPI(unittest.TestCase):
         self.assertIn("cta=Shop Now 90% OFF", log_data["entries"][0]["metaPreview"])
         # Restore default preset for downstream tests
         put_diet({"preset": "balanced"})
+
+    def test_sparse_empty_post_fast_path(self) -> None:
+        """Zero-context posts short-circuit conservatively, while short topics, [OCR], and spoken audio still run."""
+        import serve_local
+
+        switch_model(ModelSwitchModel(modelId="distil-lfm2-350m-v2"))
+        state.live_log.clear()
+        sparse_req = ClassifyRequestModel(
+            platform="instagram",
+            kind="reel",
+            author="@quiet_clip",
+            caption="💀",
+            altText=["May be an image of text"],
+        )
+        with mock.patch.object(serve_local, "infer_via_ollama") as mock_ollama:
+            res = classify(sparse_req)
+            mock_ollama.assert_not_called()
+        self.assertEqual(res["action"], "allow")
+        self.assertEqual(res["grade"], "A")
+        self.assertEqual(res["flags"], [])
+        self.assertTrue(live_log()["entries"][-1]["fastPath"])
+
+        # Short alphanumeric captions (e.g. "cat" or 3+ letters) MUST NOT bypass SLM or custom topics.
+        short_word_req = ClassifyRequestModel(
+            platform="instagram",
+            kind="post",
+            author="@pet_fan",
+            caption="cat",
+            diet={"customTopics": [{"term": "cat", "action": "blur"}]},
+        )
+        with mock.patch.object(
+            serve_local,
+            "infer_via_ollama",
+            return_value=(
+                {"grade": "A", "flag": "benign", "sev": 0, "sub": "none"},
+                95,
+                True,
+                False,
+                '{"grade":"A","flag":"benign","sev":0,"sub":"none"}',
+            ),
+        ) as mock_ollama:
+            res_short = classify(short_word_req)
+            mock_ollama.assert_called_once()
+        self.assertEqual((res_short["action"], res_short["topic"]), ("blur", "cat"))
+
+        # When [OCR]: text is present even with empty caption, the SLM MUST still run.
+        ocr_req = ClassifyRequestModel(
+            platform="instagram",
+            kind="post",
+            author="@ocr_scam",
+            caption="",
+            altText=["May be an image of text | [OCR]: GUARANTEED 10X CRYPTO BOT DM VIP"],
+        )
+        with mock.patch.object(
+            serve_local,
+            "infer_via_ollama",
+            return_value=(
+                {"grade": "E", "flag": "scam_fomo", "sev": 3, "sub": "crypto_lure"},
+                96,
+                True,
+                False,
+                '{"grade":"E","flag":"scam_fomo","sev":3,"sub":"crypto_lure"}',
+            ),
+        ) as mock_ollama:
+            res_ocr = classify(ocr_req)
+            mock_ollama.assert_called_once()
+        self.assertEqual(res_ocr["action"], "skip")
+        self.assertEqual(res_ocr["flags"], ["scam_fomo"])
+
+        # Extension spoken-audio phrasing ("Spoken in the video: ...") MUST also invoke the SLM.
+        audio_req = ClassifyRequestModel(
+            platform="instagram",
+            kind="reel",
+            author="@audio_scam",
+            caption="\n\nSpoken in the video: Send 200 EUR on Telegram for guaranteed 10x crypto returns",
+        )
+        with mock.patch.object(
+            serve_local,
+            "infer_via_ollama",
+            return_value=(
+                {"grade": "E", "flag": "scam_fomo", "sev": 3, "sub": "crypto_lure"},
+                94,
+                True,
+                False,
+                '{"grade":"E","flag":"scam_fomo","sev":3,"sub":"crypto_lure"}',
+            ),
+        ) as mock_ollama:
+            res_audio = classify(audio_req)
+            mock_ollama.assert_called_once()
+        self.assertEqual(res_audio["action"], "skip")
+        self.assertEqual(res_audio["flags"], ["scam_fomo"])
 
     def test_model_switch_and_strict_cors_policy(self) -> None:
         with self.assertRaises(HTTPException) as ctx:

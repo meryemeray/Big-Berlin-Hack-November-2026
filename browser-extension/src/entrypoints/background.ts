@@ -33,8 +33,14 @@ interface CachedHealth {
 let cachedHealth: CachedHealth | null = null;
 let lastBridgeSignature: string | null = null;
 const verdictCache = new Map<string, { verdict: Verdict; model?: string; latencyMs?: number }>();
+/** The bridge reports `<model>:fallback` while its model server is down; same model for us. */
+function baseModelId(model: string | undefined): string {
+  return (model ?? '').replace(/:fallback$/, '');
+}
+
 function syncBridgeSignature(model: string | undefined, configVersion: number | undefined): void {
-  const sig = `${model ?? ''}@${configVersion ?? 0}`;
+  // Only a real model switch or new filters make cached verdicts stale, not a fallback answer.
+  const sig = `${baseModelId(model)}@${configVersion ?? 0}`;
   if (lastBridgeSignature !== null && lastBridgeSignature !== sig) {
     verdictCache.clear();
   }
@@ -152,7 +158,8 @@ async function requestTranscript(audioUrl: string): Promise<string> {
     const data = (await res.json()) as { text?: unknown };
     const text = typeof data.text === 'string' ? data.text.trim() : '';
     console.info(
-      `[NutriGuard] transcript in ${Date.now() - started} ms:`,
+      '[NutriGuard] transcript in %d ms:',
+      Date.now() - started,
       text ? text.slice(0, 120) : '(no speech)',
     );
     return text;
@@ -226,7 +233,8 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
       model,
       latencyMs: typeof latencyRaw === 'number' ? latencyRaw : undefined,
     };
-    setCachedVerdict(key, entry);
+    // A keyword-rule stand-in: ask again next time, the model may be back by then.
+    if (!model?.endsWith(':fallback')) setCachedVerdict(key, entry);
     return {
       ok: true,
       ...entry,

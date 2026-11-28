@@ -11,6 +11,7 @@ import {
   normalizeTopic,
   removeTopic,
   setAlwaysShowFollowing,
+  setMaxGrade,
   setRule,
   setSensitivity,
   setTopicAction,
@@ -97,6 +98,22 @@ describe('people you follow', () => {
     const diet = defaultSettings().diet;
     expect(diet.alwaysShowFollowing).toBe(true);
     expect(setAlwaysShowFollowing(diet, false).alwaysShowFollowing).toBe(false);
+  });
+});
+
+describe('Nutri-Score limit', () => {
+  it('shows every grade by default, and a preset keeps the limit', () => {
+    expect(defaultSettings().diet.maxGrade).toBe('E');
+    const limited = setMaxGrade(defaultSettings().diet, 'C');
+    expect(limited.maxGrade).toBe('C');
+    expect(applyPreset(limited, 'ed_recovery').maxGrade).toBe('C');
+  });
+
+  it('keeps a saved grade and drops anything else', () => {
+    expect(normalizeSettings({ diet: { maxGrade: 'D' } }).diet.maxGrade).toBe('D');
+    for (const bad of ['F', 'c', 3, null]) {
+      expect(normalizeSettings({ diet: { maxGrade: bad } }).diet.maxGrade, String(bad)).toBe('E');
+    }
   });
 });
 
