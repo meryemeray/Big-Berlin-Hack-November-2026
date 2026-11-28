@@ -1,0 +1,14 @@
+# Experiment 4: Qwen3-0.6B Multi-Surface Unifier (Social + Checkout + Unfair ToS)
+project: nutriguard-qwen3-0.6b-multisurface
+student_model: Qwen3-0.6B
+task: classification
+disable_thinking: true
+train_file: ./train_multisurface.jsonl
+val_file: ../../distil-content-guard/data/distil_upload/test.jsonl
+job_description: ../../distil-content-guard/job_description.json
+epochs: 4
+quantization: Q4_K_M
+hypothesis: >
+  Tests whether a single offline 0.6B model handles Instagram/LinkedIn posts, e-commerce
+  checkout dark patterns, and Terms-of-Service clauses without losing accuracy on the
+  120-row social golden test set.

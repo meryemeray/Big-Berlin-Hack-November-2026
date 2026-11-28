@@ -1,0 +1,136 @@
+/**
+ * Automated Node.js test suite for shared TS contracts, Local Policy Engine,
+ * SSRF blocklist matrix, and Strict Telemetry Privacy Invariant.
+ *
+ * Run: node --test scripts/test-shared.mjs
+ */
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { applyLocalPolicy } from "../shared/policy.ts";
+import { validateAnonymousTelemetry, validatePublicDomain } from "../shared/security.ts";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(__dirname, "..");
+
+test("shared JSON fixtures match canonical verdict schema enums", () => {
+  const schema = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, "shared", "schemas", "verdict.schema.json"), "utf8")
+  );
+  const posts = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, "shared", "fixtures", "sample_posts.json"), "utf8")
+  );
+
+  const grades = new Set(schema.properties.grade.enum);
+  const flags = new Set(schema.properties.flag.enum);
+  const sevs = new Set(schema.properties.sev.enum);
+  const subs = new Set(schema.properties.sub.enum);
+
+  assert.ok(posts.length >= 9);
+  for (const p of posts) {
+    assert.ok(grades.has(p.expected.grade), `Bad grade in ${p.postId}`);
+    assert.ok(flags.has(p.expected.flag), `Bad flag in ${p.postId}`);
+    assert.ok(sevs.has(p.expected.sev), `Bad sev in ${p.postId}`);
+    assert.ok(subs.has(p.expected.sub), `Bad sub in ${p.postId}`);
+  }
+});
+
+test("TypeScript Local Diet Policy Engine matches Python presets & allowlist", () => {
+  const ed = { grade: "E", flag: "ed_body_trigger", sev: 3, sub: "restriction_glorification" };
+
+  const balanced = applyLocalPolicy(ed, {
+    author: "@bodycheck",
+    confidence: 92,
+    modelId: "distil-lfm2-350m-v1",
+    inferenceMs: 42.1,
+    cacheHit: false,
+  });
+  assert.equal(balanced.action, "blur");
+
+  const edRecovery = applyLocalPolicy(ed, {
+    author: "@bodycheck",
+    confidence: 92,
+    modelId: "distil-lfm2-350m-v1",
+    inferenceMs: 0.4,
+    cacheHit: true,
+    diet: { preset: "ed_recovery" },
+  });
+  assert.equal(edRecovery.action, "skip");
+
+  const allowlisted = applyLocalPolicy(ed, {
+    author: "@SafeFriend",
+    confidence: 92,
+    modelId: "distil-lfm2-350m-v1",
+    inferenceMs: 0.4,
+    cacheHit: true,
+    diet: { allowlistedAuthors: ["@safefriend"] },
+  });
+  assert.equal(allowlisted.action, "allow");
+});
+
+test("SSRF blocklist rejects private, loopback, metadata, hex/decimal, and userinfo attacks", () => {
+  const malicious = [
+    "file:///etc/passwd",
+    "javascript:alert(1)",
+    "http://127.0.0.1",
+    "https://127.0.0.1",
+    "http://localhost:8787",
+    "localhost",
+    "https://[::1]/",
+    "https://169.254.169.254/latest/meta-data/",
+    "https://metadata.google.internal",
+    "10.0.0.1",
+    "172.16.0.1",
+    "192.168.1.1",
+    "https://2130706433",
+    "https://0x7f000001",
+    "https://instagram.com@127.0.0.1",
+    "http://instagram.com",
+    "internal.local",
+  ];
+  for (const input of malicious) {
+    const res = validatePublicDomain(input);
+    assert.equal(res.ok, false, `Expected SSRF guard to block: ${input}`);
+  }
+
+  for (const [raw, expected] of [
+    ["instagram.com", "instagram.com"],
+    ["https://www.linkedin.com/feed/", "linkedin.com"],
+    ["WWW.WIKIPEDIA.ORG", "wikipedia.org"],
+  ]) {
+    const res = validatePublicDomain(raw);
+    assert.equal(res.ok, true, `Expected public domain allowed: ${raw}`);
+    assert.equal(res.domain, expected);
+  }
+});
+
+test("Strict telemetry privacy gate rejects any raw text, author, or userId", () => {
+  const valid = validateAnonymousTelemetry({
+    domain: "instagram.com",
+    grade: "E",
+    flag: "scam_fomo",
+    action: "skip",
+    latencyMs: 47.5,
+    modelVersion: "distil-lfm2-350m-v1",
+    count: 1,
+  });
+  assert.equal(valid.ok, true);
+
+  for (const forbiddenField of ["text", "caption", "altText", "author", "userId", "email"]) {
+    const res = validateAnonymousTelemetry({
+      domain: "instagram.com",
+      grade: "E",
+      flag: "scam_fomo",
+      action: "skip",
+      latencyMs: 47.5,
+      modelVersion: "distil-lfm2-350m-v1",
+      count: 1,
+      [forbiddenField]: "private-data",
+    });
+    assert.equal(res.ok, false, `Expected privacy gate to reject '${forbiddenField}'`);
+  }
+});
