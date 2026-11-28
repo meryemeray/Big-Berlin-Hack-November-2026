@@ -5,7 +5,7 @@ import {
   type TestVerdict,
 } from '../../core/api.ts';
 import { BRIDGE_START_COMMAND, parseBridgeUrl } from '../../core/bridge-url.ts';
-import { ACTION_OPTIONS } from '../../core/categories.ts';
+import { actionOutcome } from '../../core/categories.ts';
 import { HEALTH_BAND_LABELS, healthBand } from '../../core/health.ts';
 import { describeModel, FINE_TUNED_MODEL_ID, isFineTunedModel } from '../../core/models.ts';
 import { sectionHead } from '../components.ts';
@@ -452,7 +452,7 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
 
 function renderVerdict(verdict: TestVerdict): HTMLElement {
   const band = healthBand(verdict.healthScore);
-  const outcome = ACTION_OPTIONS.find((o) => o.action === verdict.action)?.outcome ?? '';
+  const outcome = actionOutcome(verdict.action);
   return h(
     'div',
     { class: `verdict band-${band}` },

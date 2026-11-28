@@ -6,7 +6,13 @@ import type {
 } from '../../../shared/contracts.ts';
 import { DIET_PRESETS, normalizeAuthor } from '../../../shared/policy.ts';
 import { DEFAULT_BRIDGE_URL, parseBridgeUrl } from './bridge-url.ts';
-import { FILTER_CATEGORIES, type PresetId, type Sensitivity } from './categories.ts';
+import {
+  FILTER_CATEGORIES,
+  PRESET_OPTIONS,
+  type PresetId,
+  type Sensitivity,
+  toAppAction,
+} from './categories.ts';
 import { MODEL_ID_PATTERN } from './models.ts';
 
 export const SETTINGS_VERSION = 1;
@@ -44,11 +50,18 @@ export function defaultSettings(): AppSettings {
   };
 }
 
+/** A shared preset's rules as the app offers them ("warn" becomes "blur"). */
+function presetRules(id: PresetId): UserDietProfile['rules'] {
+  const rules = { ...DIET_PRESETS[id].rules };
+  for (const flag of Object.keys(rules) as ContentFlag[]) rules[flag] = toAppAction(rules[flag]);
+  return rules;
+}
+
 function presetDiet(id: PresetId, keep?: UserDietProfile): UserDietProfile {
   const preset = DIET_PRESETS[id];
   return {
     preset: id,
-    rules: { ...preset.rules },
+    rules: presetRules(id),
     minSeverityToEnforce: preset.minSeverityToEnforce,
     allowlistedAuthors: [...(keep?.allowlistedAuthors ?? [])],
     // Strict mode is owned by the 2FA lock, never switched on by picking a preset.
@@ -61,10 +74,12 @@ export function detectPreset(
   rules: UserDietProfile['rules'],
   minSeverity: Sensitivity,
 ): DietPresetId {
-  for (const [id, preset] of Object.entries(DIET_PRESETS)) {
-    if (preset.minSeverityToEnforce !== minSeverity) continue;
-    const same = FILTER_CATEGORIES.every(({ flag }) => preset.rules[flag] === rules[flag]);
-    if (same) return id as PresetId;
+  for (const { id } of PRESET_OPTIONS) {
+    if (DIET_PRESETS[id].minSeverityToEnforce !== minSeverity) continue;
+    const expected = presetRules(id);
+    if (FILTER_CATEGORIES.every(({ flag }) => expected[flag] === toAppAction(rules[flag]))) {
+      return id;
+    }
   }
   return 'custom';
 }
@@ -79,7 +94,7 @@ export function setRule(
   action: EnforceAction,
 ): UserDietProfile {
   if (flag === 'benign') return diet;
-  const rules = { ...diet.rules, [flag]: action };
+  const rules = { ...diet.rules, [flag]: toAppAction(action) };
   return { ...diet, rules, preset: detectPreset(rules, diet.minSeverityToEnforce) };
 }
 
@@ -128,7 +143,7 @@ function normalizeDiet(raw: unknown, fallback: UserDietProfile): UserDietProfile
     for (const { flag } of FILTER_CATEGORIES) {
       const action = raw.rules[flag];
       if (typeof action === 'string' && ACTIONS.has(action as EnforceAction)) {
-        rules[flag] = action as EnforceAction;
+        rules[flag] = toAppAction(action as EnforceAction); // older settings may hold "warn"
       }
     }
   }

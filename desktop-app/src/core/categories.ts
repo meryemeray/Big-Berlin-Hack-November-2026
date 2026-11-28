@@ -3,6 +3,11 @@ import type { ContentFlag, DietPresetId, EnforceAction } from '../../../shared/c
 /** Every flag the model can raise except `benign`, which is always shown. */
 export type FilterFlag = Exclude<ContentFlag, 'benign'>;
 export type PresetId = Exclude<DietPresetId, 'custom'>;
+/**
+ * What the app lets you pick. The extension blurs "warn" verdicts exactly like "blur",
+ * so offering both would suggest a difference that isn't there.
+ */
+export type AppAction = Exclude<EnforceAction, 'warn'>;
 export type Sensitivity = 1 | 2 | 3;
 
 export interface FilterCategory {
@@ -47,7 +52,7 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
 ];
 
 export interface ActionOption {
-  action: EnforceAction;
+  action: AppAction;
   label: string;
   /** What happens to a matching post, e.g. for the test result. */
   outcome: string;
@@ -56,10 +61,19 @@ export interface ActionOption {
 /** Wording matches the extension: "Blur" keeps a reveal button, "Remove" is destroy mode. */
 export const ACTION_OPTIONS: readonly ActionOption[] = [
   { action: 'allow', label: 'Show', outcome: 'Shown as usual' },
-  { action: 'warn', label: 'Warn', outcome: 'Shown with a warning label' },
   { action: 'blur', label: 'Blur', outcome: 'Blurred until you reveal it' },
   { action: 'skip', label: 'Remove', outcome: 'Removed from your feed' },
 ];
+
+export function toAppAction(action: EnforceAction): AppAction {
+  return action === 'warn' ? 'blur' : action;
+}
+
+/** What happens to a post for any verdict, including "warn" from a model or the bridge. */
+export function actionOutcome(action: EnforceAction): string {
+  const appAction = toAppAction(action);
+  return ACTION_OPTIONS.find((option) => option.action === appAction)?.outcome ?? '';
+}
 
 export interface PresetOption {
   id: PresetId;
@@ -67,32 +81,32 @@ export interface PresetOption {
   description: string;
 }
 
-/** Descriptions follow the rules in shared/policy.ts DIET_PRESETS. */
+/**
+ * Descriptions follow the rules in shared/policy.ts DIET_PRESETS with "warn" read as
+ * "blur". That makes calm_feed identical to balanced, so the app doesn't offer it.
+ */
 export const PRESET_OPTIONS: readonly PresetOption[] = [
   {
     id: 'balanced',
     title: 'Balanced',
-    description: 'Removes scams and dangerous posts, blurs triggers and political outrage.',
-  },
-  {
-    id: 'calm_feed',
-    title: 'Calm feed',
-    description: 'Blurs everything built to upset you or rush you.',
+    description: 'Removes scams and dangerous posts, blurs everything else that’s harmful.',
   },
   {
     id: 'low_outrage',
     title: 'No politics',
-    description: 'Removes political outrage, blurs doom and body-image triggers.',
+    description:
+      'Also removes political outrage. Blurs doom, body-image triggers and fake urgency.',
   },
   {
     id: 'ed_recovery',
     title: 'ED recovery',
-    description: 'Removes body-image and diet triggers entirely.',
+    description: 'Also removes body-image and diet triggers. Blurs the rest.',
   },
   {
     id: 'anti_scam',
-    title: 'Scams only',
-    description: 'Removes scams and dangerous posts, leaves everything else visible.',
+    title: 'Light touch',
+    description:
+      'Removes scams and dangerous posts, blurs body-image triggers and fake urgency, shows the rest.',
   },
 ];
 
