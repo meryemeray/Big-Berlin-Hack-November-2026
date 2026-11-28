@@ -398,6 +398,7 @@ def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "activeModel": state.active_model,
+        "configuredModel": state.active_model,
         "backend": profile["backend"],
         # Only models that can run on this machine; the full plan is in registeredModels.
         "availableModels": state.usable_models(),
