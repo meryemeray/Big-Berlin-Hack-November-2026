@@ -68,7 +68,7 @@ function toExtensionSignal(preloaded: PreloadedPost): PostSignal {
     audioTitle: signal.audioTitle,
     mediaType: signal.mediaType,
     imageUrl: media[0]?.imageUrl,
-    audioUrl: media[0]?.audioUrl,
+    audioUrl: media.find((item) => item.audioUrl && item.hasAudio !== false)?.audioUrl,
   };
 }
 
@@ -389,6 +389,10 @@ export class FeedGuard {
   private reveal(post: HTMLElement, decision: Decision): void {
     decision.revealed = true;
     this.unblock(post);
+    // We kept the video paused while it was blocked, but the site's player still thinks it's
+    // playing: without this, the first click on the video only "pauses" it and it takes a
+    // second click to start. The "Show anyway" click lets browsers play it with sound.
+    playMainVideo(post);
   }
 
   private unblock(post: HTMLElement): void {
@@ -500,4 +504,19 @@ function markMedia(post: HTMLElement): void {
 
 function pauseMedia(event: Event): void {
   if (event.target instanceof HTMLMediaElement) event.target.pause();
+}
+
+/** Starts the post's largest video (a post can also hold small preview or avatar videos). */
+export function playMainVideo(post: ParentNode): void {
+  let main = post.querySelector('video');
+  let largest = 0;
+  for (const video of post.querySelectorAll('video')) {
+    const { width, height } = video.getBoundingClientRect();
+    if (width * height > largest) {
+      largest = width * height;
+      main = video;
+    }
+  }
+  // play() rejects if the browser still refuses (e.g. the video has no source yet): nothing to do.
+  if (main?.paused) main.play().catch(() => undefined);
 }

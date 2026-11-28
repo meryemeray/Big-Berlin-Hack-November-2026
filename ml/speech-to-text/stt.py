@@ -222,7 +222,9 @@ _HALLUCINATIONS = frozenset({
 })
 
 
-def is_hallucination(text: str, no_speech_prob: float = 0.0, avg_logprob: float = 0.0) -> bool:
+def is_hallucination(
+    text: str, no_speech_prob: float = 0.0, avg_logprob: float = 0.0, compression_ratio: float = 0.0
+) -> bool:
     normalized = re.sub(r"[\W_]+", " ", text.lower()).strip()
     return (
         not normalized  # only symbols such as "♪"
@@ -230,6 +232,7 @@ def is_hallucination(text: str, no_speech_prob: float = 0.0, avg_logprob: float 
         or normalized.startswith("untertitel")  # "Untertitel im Auftrag des ZDF", "… Amara.org"
         or "amara org" in normalized
         or (no_speech_prob > 0.6 and avg_logprob < -1.0)  # Whisper's own "probably not speech"
+        or compression_ratio > 2.4  # repetition loop ("OOOO…", "Ko! Ko! Ko!"), Whisper's own limit
     )
 
 
@@ -274,11 +277,14 @@ class LocalWhisperEngine:
                 beam_size=1,  # greedy: fastest, accuracy was fine for classification
                 vad_filter=True,  # skips music/silence quickly
                 condition_on_previous_text=False,  # fewer repetition loops
+                # One pass, no retries at higher temperatures. Retries only help on audio Whisper
+                # can't read anyway (chanting, singing) and took a music Reel from 2 s to 13 s.
+                temperature=0.0,
             )
             kept = [
                 Segment(s.text.strip(), round(s.start, 2), round(s.end, 2))
                 for s in segments  # lazy: decoding happens while iterating
-                if not is_hallucination(s.text, s.no_speech_prob, s.avg_logprob)
+                if not is_hallucination(s.text, s.no_speech_prob, s.avg_logprob, s.compression_ratio)
             ]
         except ValueError as err:  # e.g. a language code Whisper doesn't know
             raise TranscriptionError(f"Whisper rejected the request: {err}") from None
