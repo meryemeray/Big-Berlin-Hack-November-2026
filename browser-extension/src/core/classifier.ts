@@ -18,6 +18,13 @@ const VALID_FLAGS: ReadonlySet<string> = new Set<RuleFlag>([
   'dark_pattern_urgency',
 ]);
 
+/** Maps nutriscore-v2 7-class flags onto the extension's 5 canonical RuleFlag badges. */
+const FLAG_ALIASES: Record<string, RuleFlag> = {
+  ed_body_trigger: 'body_image_pressure',
+  political_outrage_bait: 'outrage_bait',
+  emotional_doom_manip: 'outrage_bait',
+};
+
 /**
  * Made-up verdict used for every blocked post and reel when the local SLM bridge
  * (127.0.0.1:8787/classify) is not running.
@@ -42,9 +49,18 @@ export function parseSlmVerdict(raw: unknown): Verdict | null {
   const data = raw as Record<string, unknown>;
   if (typeof data.action !== 'string' || !VALID_ACTIONS.has(data.action)) return null;
 
-  const flags = Array.isArray(data.flags)
-    ? data.flags.filter((f): f is RuleFlag => typeof f === 'string' && VALID_FLAGS.has(f))
-    : [];
+  const rawFlags = Array.isArray(data.flags)
+    ? data.flags
+    : typeof data.flag === 'string' && data.flag !== 'benign'
+      ? [data.flag]
+      : [];
+  const flags = [
+    ...new Set(
+      rawFlags
+        .map((f) => (typeof f === 'string' ? (FLAG_ALIASES[f] ?? f) : ''))
+        .filter((f): f is RuleFlag => VALID_FLAGS.has(f)),
+    ),
+  ];
 
   let healthScore: number;
   if (typeof data.healthScore === 'number' && !Number.isNaN(data.healthScore)) {

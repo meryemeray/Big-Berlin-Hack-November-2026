@@ -15,11 +15,26 @@
         </div>
       </header>
 
+      <fieldset class="setting">
+        <legend>Flagged posts</legend>
+        <div class="segmented">
+          <label>
+            <input type="radio" name="block-mode" value="blur" />
+            <span>Blur</span>
+          </label>
+          <label>
+            <input type="radio" name="block-mode" value="destroy" />
+            <span>Destroy</span>
+          </label>
+        </div>
+        <p id="mode-hint" class="hint"></p>
+      </fieldset>
+
       <p id="status" class="status">Checking this tab…</p>
 
       <dl id="stats" class="stats" hidden>
         <div>
-          <dt>Blocked</dt>
+          <dt id="blocked-label">Blocked</dt>
           <dd id="blocked-count">0</dd>
         </div>
         <div>
@@ -28,7 +43,7 @@
         </div>
       </dl>
 
-      <p id="mode" class="mode"></p>
+      <p id="policy" class="policy"></p>
 
       <footer>Supports Instagram posts &amp; reels and LinkedIn posts.</footer>
     </main>

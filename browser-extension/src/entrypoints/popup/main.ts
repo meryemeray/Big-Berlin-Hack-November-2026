@@ -1,11 +1,18 @@
 import { browser } from 'wxt/browser';
+import { type BlockMode, isBlockMode } from '../../core/block-mode';
 import type { GuardRequest, GuardStatus } from '../../core/messages';
+import { blockModeSetting, readBlockMode } from '../../settings';
 import '../../styles/tokens.css';
 import './style.css';
 
 const PLATFORM_NAMES: Record<GuardStatus['platform'], string> = {
   instagram: 'Instagram',
   linkedin: 'LinkedIn',
+};
+
+const MODE_HINTS: Record<BlockMode, string> = {
+  blur: 'Blurred with a reason. You can still reveal them.',
+  destroy: 'Removed from your feed. You won’t see them at all.',
 };
 
 const REFRESH_MS = 1000;
@@ -18,10 +25,36 @@ function getElement(id: string): HTMLElement {
 
 const statusEl = getElement('status');
 const statsEl = getElement('stats');
+const blockedLabelEl = getElement('blocked-label');
 const blockedEl = getElement('blocked-count');
 const seenEl = getElement('seen-count');
 const seenLabelEl = getElement('seen-label');
-const modeEl = getElement('mode');
+const policyEl = getElement('policy');
+const modeHintEl = getElement('mode-hint');
+const modeInputs = [...document.querySelectorAll<HTMLInputElement>('input[name="block-mode"]')];
+
+// ---- Blur / destroy switch ------------------------------------------------
+
+function renderMode(mode: BlockMode): void {
+  for (const input of modeInputs) input.checked = input.value === mode;
+  modeHintEl.textContent = MODE_HINTS[mode];
+  blockedLabelEl.textContent = mode === 'destroy' ? 'Removed' : 'Blocked';
+}
+
+for (const input of modeInputs) {
+  input.addEventListener('change', () => {
+    if (!input.checked || !isBlockMode(input.value)) return;
+    renderMode(input.value);
+    void blockModeSetting.setValue(input.value);
+  });
+}
+
+void readBlockMode().then(renderMode);
+blockModeSetting.watch((mode) => {
+  if (isBlockMode(mode)) renderMode(mode);
+});
+
+// ---- Status of the active tab ---------------------------------------------
 
 async function requestStatus(): Promise<GuardStatus | null> {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
@@ -35,11 +68,11 @@ async function requestStatus(): Promise<GuardStatus | null> {
   }
 }
 
-function render(status: GuardStatus | null): void {
+function renderStatus(status: GuardStatus | null): void {
   if (!status) {
     statusEl.textContent = 'Open Instagram or LinkedIn (or reload the tab) to use NutriGuard.';
     statsEl.hidden = true;
-    modeEl.textContent = '';
+    policyEl.textContent = '';
     return;
   }
   statusEl.textContent = `Active on ${PLATFORM_NAMES[status.platform]}`;
@@ -47,10 +80,10 @@ function render(status: GuardStatus | null): void {
   blockedEl.textContent = String(status.blockedCount);
   seenEl.textContent = String(status.seenCount);
   seenLabelEl.textContent = status.kind === 'reel' ? 'Reels seen' : 'Posts seen';
-  modeEl.textContent =
-    status.mode === 'slm'
-      ? `Local AI (${status.modelName ?? 'Qwen3.5-0.8B-LoRA'}): harmful posts are blocked offline.`
-      : `Demo mode: every ${ordinal(status.everyNth)} post and reel is blocked.`;
+  policyEl.textContent =
+    status.engine === 'slm'
+      ? `Local AI (${status.modelName ?? 'Qwen3.5-0.8B-LoRA'}): flagging harmful posts offline.`
+      : `Demo: every ${ordinal(status.everyNth)} post and reel is flagged.`;
 }
 
 function ordinal(n: number): string {
@@ -66,7 +99,7 @@ function ordinal(n: number): string {
 }
 
 async function refresh(): Promise<void> {
-  render(await requestStatus());
+  renderStatus(await requestStatus());
 }
 
 void refresh();

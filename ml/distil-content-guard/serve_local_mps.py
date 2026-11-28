@@ -228,6 +228,30 @@ class LocalSLMEngine:
         pil_image = fetch_safe_instagram_image(image_url) if self.vision_ready else None
         used_vision = False
 
+        # Empty-input safety guard: if no image was fetched AND caption/transcript/meaningful alt
+        # are all empty or tiny, return conservative allow instead of letting the SLM hallucinate.
+        caption_clean = str(payload.get("caption") or "").strip()
+        transcript_clean = str(payload.get("audioTranscript") or "").strip()
+        raw_alt = payload.get("altText")
+        alt_joined = (
+            " ".join(str(x) for x in raw_alt) if isinstance(raw_alt, list) else str(raw_alt or "")
+        ).strip()
+        alt_meaningful = bool(
+            len(alt_joined) >= 24
+            and not re.match(r"^(photo by|may be an image of|.*profile picture)", alt_joined, re.I)
+        )
+        if pil_image is None and len(caption_clean) < 12 and not transcript_clean and not alt_meaningful:
+            return (
+                {
+                    "action": "allow",
+                    "severity": 2,
+                    "flags": [],
+                    "label": "Insufficient Context",
+                    "reason": "Skipped classification for sparse media-only post without text or image",
+                },
+                False,
+            )
+
         with self.lock, torch.inference_mode():
             inputs = None
             if pil_image is not None and self.processor is not None:

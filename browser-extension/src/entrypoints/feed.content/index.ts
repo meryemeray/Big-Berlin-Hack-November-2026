@@ -1,21 +1,30 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { resolveAdapter } from '../../adapters';
+import { isBlockMode } from '../../core/block-mode';
 import { bridgeClassifier } from '../../core/classifier';
 import { isGuardRequest } from '../../core/messages';
 import { FeedGuard } from '../../guard/feed-guard';
+import { blockModeSetting, readBlockMode } from '../../settings';
 import './style.css';
 
 export default defineContentScript({
   matches: ['*://*.instagram.com/*', '*://*.linkedin.com/*'],
   runAt: 'document_idle',
 
-  main(ctx) {
+  async main(ctx) {
     const adapter = resolveAdapter(location.hostname);
     if (!adapter) return;
 
-    const guard = new FeedGuard(adapter, bridgeClassifier);
+    // Read the mode before the first scan so destroy mode never flashes a blocked post.
+    const guard = new FeedGuard(adapter, bridgeClassifier, await readBlockMode());
     guard.start(ctx);
+
+    // Switching modes in the popup applies to open tabs immediately.
+    const unwatch = blockModeSetting.watch((mode) => {
+      if (isBlockMode(mode)) guard.setMode(mode);
+    });
+    ctx.onInvalidated(unwatch);
 
     const onMessage = (
       message: unknown,

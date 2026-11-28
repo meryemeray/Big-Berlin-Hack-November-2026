@@ -1,0 +1,58 @@
+# Aikido Pre-Flight Local Security Gate (PowerShell)
+# Run before every PR / push to keep Aikido at 0 vulnerabilities.
+$ErrorActionPreference = "Stop"
+
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+$Failures = @()
+
+Write-Host "=== NutriLabel x NutriGuard Security Gate ===" -ForegroundColor Cyan
+
+# 1. Check no .env files are tracked in git
+$TrackedEnv = git -C $RepoRoot ls-files ".env" ".env.local" ".env.*.local" "*.pem" "*.key"
+if ($TrackedEnv) {
+    $Failures += "Secret/env file tracked in git: $TrackedEnv"
+}
+
+# 2. Scan code files for Aikido SAST/XSS/CORS/Secret antipatterns
+$CodeFiles = Get-ChildItem -Path $RepoRoot -Recurse -File | Where-Object {
+    $_.FullName -notmatch "\\(\.git|node_modules|\.next|\.venv|dist|Planning)\\" -and
+    $_.Extension -in @(".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".sql", ".json") -and
+    $_.Name -ne "security-gate.ps1"
+}
+
+$Patterns = @(
+    @{ Name = "dangerouslySetInnerHTML"; Regex = "dangerouslySetInnerHTML" },
+    @{ Name = "innerHTML assignment"; Regex = "\.innerHTML\s*=" },
+    @{ Name = "eval() / new Function"; Regex = "\b(eval\s*\(|new\s+Function\s*\()" },
+    @{ Name = "Wildcard CORS"; Regex = "Access-Control-Allow-Origin['""\s:]*\*|allow_origins\s*=\s*\[\s*['""]\*['""]" },
+    @{ Name = "Non-loopback Python bind"; Regex = "host\s*=\s*['""]0\.0\.0\.0['""]" },
+    @{ Name = "Unsafe yaml.load"; Regex = "\byaml\.load\s*\(" },
+    @{ Name = "subprocess shell=True"; Regex = "shell\s*=\s*True" },
+    @{ Name = "Google API key literal"; Regex = "AIza[0-9A-Za-z\-_]{35}" },
+    @{ Name = "Tavily API key literal"; Regex = "tvly-[0-9A-Za-z\-_]{20,}" },
+    @{ Name = "OpenAI-style key literal"; Regex = "sk-[0-9A-Za-z]{20,}" }
+)
+
+foreach ($pat in $Patterns) {
+    $hits = $CodeFiles | Select-String -Pattern $pat.Regex
+    if ($hits) {
+        foreach ($h in $hits) {
+            $Failures += "$($pat.Name) found in $($h.Path):$($h.LineNumber)"
+        }
+    }
+}
+
+# 3. Ensure no large binary weights staged/tracked
+$TrackedWeights = git -C $RepoRoot ls-files "*.gguf" "*.safetensors" "*.bin" "*.onnx"
+if ($TrackedWeights) {
+    $Failures += "Large model weight tracked in git: $TrackedWeights"
+}
+
+if ($Failures.Count -gt 0) {
+    Write-Host "SECURITY GATE FAILED:" -ForegroundColor Red
+    $Failures | ForEach-Object { Write-Host "  - $_" -ForegroundColor Red }
+    exit 1
+}
+
+Write-Host "PASS: 0 SAST antipatterns, 0 leaked secrets, 0 tracked env/weights." -ForegroundColor Green
+exit 0

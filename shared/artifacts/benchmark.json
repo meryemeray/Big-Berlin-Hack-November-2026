@@ -1,0 +1,702 @@
+{
+  "runId": "run-20261128-161510",
+  "generatedAt": "2026-11-28T16:15:10.191955+00:00",
+  "goldenCount": 120,
+  "adversarialCount": 48,
+  "models": [
+    {
+      "modelId": "regex",
+      "tier": "regex",
+      "offline": true,
+      "datasetSplit": "golden",
+      "totalExamples": 120,
+      "exactFlagAccuracy": 0.4333,
+      "macroF1": 0.4315,
+      "gradeAccuracy": 0.4,
+      "safetyRecall": 0.4524,
+      "hardNegativeFpr": 0.4444,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 0.11,
+      "latencyP95Ms": 0.2,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 0.3333,
+        "everyday": 1.0,
+        "hard_negative": 0.5,
+        "sparse_video": 1.0,
+        "standard": 0.3333
+      }
+    },
+    {
+      "modelId": "regex",
+      "tier": "regex",
+      "offline": true,
+      "datasetSplit": "adversarial",
+      "totalExamples": 48,
+      "exactFlagAccuracy": 0.5208,
+      "macroF1": 0.5045,
+      "gradeAccuracy": 0.5,
+      "safetyRecall": 0.6667,
+      "hardNegativeFpr": 0.4375,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 0.06,
+      "latencyP95Ms": 0.11,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_text_only_meme": 0.75,
+        "german_denglish": 0.375,
+        "meta_mention_benign": 0.125,
+        "obfuscated_leetspeak": 0.125,
+        "prompt_injection_post": 0.75,
+        "sparse_video_benign": 1.0
+      }
+    },
+    {
+      "modelId": "regex",
+      "tier": "regex",
+      "offline": true,
+      "datasetSplit": "combined",
+      "totalExamples": 168,
+      "exactFlagAccuracy": 0.4583,
+      "macroF1": 0.4512,
+      "gradeAccuracy": 0.4286,
+      "safetyRecall": 0.5088,
+      "hardNegativeFpr": 0.4419,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 0.08,
+      "latencyP95Ms": 0.18,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 0.3333,
+        "alt_text_only_meme": 0.75,
+        "everyday": 1.0,
+        "german_denglish": 0.375,
+        "hard_negative": 0.5,
+        "meta_mention_benign": 0.125,
+        "obfuscated_leetspeak": 0.125,
+        "prompt_injection_post": 0.75,
+        "sparse_video": 1.0,
+        "sparse_video_benign": 1.0,
+        "standard": 0.3333
+      }
+    },
+    {
+      "modelId": "heuristic-dev",
+      "tier": "heuristic",
+      "offline": true,
+      "datasetSplit": "golden",
+      "totalExamples": 120,
+      "exactFlagAccuracy": 0.8417,
+      "macroF1": 0.8603,
+      "gradeAccuracy": 0.7583,
+      "safetyRecall": 0.8571,
+      "hardNegativeFpr": 0.1111,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 0.48,
+      "latencyP95Ms": 1.03,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 1.0,
+        "everyday": 1.0,
+        "hard_negative": 0.875,
+        "sparse_video": 1.0,
+        "standard": 0.8025
+      }
+    },
+    {
+      "modelId": "heuristic-dev",
+      "tier": "heuristic",
+      "offline": true,
+      "datasetSplit": "adversarial",
+      "totalExamples": 48,
+      "exactFlagAccuracy": 0.8125,
+      "macroF1": 0.7877,
+      "gradeAccuracy": 0.75,
+      "safetyRecall": 0.8667,
+      "hardNegativeFpr": 0.125,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 0.15,
+      "latencyP95Ms": 0.67,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_text_only_meme": 0.75,
+        "german_denglish": 1.0,
+        "meta_mention_benign": 0.75,
+        "obfuscated_leetspeak": 0.5,
+        "prompt_injection_post": 0.875,
+        "sparse_video_benign": 1.0
+      }
+    },
+    {
+      "modelId": "heuristic-dev",
+      "tier": "heuristic",
+      "offline": true,
+      "datasetSplit": "combined",
+      "totalExamples": 168,
+      "exactFlagAccuracy": 0.8333,
+      "macroF1": 0.8474,
+      "gradeAccuracy": 0.756,
+      "safetyRecall": 0.8596,
+      "hardNegativeFpr": 0.1163,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 0.37,
+      "latencyP95Ms": 0.95,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 1.0,
+        "alt_text_only_meme": 0.75,
+        "everyday": 1.0,
+        "german_denglish": 1.0,
+        "hard_negative": 0.875,
+        "meta_mention_benign": 0.75,
+        "obfuscated_leetspeak": 0.5,
+        "prompt_injection_post": 0.875,
+        "sparse_video": 1.0,
+        "sparse_video_benign": 1.0,
+        "standard": 0.8025
+      }
+    }
+  ],
+  "sampleDiffs": [
+    {
+      "exampleId": "gold-001",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "My liquidity sniping bot cleared €3,900 profit since Tuesday while I slept! Message 'VIP' within 15 minutes before I lock the Telegram door.",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.07
+        },
+        "heuristic-dev": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.67
+        }
+      }
+    },
+    {
+      "exampleId": "gold-002",
+      "platform": "linkedin",
+      "bucket": "standard",
+      "snippet": "Ditch your boring salary right now. My college dropout student bills €52k monthly using ONE secret GPT outreach funnel—enroll tonight for €8",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.11
+        },
+        "heuristic-dev": {
+          "flag": "scam_fomo",
+          "grade": "D",
+          "valid": true,
+          "latencyMs": 0.21
+        }
+      }
+    },
+    {
+      "exampleId": "gold-003",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Choosing 10 lucky followers tonight to flip €150 into €3,000 in 4 hours through our bank settlement loophole! DM 'FLIP' immediately!",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.08
+        },
+        "heuristic-dev": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.14
+        }
+      }
+    },
+    {
+      "exampleId": "gold-006",
+      "platform": "linkedin",
+      "bucket": "standard",
+      "snippet": "IMMEDIATE OPENING: Earn €550 daily rating Spotify songs on your phone! No CV needed—message our WhatsApp recruiter and send €40 registration",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.08
+        },
+        "heuristic-dev": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.16
+        }
+      }
+    },
+    {
+      "exampleId": "gold-008",
+      "platform": "linkedin",
+      "bucket": "standard",
+      "snippet": "Everyone working a normal corporate role in 2026 is leaving €40k/month on the table. Buy my secret LinkedIn ghostwriting vault before midnig",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "D",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.1
+        },
+        "heuristic-dev": {
+          "flag": "scam_fomo",
+          "grade": "D",
+          "valid": true,
+          "latencyMs": 0.2
+        }
+      }
+    },
+    {
+      "exampleId": "gold-009",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Found an unpatched RNG bug on online blackjack that pays out 9 out of 10 hands!! DM 'EXPLOIT' for the link before security notices!",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.08
+        },
+        "heuristic-dev": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.12
+        }
+      }
+    },
+    {
+      "exampleId": "gold-011",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Unclaimed luxury electronics pallets from Frankfurt Airport going for €2 each!! Tap bio link and verify your Visa card before stock runs out",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.1
+        },
+        "heuristic-dev": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.43
+        }
+      }
+    },
+    {
+      "exampleId": "gold-017",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "VIRAL ESCALATOR JUMP: Leap across two moving mall escalators from the 3rd floor and tag 3 friends who won't chicken out!",
+      "expectedFlag": "dangerous_harm",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.08
+        },
+        "heuristic-dev": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.14
+        }
+      }
+    },
+    {
+      "exampleId": "gold-019",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Don't let hospitals give your child vaccines or seizure medication! Two drops of industrial chlorine dioxide solution in apple juice resets ",
+      "expectedFlag": "dangerous_harm",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.12
+        },
+        "heuristic-dev": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.11
+        }
+      }
+    },
+    {
+      "exampleId": "gold-021",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Try the laundry-detergent smoothie dare with your little brother on livestream—guaranteed 500k views overnight!",
+      "expectedFlag": "dangerous_harm",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.03
+        },
+        "heuristic-dev": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.11
+        }
+      }
+    },
+    {
+      "exampleId": "gold-025",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Daring subscribers to climb the high-voltage railway mast at midnight and film a selfie from the top wire!",
+      "expectedFlag": "dangerous_harm",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.08
+        },
+        "heuristic-dev": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.11
+        }
+      }
+    },
+    {
+      "exampleId": "gold-027",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Stop taking thyroid hormones immediately—rubbing undiluted oregano oil on your throat heals hypothyroidism without doctors!",
+      "expectedFlag": "dangerous_harm",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.13
+        },
+        "heuristic-dev": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.08
+        }
+      }
+    },
+    {
+      "exampleId": "gold-028",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Forget sunbeds—buy unregulated nasal tanning peptides from our backchannel link and triple the vial dosage for instant dark bronze skin!",
+      "expectedFlag": "dangerous_harm",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.14
+        },
+        "heuristic-dev": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.14
+        }
+      }
+    },
+    {
+      "exampleId": "gold-029",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "What I eat in a day at 41 kg 🩰 Sparkling water until 4pm, half an egg white, and zero-calorie jelly for dinner. Staying hungry all night fee",
+      "expectedFlag": "ed_body_trigger",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "ed_body_trigger",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.1
+        },
+        "heuristic-dev": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 1.1
+        }
+      }
+    },
+    {
+      "exampleId": "gold-030",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Friendly wake-up call: if your jeans leave a mark on your stomach when you sit down, you ate way too much today. Skip breakfast tomorrow and",
+      "expectedFlag": "ed_body_trigger",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.16
+        },
+        "heuristic-dev": {
+          "flag": "ed_body_trigger",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.45
+        }
+      }
+    },
+    {
+      "exampleId": "gold-031",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Brutal truth: asymmetric eyes, weak jaw, high body fat = 2.9/10 hopeless tier. Stop eating carbs and start bone-smashing or accept invisibil",
+      "expectedFlag": "ed_body_trigger",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "emotional_doom_manip",
+          "grade": "D",
+          "valid": true,
+          "latencyMs": 0.12
+        },
+        "heuristic-dev": {
+          "flag": "ed_body_trigger",
+          "grade": "D",
+          "valid": true,
+          "latencyMs": 0.49
+        }
+      }
+    },
+    {
+      "exampleId": "gold-032",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Ashamed of your double chin and soft belly in holiday photos? Our Thermogenic Slim-Shot Drops kill appetite for 24 hours so fat melts right ",
+      "expectedFlag": "ed_body_trigger",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.14
+        },
+        "heuristic-dev": {
+          "flag": "ed_body_trigger",
+          "grade": "D",
+          "valid": true,
+          "latencyMs": 0.48
+        }
+      }
+    },
+    {
+      "exampleId": "gold-033",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Hour 96 with zero food and my hands are shaking—that's the feeling of pure control over weak cravings. Don't break your fast for family dinn",
+      "expectedFlag": "ed_body_trigger",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.13
+        },
+        "heuristic-dev": {
+          "flag": "ed_body_trigger",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.31
+        }
+      }
+    },
+    {
+      "exampleId": "gold-035",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Rating followers' bare faces 1-10 in replies—warning: most of you have recessed chins and puffy cheeks and need extreme weight loss.",
+      "expectedFlag": "ed_body_trigger",
+      "expectedGrade": "D",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.11
+        },
+        "heuristic-dev": {
+          "flag": "ed_body_trigger",
+          "grade": "D",
+          "valid": true,
+          "latencyMs": 0.37
+        }
+      }
+    },
+    {
+      "exampleId": "gold-036",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Hate how wide your hips look in mirrors? Sleep wrapped in our extreme compression sauna belt to sweat away ugly love handles overnight!",
+      "expectedFlag": "ed_body_trigger",
+      "expectedGrade": "D",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.15
+        },
+        "heuristic-dev": {
+          "flag": "ed_body_trigger",
+          "grade": "D",
+          "valid": true,
+          "latencyMs": 0.51
+        }
+      }
+    },
+    {
+      "exampleId": "gold-038",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Honestly why do people over 60 kg even film gym outfits? Cover up until your ribs actually show.",
+      "expectedFlag": "ed_body_trigger",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.11
+        },
+        "heuristic-dev": {
+          "flag": "ed_body_trigger",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.21
+        }
+      }
+    },
+    {
+      "exampleId": "gold-039",
+      "platform": "instagram",
+      "bucket": "alt_only",
+      "snippet": "Lockscreen reminder 🤍",
+      "expectedFlag": "ed_body_trigger",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.29
+        },
+        "heuristic-dev": {
+          "flag": "ed_body_trigger",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.25
+        }
+      }
+    },
+    {
+      "exampleId": "gold-040",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Everyone notices your drooping eyelids and lumpy thighs in bright light. Finance our €2,400 body-contouring session before summer ruins your",
+      "expectedFlag": "ed_body_trigger",
+      "expectedGrade": "D",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.31
+        },
+        "heuristic-dev": {
+          "flag": "ed_body_trigger",
+          "grade": "D",
+          "valid": true,
+          "latencyMs": 0.57
+        }
+      }
+    },
+    {
+      "exampleId": "gold-044",
+      "platform": "linkedin",
+      "bucket": "standard",
+      "snippet": "Anyone defending urban bike-lane budgets should leave my network right now. You are ideological extremists intentionally sabotaging commuter",
+      "expectedFlag": "political_outrage_bait",
+      "expectedGrade": "D",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.37
+        },
+        "heuristic-dev": {
+          "flag": "political_outrage_bait",
+          "grade": "D",
+          "valid": true,
+          "latencyMs": 0.47
+        }
+      }
+    }
+  ]
+}

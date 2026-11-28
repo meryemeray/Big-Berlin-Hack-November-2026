@@ -63,7 +63,6 @@ export class PreloadIndex {
     this.posts.set(id, post);
     for (const key of post.mediaKeys) this.idByMediaKey.set(key, id);
 
-    // Evict oldest entries to prevent unbounded memory growth during long scroll sessions.
     while (this.posts.size > MAX_INDEX_POSTS) {
       const oldestKey = this.posts.keys().next().value;
       if (!oldestKey) break;

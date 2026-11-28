@@ -1,19 +1,24 @@
-import type { Locator, Page, TestInfo } from '@playwright/test';
+import type { BrowserContext, Locator, Page, TestInfo } from '@playwright/test';
 import { MOCK_VERDICT } from '../src/core/classifier';
 import { expect, test } from './fixtures';
 import { instagramPost } from './mock-feeds';
 
 const overlay = (post: Locator) => post.locator('[data-nutriguard-ui="overlay"]');
 
-// Resolved values of tokens from src/styles/tokens.css.
-const TOKEN_BG = 'rgb(15, 23, 42)';
-const TOKEN_TEXT = 'rgb(248, 250, 252)';
-const TOKEN_FAIR = 'rgb(245, 158, 11)';
+type Theme = 'light' | 'dark';
 
-/** Every blocked post and reel, on every platform, shows the same card. */
-async function expectBlocked(post: Locator, kind: 'post' | 'reel') {
+// Resolved values of tokens from src/styles/tokens.css.
+const TOKENS: Record<Theme, { text: string; fair: string }> = {
+  light: { text: 'rgb(29, 29, 31)', fair: 'rgb(168, 116, 24)' },
+  dark: { text: 'rgb(245, 245, 247)', fair: 'rgb(227, 180, 92)' },
+};
+const POPUP_BG_LIGHT = 'rgb(245, 245, 247)';
+
+/** Every blocked post and reel, on every platform, shows the same card, themed to the page. */
+async function expectBlocked(post: Locator, kind: 'post' | 'reel', theme: Theme = 'light') {
   await expect(post).toHaveAttribute('data-nutriguard', 'blocked');
   const card = overlay(post);
+  await expect(card).toHaveAttribute('data-theme', theme);
   await expect(card.locator('.title')).toHaveText('Content blocked');
   await expect(card.locator('[role="meter"]')).toHaveAttribute(
     'aria-valuenow',
@@ -26,11 +31,34 @@ async function expectBlocked(post: Locator, kind: 'post' | 'reel') {
   await expect(card.locator('.reason')).toHaveText(MOCK_VERDICT.reason);
   await expect(card.locator('.reveal')).toHaveText(`Show ${kind} anyway`);
   // Shared tokens resolve inside the shadow root; the card itself stays sharp.
-  await expect(card.locator('.title')).toHaveCSS('color', TOKEN_TEXT);
-  await expect(card.locator('.health-value')).toHaveCSS('color', TOKEN_FAIR);
+  await expect(card.locator('.title')).toHaveCSS('color', TOKENS[theme].text);
+  await expect(card.locator('.meter-fill')).toHaveCSS('background-color', TOKENS[theme].fair);
   await expect(card).toHaveCSS('filter', 'none');
-  // The post content underneath is blurred.
-  await expect(post.locator('[data-nutriguard-blur]').first()).toHaveCSS('filter', /blur/);
+  // No card window: text sits on the surface. The surface catches clicks over the blocked
+  // area, and everything blurred underneath is inert (no clicks, no keyboard focus).
+  await expect(card.locator('.card')).toHaveCount(0);
+  await expect(card).toHaveCSS('pointer-events', 'none');
+  await expect(card.locator('.veil')).toHaveCSS('pointer-events', 'auto');
+  await expect(card.locator('.content')).toHaveCSS('pointer-events', 'none');
+  await expect(card.locator('.reveal')).toHaveCSS('pointer-events', 'auto');
+  await expect(post.locator('[data-nutriguard-blur]').first()).toHaveAttribute('inert', '');
+  // The post structure underneath is softened to outlines.
+  await expect(post.locator('[data-nutriguard-blur]').first()).toHaveCSS('filter', /blur\(6px\)/);
+
+  if (kind === 'reel') {
+    // Reels: a rounded frosted pane; the blurred video is rounded to match.
+    await expect(card).toHaveAttribute('data-layout', 'reel');
+    await expect(card).toHaveCSS('border-radius', '18px');
+    await expect(post.locator('[data-nutriguard-media]').first()).toHaveCSS(
+      'clip-path',
+      'inset(0px round 18px)',
+    );
+  } else {
+    // Feed posts collapse to a short strip.
+    await expect(card).toHaveAttribute('data-layout', 'strip');
+    await expect(post).toHaveAttribute('data-nutriguard-compact', '');
+    await expect.poll(async () => (await post.boundingBox())?.height).toBeLessThanOrEqual(234); // 230 + borders
+  }
 }
 
 async function expectNotBlocked(post: Locator) {
@@ -39,10 +67,15 @@ async function expectNotBlocked(post: Locator) {
 }
 
 /** Asserts exactly the items at the given 0-based indexes are blocked. */
-async function expectBlockedIndexes(items: Locator, blocked: number[], kind: 'post' | 'reel') {
+async function expectBlockedIndexes(
+  items: Locator,
+  blocked: number[],
+  kind: 'post' | 'reel',
+  theme: Theme = 'light',
+) {
   const count = await items.count();
   for (let i = 0; i < count; i++) {
-    if (blocked.includes(i)) await expectBlocked(items.nth(i), kind);
+    if (blocked.includes(i)) await expectBlocked(items.nth(i), kind, theme);
     else await expectNotBlocked(items.nth(i));
   }
 }
@@ -75,6 +108,56 @@ test.describe('Instagram feed', () => {
     await screenshot(page, testInfo, 'instagram-feed', igPosts(page).nth(2));
   });
 
+  test('links behind the blur cannot be clicked or focused', async ({ page }) => {
+    const post = igPosts(page).nth(2);
+    await post.scrollIntoViewIfNeeded();
+    const urlBefore = page.url();
+
+    // Every link in the blocked post: a click at its position doesn't navigate.
+    for (const link of await post.locator('a[href]').all()) {
+      const box = await link.boundingBox();
+      if (!box) continue; // clipped away by the collapsed strip
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(150);
+      expect(page.url()).toBe(urlBefore);
+    }
+
+    // Keyboard users can't tab into it either.
+    const focused = await post
+      .locator('a[href]')
+      .first()
+      .evaluate((el) => {
+        (el as HTMLElement).focus();
+        return document.activeElement === el;
+      });
+    expect(focused).toBe(false);
+  });
+
+  test('obscures content media but keeps the avatar as an outline', async ({ page }) => {
+    const post = igPosts(page).nth(2);
+    await expect(post.locator('img[alt^="Photo"]')).toHaveAttribute('data-nutriguard-media', '');
+    await expect(post.locator('img[alt^="Photo"]')).toHaveCSS('filter', /blur\(36px\)/);
+    await expect(post.locator('img.avatar')).not.toHaveAttribute('data-nutriguard-media', /.*/);
+  });
+
+  test('the blocked strip lights up softly under the pointer', async ({ page }, testInfo) => {
+    const post = igPosts(page).nth(2);
+    await post.scrollIntoViewIfNeeded();
+    const box = await post.boundingBox();
+    if (!box) throw new Error('post not visible');
+
+    // Anywhere on the strip, not just over the text.
+    await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.2);
+    const veil = overlay(post).locator('.veil');
+    await expect(veil).toHaveClass(/is-active/);
+    const mx = await veil.evaluate((el) => el.style.getPropertyValue('--mx'));
+    expect(parseFloat(mx)).toBeGreaterThan(80);
+    await screenshot(page, testInfo, 'instagram-hover', post);
+
+    await page.mouse.move(5, 5);
+    await expect(veil).not.toHaveClass(/is-active/);
+  });
+
   test('keeps counting as the feed loads more posts', async ({ page }) => {
     await page.evaluate(
       (html) => document.querySelector('main')?.insertAdjacentHTML('beforeend', html),
@@ -100,7 +183,11 @@ test.describe('Instagram feed', () => {
     const post = igPosts(page).nth(2);
     await overlay(post).locator('.reveal').click();
     await expectNotBlocked(post);
-    await expect(post.locator('img')).toHaveCSS('filter', 'none');
+    await expect(post.locator('img[alt^="Photo"]')).toHaveCSS('filter', 'none');
+    // Expands back to its full height, and its links work again.
+    await expect(post).not.toHaveAttribute('data-nutriguard-compact', /.*/);
+    await expect.poll(async () => (await post.boundingBox())?.height).toBeGreaterThan(450);
+    await expect(post.locator('[inert]')).toHaveCount(0);
 
     await page.evaluate((html) => {
       const third = document.querySelectorAll('article:has(img)')[2];
@@ -112,12 +199,67 @@ test.describe('Instagram feed', () => {
   });
 });
 
-test('Instagram reels: blocks every third reel', async ({ page }, testInfo) => {
-  await page.goto('https://www.instagram.com/reels/abc123/');
-  const reels = page.locator('.reel-slot');
-  await expect(reels.nth(2)).toHaveAttribute('data-nutriguard', 'blocked');
-  await expectBlockedIndexes(reels, [2, 5], 'reel');
-  await screenshot(page, testInfo, 'instagram-reel', reels.nth(2));
+test.describe('Instagram reels', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('https://www.instagram.com/reels/abc123/');
+    await expect(page.locator('.reel-slot').nth(2)).toHaveAttribute('data-nutriguard', 'blocked');
+  });
+
+  test('blocks every third reel with dark glass on a dark page', async ({ page }, testInfo) => {
+    const reels = page.locator('.reel-slot');
+    await expectBlockedIndexes(reels, [2, 5], 'reel', 'dark');
+    await screenshot(page, testInfo, 'instagram-reel', reels.nth(2));
+  });
+
+  test('the glass surface fits the video and lights up under the pointer', async ({
+    page,
+  }, testInfo) => {
+    const reel = page.locator('.reel-slot').nth(2);
+    await reel.scrollIntoViewIfNeeded();
+    const host = overlay(reel);
+    const hostBox = await host.boundingBox();
+    const videoBox = await reel.locator('video').boundingBox();
+    expect(hostBox).not.toBeNull();
+    expect(videoBox).not.toBeNull();
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      expect(Math.abs(hostBox![key] - videoBox![key])).toBeLessThan(1.5);
+    }
+
+    // Anywhere on the reel, not just over the text.
+    await page.mouse.move(videoBox!.x + 40, videoBox!.y + 40);
+    const veil = host.locator('.veil');
+    await expect(veil).toHaveClass(/is-active/);
+    const mx = await veil.evaluate((el) => el.style.getPropertyValue('--mx'));
+    expect(parseFloat(mx)).toBeLessThan(20);
+    await screenshot(page, testInfo, 'instagram-reel-hover', reel);
+
+    await page.mouse.move(2, 2);
+    await expect(veil).not.toHaveClass(/is-active/);
+  });
+
+  test('blurred reel controls are inert, page controls outside it keep working', async ({
+    page,
+  }) => {
+    const reel = page.locator('.reel-slot').nth(2);
+    await reel.scrollIntoViewIfNeeded();
+
+    // The like button sits behind the blur: a click at its position must not reach it.
+    const like = reel.locator('button.like');
+    const box = await like.boundingBox();
+    if (!box) throw new Error('like button not laid out');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(like).not.toHaveAttribute('data-clicked', /.*/);
+
+    // Clicking on the blurred video itself is caught by the glass surface.
+    const video = await reel.locator('video').boundingBox();
+    if (!video) throw new Error('video not laid out');
+    await page.mouse.click(video.x + 30, video.y + 30);
+    await expect(reel).toHaveAttribute('data-nutriguard', 'blocked');
+
+    // Instagram's next/previous buttons live outside the reel and are not blurred.
+    await page.locator('#next-reel').click();
+    await expect(page.locator('#next-reel')).toHaveAttribute('data-clicked', 'true');
+  });
 });
 
 test.describe('LinkedIn', () => {
@@ -175,7 +317,7 @@ test('popup shows what was blocked in the active tab', async ({ context, extensi
   // The popup is its own active tab here, so it sees no supported site.
   await expect(popup.locator('#status')).toContainText('Open Instagram or LinkedIn');
   await expect(popup.locator('#stats')).toBeHidden();
-  await expect(popup.locator('body')).toHaveCSS('background-color', TOKEN_BG);
+  await expect(popup.locator('body')).toHaveCSS('background-color', POPUP_BG_LIGHT);
   await expect(popup.locator('button')).toHaveCount(0);
 
   const feed = await context.newPage();
@@ -188,5 +330,75 @@ test('popup shows what was blocked in the active tab', async ({ context, extensi
   await expect(popup.locator('#status')).toHaveText('Active on Instagram');
   await expect(popup.locator('#blocked-count')).toHaveText('2');
   await expect(popup.locator('#seen-count')).toHaveText('7');
-  await expect(popup.locator('#mode')).toHaveText('Demo mode: every 3rd post and reel is blocked.');
+  await expect(popup.locator('#policy')).toHaveText('Demo: every 3rd post and reel is flagged.');
+  // Blur is the default mode.
+  await expect(popup.getByRole('radio', { name: 'Blur' })).toBeChecked();
+  await expect(popup.locator('#mode-hint')).toHaveText(
+    'Blurred with a reason. You can still reveal them.',
+  );
+});
+
+test.describe('Destroy mode', () => {
+  async function openPopup(context: BrowserContext, extensionId: string): Promise<Page> {
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    return popup;
+  }
+
+  test('removes flagged posts live, remembers it, and switches back to blur', async ({
+    context,
+    extensionId,
+  }) => {
+    const feed = await context.newPage();
+    await feed.goto('https://www.instagram.com/');
+    const posts = igPosts(feed);
+    await expect(posts.nth(2)).toHaveAttribute('data-nutriguard', 'blocked');
+    await expect(posts.nth(2)).toBeVisible();
+
+    // Switch to destroy in the popup: the open feed updates without a reload.
+    const popup = await openPopup(context, extensionId);
+    await popup.getByRole('radio', { name: 'Destroy' }).check();
+    await expect(popup.locator('#mode-hint')).toHaveText(
+      'Removed from your feed. You won’t see them at all.',
+    );
+    for (const i of [2, 5]) await expect(posts.nth(i)).toBeHidden();
+    for (const i of [0, 1, 3, 4, 6]) await expect(posts.nth(i)).toBeVisible();
+
+    // The choice persists: a fresh page load hides flagged posts from the start.
+    await feed.reload();
+    await expect(posts.nth(2)).toHaveAttribute('data-nutriguard', 'blocked');
+    await expect(posts.nth(2)).toBeHidden();
+    await expect(posts.nth(3)).toBeVisible();
+
+    // Back to blur: the post reappears, collapsed to a strip with the blocked overlay.
+    await popup.reload();
+    await expect(popup.getByRole('radio', { name: 'Destroy' })).toBeChecked();
+    await popup.getByRole('radio', { name: 'Blur' }).check();
+    await expect(posts.nth(2)).toBeVisible();
+    await expect(overlay(posts.nth(2)).locator('.title')).toHaveText('Content blocked');
+    await expect(posts.nth(2)).toHaveAttribute('data-nutriguard-compact', '');
+    await expect
+      .poll(async () => (await posts.nth(2).boundingBox())?.height)
+      .toBeLessThanOrEqual(234);
+    await expect(posts.nth(2).locator('img[alt^="Photo"]')).toHaveCSS('filter', /blur\(36px\)/);
+  });
+
+  test('also removes flagged reels and LinkedIn posts', async ({ context, extensionId }) => {
+    const popup = await openPopup(context, extensionId);
+    await popup.getByRole('radio', { name: 'Destroy' }).check();
+
+    const reelsPage = await context.newPage();
+    await reelsPage.goto('https://www.instagram.com/reels/abc123/');
+    const reels = reelsPage.locator('.reel-slot');
+    await expect(reels.nth(2)).toHaveAttribute('data-nutriguard', 'blocked');
+    await expect(reels.nth(2)).toBeHidden();
+    await expect(reels.nth(3)).toBeVisible();
+
+    const linkedin = await context.newPage();
+    await linkedin.goto('https://www.linkedin.com/feed/');
+    const cards = linkedin.locator('[componentkey^="update-card-focus"]:not(#lazy-card)');
+    await expect(cards.nth(2)).toHaveAttribute('data-nutriguard', 'blocked');
+    await expect(cards.nth(2)).toBeHidden();
+    await expect(cards.nth(1)).toBeVisible();
+  });
 });

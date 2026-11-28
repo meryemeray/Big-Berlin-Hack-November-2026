@@ -1,3 +1,4 @@
+import type { BlockMode } from './block-mode';
 import type { Platform, PostKind, PostSignal, Verdict } from './types';
 
 /** Messages sent from the popup to the content script of the active tab. */
@@ -20,12 +21,14 @@ export interface GuardStatus {
   platform: Platform;
   /** What the current page is a feed of. */
   kind: PostKind;
+  /** The blocking mode the tab is currently applying (blur or destroy). */
+  mode: BlockMode;
   /** Feed items counted so far on this tab. */
   seenCount: number;
   blockedCount: number;
   everyNth: number;
-  /** Active enforcement engine: live local Distil Labs SLM or offline demo fallback. */
-  mode: 'slm' | 'demo';
+  /** Active classifier engine: live local Distil Labs SLM or offline demo fallback. */
+  engine: 'slm' | 'demo';
   modelName?: string;
 }
 
