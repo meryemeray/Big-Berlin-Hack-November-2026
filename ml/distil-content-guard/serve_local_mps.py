@@ -33,7 +33,7 @@ from typing import Any
 
 import torch
 from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoModelForCausalLM, AutoModelForImageTextToText, AutoTokenizer
 
 HOST = os.environ.get("NUTRIGUARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("NUTRIGUARD_PORT", "8787"))
@@ -86,10 +86,18 @@ class LocalSLMEngine:
         self.lock = threading.Lock()
         print(f"[NutriGuard] Loading {BASE_MODEL_ID} + LoRA from {ADAPTER_DIR} on {self.device} ({self.dtype})...")
         self.tokenizer = AutoTokenizer.from_pretrained(str(ADAPTER_DIR))
-        base_model = AutoModelForCausalLM.from_pretrained(
-            BASE_MODEL_ID,
-            torch_dtype=self.dtype,
-        )
+        # Qwen3.5 checkpoints use the multimodal wrapper (`model.language_model.*`) matching
+        # Distil Labs' LoRA `exclude_modules`; fall back to AutoModelForCausalLM for text-only models.
+        try:
+            base_model = AutoModelForImageTextToText.from_pretrained(
+                BASE_MODEL_ID,
+                dtype=self.dtype,
+            )
+        except Exception:
+            base_model = AutoModelForCausalLM.from_pretrained(
+                BASE_MODEL_ID,
+                dtype=self.dtype,
+            )
         peft_model = PeftModel.from_pretrained(base_model, str(ADAPTER_DIR))
         self.model = peft_model.merge_and_unload().to(self.device)
         self.model.eval()
