@@ -402,3 +402,72 @@ test.describe('Destroy mode', () => {
     await expect(cards.nth(1)).toBeVisible();
   });
 });
+
+test.describe('Ads', () => {
+  async function expectAdBlocked(post: Locator, layout: 'strip' | 'reel') {
+    await expect(post).toHaveAttribute('data-nutriguard', 'blocked');
+    const card = overlay(post);
+    await expect(card).toHaveAttribute('data-layout', layout);
+    await expect(card.locator('.title')).toHaveText('Ad blocked');
+    await expect(card.locator('.reason')).toHaveText('Sponsored post. You chose to hide ads.');
+    await expect(card.locator('.reveal')).toHaveText('Show ad anyway');
+    // An ad isn't a model verdict: no health meter, no flags.
+    await expect(card.locator('[role="meter"]')).toHaveCount(0);
+    await expect(card.locator('.flag')).toHaveCount(0);
+  }
+
+  /** Whatever else happens to it, this post must not be treated as an ad. */
+  async function expectNotAnAd(post: Locator) {
+    await expect(overlay(post).locator('.title', { hasText: 'Ad blocked' })).toHaveCount(0);
+  }
+
+  test('blocks Instagram feed ads, not posts that just mention ads', async ({ page }) => {
+    await page.goto('https://www.instagram.com/?ads=1');
+    await expectAdBlocked(page.locator('article.ad'), 'strip');
+    await expectNotAnAd(page.locator('article', { hasText: 'Keine Anzeige' }));
+    await expectNotAnAd(igPosts(page).first());
+  });
+
+  test('blocks Instagram reel ads', async ({ page }) => {
+    await page.goto('https://www.instagram.com/reels/?ads=1');
+    const adReel = page.locator('.reel-slot', { has: page.locator('a[href*="ig_redirect"]') });
+    await expectAdBlocked(adReel, 'reel');
+    await expectNotAnAd(page.locator('.reel-slot').first());
+  });
+
+  test('blocks LinkedIn promoted posts, not posts that just mention ads', async ({ page }) => {
+    await page.goto('https://www.linkedin.com/feed/?ads=1');
+    const cards = page.locator('[componentkey^="update-card"]');
+    await expectAdBlocked(cards.nth(1), 'strip'); // "Anzeige" + Sponsored Content icon
+    await expectAdBlocked(cards.nth(3), 'strip'); // "Gesponsert • Präsentiert von …"
+    await expectNotAnAd(cards.nth(0));
+    await expectNotAnAd(cards.nth(2));
+  });
+
+  test('the popup switch turns ad blocking off and on live, and counts ads', async ({
+    context,
+    extensionId,
+  }) => {
+    const feed = await context.newPage();
+    await feed.goto('https://www.instagram.com/?ads=1');
+    const ad = feed.locator('article.ad');
+    await expectAdBlocked(ad, 'strip');
+
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await feed.bringToFront();
+    await popup.reload();
+    const toggle = popup.getByRole('switch', { name: /Block ads/ });
+    await expect(toggle).toBeChecked(); // on by default
+    await expect(popup.locator('#ads-count')).toHaveText('1 ad');
+
+    await toggle.uncheck();
+    await expect(ad).not.toHaveAttribute('data-nutriguard', /.*/);
+    await expect(overlay(ad)).toHaveCount(0);
+    await expect(popup.locator('#ads-count')).toBeHidden();
+
+    await toggle.check();
+    await expectAdBlocked(ad, 'strip');
+    await expect(popup.locator('#ads-count')).toHaveText('1 ad');
+  });
+});

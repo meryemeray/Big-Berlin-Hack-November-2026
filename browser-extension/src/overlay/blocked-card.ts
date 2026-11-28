@@ -12,12 +12,15 @@ import { shadowStyle } from './shadow-style';
  * - `reel`: reels; a rounded, frosted surface fitted to the video.
  */
 export type OverlayLayout = 'strip' | 'reel';
+/** `ad`: a sponsored post the user chose to hide. No health score, it isn't a verdict. */
+export type OverlayVariant = 'content' | 'ad';
 
 export interface BlockedOverlayOptions {
   verdict: Verdict;
   kind: PostKind;
   theme: SurfaceTheme;
   layout: OverlayLayout;
+  variant?: OverlayVariant;
   /** Element whose pointer movement drives the hover light (the blocked post). */
   pointerTarget: HTMLElement;
   onReveal: () => void;
@@ -50,9 +53,11 @@ export function createBlockedOverlay({
   kind,
   theme,
   layout,
+  variant = 'content',
   pointerTarget,
   onReveal,
 }: BlockedOverlayOptions): BlockedOverlay {
+  const isAd = variant === 'ad';
   const host = h('div', {
     'data-nutriguard-ui': 'overlay',
     'data-theme': theme,
@@ -79,7 +84,11 @@ export function createBlockedOverlay({
     meterFill,
   );
 
-  const revealButton = h('button', { class: 'reveal', type: 'button' }, `Show ${kind} anyway`);
+  const revealButton = h(
+    'button',
+    { class: 'reveal', type: 'button' },
+    isAd ? 'Show ad anyway' : `Show ${kind} anyway`,
+  );
   revealButton.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -91,7 +100,7 @@ export function createBlockedOverlay({
     {
       class: `content band-${band}`,
       role: 'group',
-      'aria-label': 'Content blocked by NutriGuard',
+      'aria-label': isAd ? 'Ad blocked by NutriGuard' : 'Content blocked by NutriGuard',
     },
     h(
       'div',
@@ -100,27 +109,31 @@ export function createBlockedOverlay({
       h(
         'div',
         { class: 'heading' },
-        h('div', { class: 'title' }, 'Content blocked'),
+        h('div', { class: 'title' }, isAd ? 'Ad blocked' : 'Content blocked'),
         h('div', { class: 'brand' }, 'NutriGuard'),
       ),
     ),
     h('p', { class: 'reason' }, verdict.reason),
-    h(
-      'div',
-      { class: 'health' },
-      h(
-        'div',
-        { class: 'health-row' },
-        h('span', { class: 'health-label' }, 'Health'),
-        h('span', { class: 'health-value' }, `${score}/100 · ${HEALTH_BAND_LABELS[band]}`),
-      ),
-      meter,
-    ),
-    h(
-      'div',
-      { class: 'flags' },
-      ...verdict.flags.map((flag) => h('span', { class: 'flag' }, RULE_LABELS[flag])),
-    ),
+    isAd
+      ? null
+      : h(
+          'div',
+          { class: 'health' },
+          h(
+            'div',
+            { class: 'health-row' },
+            h('span', { class: 'health-label' }, 'Health'),
+            h('span', { class: 'health-value' }, `${score}/100 · ${HEALTH_BAND_LABELS[band]}`),
+          ),
+          meter,
+        ),
+    isAd
+      ? null
+      : h(
+          'div',
+          { class: 'flags' },
+          ...verdict.flags.map((flag) => h('span', { class: 'flag' }, RULE_LABELS[flag])),
+        ),
     revealButton,
   );
 

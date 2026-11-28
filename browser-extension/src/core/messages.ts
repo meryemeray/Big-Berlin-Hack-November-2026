@@ -23,6 +23,9 @@ export interface GuardStatus {
   kind: PostKind;
   /** The blocking mode the tab is currently applying (blur or destroy). */
   mode: BlockMode;
+  /** Whether sponsored posts are blocked, and how many were (included in blockedCount). */
+  blockAds: boolean;
+  adsBlocked: number;
   /** Feed items counted so far on this tab. */
   seenCount: number;
   blockedCount: number;

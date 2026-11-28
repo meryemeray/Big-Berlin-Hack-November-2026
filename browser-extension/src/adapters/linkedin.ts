@@ -1,3 +1,4 @@
+import { hasAdLabel } from './ads';
 import { altTexts, outermost, textOf } from './dom';
 import type { FeedAdapter } from './types';
 
@@ -26,6 +27,16 @@ const COMMENTARY_SELECTORS = [
   '.update-components-text',
   '.feed-shared-update-v2__description',
 ].join(', ');
+
+/**
+ * Promoted posts carry an icon labelled "Sponsored Content …" (left in English even in the
+ * German UI) next to the "Anzeige" / "Promoted" label.
+ */
+const SPONSORED_MARKER = '[aria-label*="Sponsored Content" i]';
+
+function isLinkedInAd(post: HTMLElement): boolean {
+  return post.querySelector(SPONSORED_MARKER) !== null || hasAdLabel(post);
+}
 
 /** "Jane Doe • 2." / "Jane Doe Verified" → "Jane Doe" */
 function cleanAuthor(raw: string): string {
@@ -60,6 +71,10 @@ export const linkedinAdapter: FeedAdapter = {
       author: author || null,
       caption: textOf(post.querySelector(COMMENTARY_SELECTORS)),
       altText: altTexts(post),
+      isSponsored: isLinkedInAd(post),
+      isAd: isLinkedInAd(post),
     };
   },
+
+  isAd: isLinkedInAd,
 };
