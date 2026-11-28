@@ -104,6 +104,14 @@ export type DietPresetId =
   | "anti_scam"
   | "custom";
 
+/** A word or phrase the user doesn't want to see ("cat"), matched in caption, hashtags,
+ * image description and Reel transcript. */
+export interface CustomTopic {
+  /** Lowercase, no leading #, 1-40 letters, digits, spaces, ' or -. */
+  term: string;
+  action: Extract<EnforceAction, "blur" | "skip">;
+}
+
 export interface UserDietProfile {
   preset: DietPresetId;
   rules: Record<ContentFlag, EnforceAction>;
@@ -112,6 +120,13 @@ export interface UserDietProfile {
   /** Lowercased handles without @ that always resolve to allow */
   allowlistedAuthors: string[];
   strictModeLocked: boolean;
+  /**
+   * Posts from accounts the user follows (Instagram) or 1st-degree connections (LinkedIn)
+   * skip the content categories. Ads and suggested posts never do. Bridge default: true.
+   */
+  alwaysShowFollowing?: boolean;
+  /** The user's own topics; they apply to every post, followed accounts included. */
+  customTopics?: CustomTopic[];
 }
 
 /**
