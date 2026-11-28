@@ -968,27 +968,80 @@ textarea.input {
   color: var(--ng-text-soft);
 }
 
-.health {
-  max-width: 260px;
-}
-
-.health-row {
+.nutri-score {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 5px;
+  align-items: center;
+  gap: 10px;
+}
+
+.nutri-label {
   font-size: 12px;
-}
-
-.health-label {
-  color: var(--ng-muted);
-}
-
-.health-value {
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  color: var(--ng-muted);
   white-space: nowrap;
+}
+
+/* The European label: A dark green to E red, in the official Nutri-Score colours. */
+.nutri-scale {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--ng-chip-bg);
+}
+
+.nutri-letter {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  opacity: 0.38;
+}
+
+.nutri-letter:first-child {
+  border-radius: 7px 0 0 7px;
+}
+
+.nutri-letter:last-child {
+  border-radius: 0 7px 7px 0;
+}
+
+.nutri-letter.grade-a {
+  background: #038141;
+}
+
+.nutri-letter.grade-b {
+  background: #85bb2f;
+  color: #1d2a0a;
+}
+
+.nutri-letter.grade-c {
+  background: #fecb02;
+  color: #3d3000;
+}
+
+.nutri-letter.grade-d {
+  background: #ee8100;
+}
+
+.nutri-letter.grade-e {
+  background: #e63e11;
+}
+
+/* This post's grade: full colour, bigger, lifted out of the strip. */
+.nutri-letter.is-active {
+  position: relative;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  margin: -4px 1px;
+  border-radius: 8px;
+  font-size: 16px;
+  opacity: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
 .meter {

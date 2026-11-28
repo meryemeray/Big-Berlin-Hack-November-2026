@@ -37,6 +37,7 @@ export async function readSettings(userDataDir: string): Promise<{
     allowlistedAuthors: string[];
     alwaysShowFollowing: boolean;
     customTopics: { term: string; action: string }[];
+    maxGrade: string;
   };
   model: { bridgeUrl: string; modelId: string | null };
 }> {
