@@ -70,21 +70,66 @@ Content-Type: application/json
 .venv/bin/python stt.py clip.mp4 --engine gradium
 ```
 
-### Calling it from the extension
+### How the extension uses it
 
-Call it from the **background service worker**, with `http://127.0.0.1:8788/*` in
-`host_permissions`:
+The extension's background script (`browser-extension/src/entrypoints/background.ts`) calls
+`/transcribe` for every preloaded video that has sound, before classifying it. The spoken
+words are added to the caption it sends to the classifier bridge, as
+`Spoken in the video: …`. If this service isn't running, videos are classified from their
+caption alone.
 
-```ts
-const res = await fetch('http://127.0.0.1:8788/transcribe', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ audioUrl: media.audioUrl }),
-});
-const { text } = await res.json(); // add as `transcript` to the post before classifying
+## Try it on your own feed
+
+This runs real videos from your feed through the whole chain (audio → transcript →
+classifier verdict) without the extension, which doesn't call this service yet. Three
+terminals:
+
+**1. Speech-to-text** (this folder):
+
+```bash
+.venv/bin/python serve.py
 ```
 
-Skip items where `media.hasAudio === false`.
+**2. Classifier bridge** (optional; without it you only see transcripts):
+
+```bash
+cd ml/experiments/nutriscore-v2
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python serve_local.py
+```
+
+On Python 3.14 the pinned `pydantic` doesn't build. Use
+`.venv/bin/pip install fastapi uvicorn pydantic httpx PyYAML` instead.
+
+**3. Collect videos from your feed:**
+
+1. Open instagram.com (home feed or `/reels/`) and open DevTools → Console. The first time,
+   the browser asks you to type `allow pasting`.
+2. Paste [`feed-snippet.js`](feed-snippet.js) and press Enter. It reads the videos already on
+   the page and picks up new ones while you scroll. It only reads; nothing is sent anywhere.
+3. Scroll a bit, then run `copy(nutriguardPosts())` and paste the clipboard into
+   `posts.json` in this folder. That file is git-ignored because it holds your feed.
+
+Then:
+
+```bash
+.venv/bin/python try_feed.py posts.json
+```
+
+Each video is classified twice, from the caption alone and from caption + transcript:
+
+```text
+[2/8] Dxxxxxxxxxx  caption: was ist eure meinung dazu?
+    transcript: "Ich wollte ganz kurz mit euch über ein Thema reden, …"  [1.6 s, de]
+    caption only:       A allow (flags: none)
+    with transcript:    A allow (flags: none)
+```
+
+Most feed videos are harmless, so expect mostly `A allow`. The classifier only changes its
+verdict when someone says something it flags, e.g. "guaranteed returns, DM me now" turns
+`A allow` into `E skip (scam_fomo)`. The audio links expire after a few days, so collect
+fresh ones for each session.
 
 ## Keeping it fast for the user
 
@@ -112,9 +157,13 @@ What does help:
    Running different videos in parallel helped a little (3 clips: 1.24 s → 1.04 s).
 3. **Decide from the caption right away**, and let the transcript upgrade the decision.
 4. **Music is skipped fast**: Whisper's built-in speech detector (VAD) is on.
-5. Known Whisper inventions on music ("Thank you.", "Music", "Untertitel im Auftrag des ZDF")
-   are filtered out (`is_hallucination` in `stt.py`). A real, very short "Thank you." can be
-   dropped too.
+5. **One pass per clip.** Whisper normally retries up to 5 more times when it isn't sure,
+   which only helps on audio it can't read anyway. On a chanting Reel that took 13 s; with
+   retries off it takes 2 s. On 8 feed videos the total went from 19 s to 8 s, with the same
+   transcripts for the speech clips.
+6. Known Whisper inventions on music ("Thank you.", "Music", "Untertitel im Auftrag des ZDF")
+   and repetition loops ("OOOO…") are filtered out (`is_hallucination` in `stt.py`). A real,
+   very short "Thank you." can be dropped too.
 
 ## Good to know
 
