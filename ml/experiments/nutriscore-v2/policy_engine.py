@@ -176,13 +176,38 @@ def sanitize_topics(raw: Any) -> list[dict[str, str]]:
     return topics
 
 
+# Hashtags can't be split into words, so a topic counts as a hashtag *prefix* only when it is
+# long enough to be specific ("#cryptocurrency" for "crypto"). Shorter topics ("ai", "cat")
+# need the hashtag to be the topic itself or to visibly start a new word after it:
+# "#CatsOfInstagram", "#AI_art", "#ai2026", but not "#airbnb", "#aid" or "#category".
+MIN_PREFIX_TOPIC_CHARS = 4
+_HASHTAG_RE = re.compile(r"#(\w+)")
+
+
 @lru_cache(maxsize=256)
 def _topic_pattern(term: str) -> re.Pattern[str]:
-    # "cat" matches "cat", "Cats", "cat's", "#cat", "#catsofinstagram" and Instagram's image
-    # description "May be an image of cat", but not "category" or "education".
-    # "climate change" also matches "climate-change" and "#climatechange".
+    # Plain text: "cat" matches "cat", "Cats", "cat's" and Instagram's image description
+    # "May be an image of cat", but not "category" or "education". "climate change" also
+    # matches "climate-change".
     body = r"[\s_-]*".join(re.escape(word) for word in term.split())
-    return re.compile(rf"(?<!\w)(?:{body}(?:s|es)?(?!\w)|#{body}\w*)", re.IGNORECASE)
+    return re.compile(rf"(?<![#\w]){body}(?:s|es)?(?!\w)", re.IGNORECASE)
+
+
+def hashtag_matches(term: str, tag: str) -> bool:
+    """Whether hashtag `tag` (without "#", original case) is about `term` (normalized topic)."""
+    joined = "".join(term.split())
+    low = tag.lower()
+    if low in (joined, f"{joined}s", f"{joined}es"):
+        return True
+    if not low.startswith(joined):
+        return False
+    if len(joined) >= MIN_PREFIX_TOPIC_CHARS:
+        return True
+    rest = tag[len(joined):]
+    if rest[:1] in ("s", "S") and len(rest) > 1:
+        rest = rest[1:]  # plural before the next word: "#CatsOfInstagram"
+    # ALL-CAPS tags ("#AIRBNB") carry no word boundaries to read.
+    return not tag.isupper() and (rest[:1].isupper() or rest[:1].isdigit() or rest[:1] == "_")
 
 
 def find_topic(topics: list[dict[str, str]], post: dict[str, Any] | None) -> dict[str, str] | None:
@@ -198,8 +223,11 @@ def find_topic(topics: list[dict[str, str]], post: dict[str, Any] | None) -> dic
     )
     if not blob.strip():
         return None
+    hashtags = _HASHTAG_RE.findall(blob)
     for topic in topics:
-        if _topic_pattern(topic["term"]).search(blob):
+        if _topic_pattern(topic["term"]).search(blob) or any(
+            hashtag_matches(topic["term"], tag) for tag in hashtags
+        ):
             return topic
     return None
 
