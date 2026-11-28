@@ -6,9 +6,20 @@ import {
   type SlmClassifyResponse,
   type SlmHealthResponse,
 } from '../core/messages';
+import { createLimiter } from '../core/limiter';
+import { captionWithTranscript } from '../core/transcript';
 import type { PostSignal, Verdict } from '../core/types';
 
 const BRIDGE_BASE_URL = 'http://127.0.0.1:8787';
+/** Local speech-to-text service (ml/speech-to-text/serve.py). Optional: videos are still
+ * classified from their caption when it isn't running. */
+const STT_BASE_URL = 'http://127.0.0.1:8788';
+/** Audio download (≤5 s on the server) + Whisper (~1–2 s on a laptop CPU). Counted from when
+ * the request is sent, not while it waits for a free slot. */
+const TRANSCRIBE_TIMEOUT_MS = 8_000;
+/** Whisper works through one clip at a time. Sending more at once only makes the last ones in
+ * line time out (seen in Firefox: 7 of the first ~40 videos after a page load). */
+const MAX_PARALLEL_TRANSCRIPTIONS = 2;
 const HEALTH_TIMEOUT_MS = 400;
 const CLASSIFY_TIMEOUT_MS = 12_000;
 const HEALTH_CACHE_MS = 5_000;
@@ -75,11 +86,55 @@ async function probeHealth(): Promise<SlmHealthResponse> {
   }
 }
 
+const limitTranscriptions = createLimiter(MAX_PARALLEL_TRANSCRIPTIONS);
+/** The same video is often asked for twice at once (preloaded + on screen): share one request. */
+const pendingTranscripts = new Map<string, Promise<string>>();
+
+/** Spoken words of a video, or '' when there's no speech or the service isn't running. */
+function transcribe(audioUrl: string | undefined): Promise<string> {
+  if (!audioUrl) return Promise.resolve('');
+  const key = audioUrl.split('?')[0] ?? audioUrl; // the query string holds expiring signatures
+  const pending = pendingTranscripts.get(key);
+  if (pending) return pending;
+  const request = limitTranscriptions(() => requestTranscript(audioUrl)).finally(() =>
+    pendingTranscripts.delete(key),
+  );
+  pendingTranscripts.set(key, request);
+  return request;
+}
+
+async function requestTranscript(audioUrl: string): Promise<string> {
+  const started = Date.now();
+  try {
+    const res = await fetch(`${STT_BASE_URL}/transcribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audioUrl }),
+      signal: AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      console.warn(`[NutriGuard] speech-to-text answered ${res.status}; using the caption only`);
+      return '';
+    }
+    const data = (await res.json()) as { text?: unknown };
+    const text = typeof data.text === 'string' ? data.text.trim() : '';
+    console.info(
+      `[NutriGuard] transcript in ${Date.now() - started} ms:`,
+      text ? text.slice(0, 120) : '(no speech)',
+    );
+    return text;
+  } catch (error) {
+    console.warn('[NutriGuard] speech-to-text unreachable; using the caption only:', error);
+    return '';
+  }
+}
+
 async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyResponse> {
   const key = signalCacheKey(signal);
   const cached = verdictCache.get(key);
   if (cached) return { ok: true, ...cached };
 
+  const transcript = await transcribe(signal.audioUrl);
   try {
     const res = await fetch(`${BRIDGE_BASE_URL}/classify`, {
       method: 'POST',
@@ -94,17 +149,24 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
         adLinkText: signal.adLinkText,
         audioTitle: signal.audioTitle,
         mediaType: signal.mediaType,
-        caption: signal.caption,
+        caption: captionWithTranscript(signal.caption, transcript),
         altText: signal.altText,
         imageUrl: signal.imageUrl,
       }),
       signal: AbortSignal.timeout(CLASSIFY_TIMEOUT_MS),
     });
-    if (!res.ok) return { ok: false };
+    if (!res.ok) {
+      // The content script then shows the demo verdict, so say why here.
+      console.warn(`[NutriGuard] classifier answered ${res.status}; showing the demo verdict`);
+      return { ok: false };
+    }
 
     const raw = (await res.json()) as Record<string, unknown>;
     const verdict = parseSlmVerdict(raw);
-    if (!verdict) return { ok: false };
+    if (!verdict) {
+      console.warn('[NutriGuard] classifier sent an unreadable verdict:', raw);
+      return { ok: false };
+    }
 
     const entry = {
       verdict,
@@ -113,7 +175,8 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
     };
     setCachedVerdict(key, entry);
     return { ok: true, ...entry };
-  } catch {
+  } catch (error) {
+    console.warn('[NutriGuard] classifier unreachable; showing the demo verdict:', error);
     cachedHealth = { at: Date.now(), value: { online: false } };
     return { ok: false };
   }

@@ -68,6 +68,7 @@ function toExtensionSignal(preloaded: PreloadedPost): PostSignal {
     audioTitle: signal.audioTitle,
     mediaType: signal.mediaType,
     imageUrl: media[0]?.imageUrl,
+    audioUrl: media.find((item) => item.audioUrl && item.hasAudio !== false)?.audioUrl,
   };
 }
 

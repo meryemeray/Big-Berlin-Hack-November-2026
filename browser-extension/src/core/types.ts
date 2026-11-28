@@ -28,6 +28,11 @@ export interface PostSignal {
   mediaType?: string;
   /** Signed Instagram CDN image/cover URL for local VLM vision inspection (never leaves device). */
   imageUrl?: string;
+  /**
+   * Videos only: signed Instagram CDN link to the audio-only track. The background transcribes
+   * it with the local speech-to-text service (ml/speech-to-text) before classifying.
+   */
+  audioUrl?: string;
 }
 
 export interface Verdict {
