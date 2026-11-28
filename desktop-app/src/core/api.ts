@@ -9,27 +9,42 @@ export const IPC = {
   modelSelect: 'model:select',
   modelClearCache: 'model:clear-cache',
   modelTest: 'model:test',
+  /** main → renderer: the Help menu item was chosen. */
+  showHelp: 'app:show-help',
 } as const;
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
+/**
+ * Which local bridge answers:
+ * - `registry`: ml/experiments/nutriscore-v2/serve_local.py, lists models and can switch.
+ * - `slm`: ml/distil-content-guard/serve_local(_mps).py, runs the one fine-tuned model.
+ */
+export type BridgeKind = 'registry' | 'slm';
+
 /** GET /health of the local bridge, trimmed to what the app shows. */
 export interface ModelStatus {
   bridgeUrl: string;
+  kind: BridgeKind;
   activeModel: string;
+  /** Where it runs, e.g. "heuristic", "mps", "cpu". */
   backend: string;
+  /** Models that can actually run on this machine. */
   availableModels: string[];
-  cacheSize: number;
+  canSwitch: boolean;
+  /** null when the bridge has no result cache. */
+  cacheSize: number | null;
 }
 
 /** POST /classify, trimmed to what the "Try your filters" card shows. */
 export interface TestVerdict {
-  grade: NutriGrade;
+  /** null when the bridge doesn't grade (the fine-tuned model reports health only). */
+  grade: NutriGrade | null;
   action: EnforceAction;
   title: string;
   explanation: string;
   healthScore: number;
-  confidence: number;
+  confidence: number | null;
   modelId: string;
   inferenceMs: number;
 }
@@ -51,4 +66,6 @@ export interface NutriGuardApi {
     /** Classifies a sample post with the saved filters. */
     test(text: string): Promise<Result<TestVerdict>>;
   };
+  /** Called when the user picks Help › NutriGuard Help in the menu bar. */
+  onShowHelp(listener: () => void): void;
 }

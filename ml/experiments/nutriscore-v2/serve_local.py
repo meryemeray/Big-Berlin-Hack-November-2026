@@ -279,14 +279,77 @@ def infer_via_llama_server(
     return parsed, confidence, valid, think_leaked, raw_text
 
 
+INSTALLED_CACHE_TTL_S = 10.0
+
+
+def ollama_installed_models(timeout_s: float = 1.0) -> set[str]:
+    """Model names Ollama has pulled on this machine (empty when Ollama isn't running)."""
+    base_url = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+    try:
+        with httpx.Client(timeout=timeout_s) as client:
+            resp = client.get(f"{base_url}/api/tags")
+            resp.raise_for_status()
+            models = resp.json().get("models", [])
+    except Exception:
+        return set()
+    names: set[str] = set()
+    for entry in models if isinstance(models, list) else []:
+        for key in ("name", "model"):
+            value = entry.get(key) if isinstance(entry, dict) else None
+            if isinstance(value, str):
+                names.add(value)
+    return names
+
+
+def llama_server_reachable(timeout_s: float = 1.0) -> bool:
+    base_url = os.environ.get("LLAMA_SERVER_URL", "http://127.0.0.1:8080").rstrip("/")
+    try:
+        with httpx.Client(timeout=timeout_s) as client:
+            return client.get(f"{base_url}/health").status_code == 200
+    except Exception:
+        return False
+
+
+def usable_model_ids(registry: dict[str, Any]) -> list[str]:
+    """Registry models that can actually run here: built-in rules always, Ollama models only
+    once pulled, llama-server models only while llama-server is up."""
+    ollama: set[str] | None = None
+    llama: bool | None = None
+    usable: list[str] = []
+    for model_id, profile in registry["models"].items():
+        backend = profile.get("backend")
+        if backend in ("heuristic", "regex"):
+            usable.append(model_id)
+        elif backend == "ollama":
+            if ollama is None:
+                ollama = ollama_installed_models()
+            name = str(profile.get("ollama_model", ""))
+            if name in ollama or f"{name}:latest" in ollama:
+                usable.append(model_id)
+        elif backend == "llama_server":
+            if llama is None:
+                llama = llama_server_reachable()
+            if llama:
+                usable.append(model_id)
+    return usable
+
+
 class BridgeState:
     def __init__(self, max_cache: int = 2048) -> None:
         self.registry = load_registry()
+        self._usable: tuple[float, list[str]] | None = None
         env_model = os.environ.get("NUTRIGUARD_MODEL", "").strip()
         default_model = self.registry.get("default_model", "heuristic-dev")
         self.active_model = env_model if env_model in self.registry["models"] else default_model
         self.max_cache = max_cache
         self.cache: OrderedDict[str, tuple[dict[str, Any], int]] = OrderedDict()
+
+    def usable_models(self) -> list[str]:
+        """Cached briefly: clients poll /health every few seconds."""
+        now = time.monotonic()
+        if self._usable is None or now - self._usable[0] > INSTALLED_CACHE_TTL_S:
+            self._usable = (now, usable_model_ids(self.registry))
+        return self._usable[1]
 
     def get_profile(self, model_id: str) -> dict[str, Any]:
         models = self.registry["models"]
@@ -336,7 +399,9 @@ def health() -> dict[str, Any]:
         "status": "ok",
         "activeModel": state.active_model,
         "backend": profile["backend"],
-        "availableModels": list(state.registry["models"].keys()),
+        # Only models that can run on this machine; the full plan is in registeredModels.
+        "availableModels": state.usable_models(),
+        "registeredModels": list(state.registry["models"].keys()),
         "cacheSize": len(state.cache),
         "offline": True,
     }

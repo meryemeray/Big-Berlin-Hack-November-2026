@@ -7,6 +7,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from fastapi import HTTPException
 
@@ -131,6 +132,29 @@ class TestLocalBridgeAPI(unittest.TestCase):
         rp = presets()
         self.assertIn("ed_recovery", rp["presets"])
         self.assertIn("low_outrage", rp["presets"])
+
+    def test_health_lists_only_runnable_models(self) -> None:
+        import serve_local
+
+        registered = list(state.registry["models"].keys())
+        with mock.patch.object(serve_local, "ollama_installed_models", return_value=set()):
+            self.assertEqual(serve_local.usable_model_ids(state.registry), ["heuristic-dev"])
+        with mock.patch.object(
+            serve_local, "ollama_installed_models", return_value={"qwen3:0.6b"}
+        ):
+            self.assertEqual(
+                serve_local.usable_model_ids(state.registry), ["heuristic-dev", "base-qwen3-0.6b"]
+            )
+        with mock.patch.object(
+            serve_local, "ollama_installed_models", return_value={"nutriguard-lfm2-350m-v1:latest"}
+        ):
+            self.assertIn("distil-lfm2-350m-v1", serve_local.usable_model_ids(state.registry))
+
+        state._usable = None
+        with mock.patch.object(serve_local, "ollama_installed_models", return_value=set()):
+            body = health()
+        self.assertEqual(body["availableModels"], ["heuristic-dev"])
+        self.assertEqual(body["registeredModels"], registered)
 
     def test_classify_all_shared_fixtures(self) -> None:
         fixtures = json.loads(FIXTURES_PATH.read_text(encoding="utf-8"))

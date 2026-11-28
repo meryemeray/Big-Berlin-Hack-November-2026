@@ -1,0 +1,271 @@
+import type { EnforceAction } from '../../../../shared/contracts.ts';
+import { BRIDGE_START_COMMAND } from '../../core/bridge-url.ts';
+import { ACTION_OPTIONS, PRESET_OPTIONS } from '../../core/categories.ts';
+import { sectionHead } from '../components.ts';
+import { h } from '../dom.ts';
+import { icon } from '../icons.ts';
+import { TRY_SECTION_ID } from './model.ts';
+import type { Navigate, View } from './view.ts';
+
+/** Anchors other pages link to, e.g. "What do these mean?" next to the categories. */
+export const HELP_ANCHORS = {
+  actions: 'help-actions',
+  glossary: 'help-glossary',
+} as const;
+
+const ACTION_HELP: Record<EnforceAction, string> = {
+  allow: 'The post appears as usual.',
+  warn: 'The post stays visible with a small label saying what it is, like “Fake urgency”. You notice it, nothing is hidden.',
+  blur: 'The post is covered by frosted glass with the reason and a health meter. You can still reveal it.',
+  skip: 'The post is taken out of your feed completely. You won’t see it at all.',
+};
+
+const GLOSSARY: [term: string, meaning: string][] = [
+  ['Preset', 'A ready-made set of filters. Changing any category turns it into Custom.'],
+  [
+    'Category',
+    'A kind of post the model recognizes, like political outrage or scams. You decide what happens to each one.',
+  ],
+  [
+    'Sensitivity',
+    'The model rates every match as mild, moderate or severe. High acts on mild cases too, Low only on severe ones.',
+  ],
+  [
+    'Trusted accounts',
+    'Posts from these accounts are always shown, whatever your filters say. Use an Instagram handle or a LinkedIn name.',
+  ],
+  ['Grade', 'A Nutri-Score for the post, like on food labels: A is healthy, E is harmful.'],
+  [
+    'Health',
+    'The same idea as a score from 0 to 100: Unhealthy up to 33, Questionable up to 66, Healthy above that.',
+  ],
+  ['Confidence', 'How sure the model is about its answer.'],
+  [
+    'Bridge',
+    'A small server on this computer (127.0.0.1) that runs the model. The app and the browser extension ask it about posts.',
+  ],
+  [
+    'Fast rules',
+    'Built-in keyword rules. They need no model, so they always work, but they miss anything subtle.',
+  ],
+  [
+    'Fine-tuned model',
+    'Qwen3.5 0.8B, trained with Distil Labs to spot harmful posts. It reads the caption and the image, and runs on this computer.',
+  ],
+  [
+    'Cache',
+    'Posts the bridge has already checked are remembered, so seeing them again is instant. Clearing it makes the model look at everything fresh.',
+  ],
+];
+
+const TROUBLESHOOTING: [question: string, answer: (string | HTMLElement)[]][] = [
+  [
+    'Local model says “Not reachable”',
+    [
+      'The bridge isn’t running. From the project folder, run ',
+      h('code', { class: 'code' }, BRIDGE_START_COMMAND),
+      ', then click Check again.',
+    ],
+  ],
+  [
+    'Only Fast rules is listed',
+    [
+      'The rules bridge only lists models that are installed on this computer. To use the fine-tuned model, start its bridge instead with ',
+      h('code', { class: 'code' }, 'uv run ml/distil-content-guard/serve_local_mps.py'),
+      '. It needs the model adapter from Distil Labs in ml/distil-content-guard/slm-artifact.',
+    ],
+  ],
+  [
+    'A result says “model offline, used built-in rules”',
+    [
+      'The selected model isn’t installed in Ollama on this computer, so the bridge used fast rules instead. Install the model, or pick Fast rules on the Local model page.',
+    ],
+  ],
+  [
+    '“The model server sent an unexpected response”',
+    [
+      'Something other than the NutriGuard bridge is answering at that address. Check the address on the Local model page.',
+    ],
+  ],
+];
+
+export function createHelpView(navigate: Navigate): View {
+  const steps: [title: string, text: string, target: string, label: string, anchor?: string][] = [
+    [
+      'Choose your filters',
+      'Pick a preset, then change any category you want handled differently.',
+      'filters',
+      'Content filters',
+    ],
+    [
+      'Connect the model',
+      'Start the local bridge and check that Local model shows Connected.',
+      'model',
+      'Local model',
+    ],
+    [
+      'Try it',
+      'Paste a post into Try your filters to see what NutriGuard would do with it.',
+      'model',
+      'Try your filters',
+      TRY_SECTION_ID,
+    ],
+  ];
+
+  const el = h(
+    'section',
+    { class: 'page help', 'aria-labelledby': 'page-title' },
+    h(
+      'p',
+      { class: 'page-intro' },
+      'NutriGuard keeps your Instagram and LinkedIn feeds healthy. A small model on this computer reads each post, and your filters decide what happens to it. ',
+      'Nothing you scroll past leaves this device.',
+    ),
+
+    h(
+      'section',
+      { class: 'section' },
+      sectionHead('Getting started'),
+      h(
+        'ol',
+        { class: 'group steps', 'data-glass': true },
+        steps.map(([title, text, target, label, anchor], index) => {
+          const open = h(
+            'button',
+            { class: 'button', type: 'button', 'aria-label': `Open ${label}` },
+            label,
+            icon('chevron'),
+          );
+          open.addEventListener('click', () => navigate(target, anchor));
+          return h(
+            'li',
+            { class: 'row' },
+            h('span', { class: 'step-number', 'aria-hidden': 'true' }, String(index + 1)),
+            h(
+              'div',
+              { class: 'row-text' },
+              h('div', { class: 'row-title' }, title),
+              h('div', { class: 'row-desc' }, text),
+            ),
+            open,
+          );
+        }),
+      ),
+    ),
+
+    h(
+      'section',
+      { class: 'section', id: HELP_ANCHORS.actions },
+      sectionHead('What happens to a post', 'For every category you choose one of four actions.'),
+      h(
+        'div',
+        { class: 'action-grid' },
+        ACTION_OPTIONS.map(({ action, label }) =>
+          h(
+            'div',
+            { class: 'action-card', 'data-glass': true, 'data-action': action },
+            postPreview(action),
+            h('div', { class: 'action-title' }, label),
+            h('p', { class: 'action-text' }, ACTION_HELP[action]),
+          ),
+        ),
+      ),
+    ),
+
+    h(
+      'section',
+      { class: 'section' },
+      sectionHead('Presets'),
+      h(
+        'dl',
+        { class: 'group terms', 'data-glass': true },
+        PRESET_OPTIONS.map(({ title, description }) => term(title, description)),
+        term('Custom', 'Your own mix. You get it automatically when you change a category.'),
+      ),
+    ),
+
+    h(
+      'section',
+      { class: 'section', id: HELP_ANCHORS.glossary },
+      sectionHead('What everything means'),
+      h(
+        'dl',
+        { class: 'group terms', 'data-glass': true },
+        GLOSSARY.map(([name, meaning]) => term(name, meaning)),
+      ),
+    ),
+
+    h(
+      'section',
+      { class: 'section' },
+      sectionHead('Privacy'),
+      h(
+        'div',
+        { class: 'group', 'data-glass': true },
+        h(
+          'p',
+          { class: 'prose' },
+          'Posts, filters and trusted accounts stay on this computer. The model runs locally, and the app only talks to addresses on this device. Your settings are saved in a file in NutriGuard’s app data folder.',
+        ),
+      ),
+    ),
+
+    h(
+      'section',
+      { class: 'section' },
+      sectionHead('Troubleshooting'),
+      h(
+        'div',
+        { class: 'group faq', 'data-glass': true },
+        TROUBLESHOOTING.map(([question, answer]) =>
+          h(
+            'details',
+            {},
+            h('summary', {}, icon('chevron', 'icon faq-chevron'), question),
+            h('p', { class: 'prose' }, ...answer),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  return { id: 'help', title: 'Help', icon: 'help', el };
+}
+
+function term(name: string, meaning: string): HTMLElement {
+  return h('div', { class: 'row term' }, h('dt', {}, name), h('dd', {}, meaning));
+}
+
+/** A tiny feed post showing what each action looks like. Purely decorative. */
+function postPreview(action: EnforceAction): HTMLElement {
+  const post = h(
+    'div',
+    { class: 'mini-post' },
+    h(
+      'div',
+      { class: 'mini-head' },
+      h('span', { class: 'mini-avatar' }),
+      h('span', { class: 'mini-line short' }),
+    ),
+    h('div', { class: 'mini-media' }),
+    h('span', { class: 'mini-line' }),
+  );
+  const preview = h('div', { class: `preview preview-${action}`, 'aria-hidden': 'true' });
+  if (action === 'skip') {
+    preview.append(h('div', { class: 'mini-gone' }, 'Removed'));
+    return preview;
+  }
+  preview.append(post);
+  if (action === 'warn') preview.append(h('span', { class: 'mini-pill' }, 'Fake urgency'));
+  if (action === 'blur') {
+    preview.append(
+      h(
+        'div',
+        { class: 'mini-glass' },
+        h('span', { class: 'mini-glass-title' }, 'Content blocked'),
+        h('span', { class: 'mini-reveal' }, 'Show anyway'),
+      ),
+    );
+  }
+  return preview;
+}

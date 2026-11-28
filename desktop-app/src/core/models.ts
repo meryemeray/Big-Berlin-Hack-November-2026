@@ -16,6 +16,7 @@ const TIER_LABELS: Record<ModelTier, string> = {
 
 /** Matches the bridge's registry ids (ml/experiments/nutriscore-v2/models/registry.yaml). */
 const FAMILY_LABELS: [RegExp, string][] = [
+  [/qwen3\.5/i, 'Qwen3.5 0.8B'],
   [/lfm2-1\.2b/i, 'LFM2 1.2B'],
   [/lfm2/i, 'LFM2 350M'],
   [/qwen3/i, 'Qwen3 0.6B'],
@@ -29,7 +30,7 @@ export function describeModel(id: string): ModelInfo {
     ? 'heuristic'
     : id.startsWith('base-')
       ? 'base'
-      : id.startsWith('distil-')
+      : id.startsWith('distil-') || /lora/i.test(id)
         ? 'distil'
         : 'other';
 
@@ -43,7 +44,9 @@ export function describeModel(id: string): ModelInfo {
         ? ' · custom diets'
         : /multisurface/i.test(id)
           ? ' · multi-surface'
-          : '';
+          : /vision/i.test(id)
+            ? ' · vision'
+            : '';
       label = `${family}${variant}`;
     }
   }
