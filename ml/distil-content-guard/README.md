@@ -1,5 +1,7 @@
 # NutriGuard — Distil Labs Local Content Classifier (WP 1)
 
+> **Canonical Unified Local Bridge:** To share Desktop App filters (`PUT /admin/diet`), model hot-swapping, OCR + Reel STT augmentation, and the fine-tuned `LFM2.5-350M` model across all teammates, run **`python ml/experiments/nutriscore-v2/serve_local.py`** (after pulling the post-trained model with `scripts/pull-model.sh` or `scripts/pull-model.ps1`). The standalone scripts in this folder remain for single-model / Apple Silicon MPS vision experiments.
+
 On-device Small Language Model (~350M–600M) post-trained with **Distil Labs** to pre-filter Instagram Web (and any social feed) offline in <100 ms with strict JSON verdicts (`allow` | `warn` | `blur` | `skip`).
 
 ## Files in This Folder
