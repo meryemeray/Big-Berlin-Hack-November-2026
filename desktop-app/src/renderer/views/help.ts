@@ -1,6 +1,5 @@
-import type { EnforceAction } from '../../../../shared/contracts.ts';
 import { BRIDGE_START_COMMAND } from '../../core/bridge-url.ts';
-import { ACTION_OPTIONS, PRESET_OPTIONS } from '../../core/categories.ts';
+import { ACTION_OPTIONS, type AppAction, PRESET_OPTIONS } from '../../core/categories.ts';
 import { sectionHead } from '../components.ts';
 import { h } from '../dom.ts';
 import { icon } from '../icons.ts';
@@ -13,15 +12,17 @@ export const HELP_ANCHORS = {
   glossary: 'help-glossary',
 } as const;
 
-const ACTION_HELP: Record<EnforceAction, string> = {
+const ACTION_HELP: Record<AppAction, string> = {
   allow: 'The post appears as usual.',
-  warn: 'The post stays visible with a small label saying what it is, like “Fake urgency”. You notice it, nothing is hidden.',
   blur: 'The post is covered by frosted glass with the reason and a health meter. You can still reveal it.',
   skip: 'The post is taken out of your feed completely. You won’t see it at all.',
 };
 
 const GLOSSARY: [term: string, meaning: string][] = [
-  ['Preset', 'A ready-made set of filters. Changing any category turns it into Custom.'],
+  [
+    'Preset',
+    'A ready-made set of filters. If your categories stop matching a preset, it shows Custom.',
+  ],
   [
     'Category',
     'A kind of post the model recognizes, like political outrage or scams. You decide what happens to each one.',
@@ -156,7 +157,7 @@ export function createHelpView(navigate: Navigate): View {
     h(
       'section',
       { class: 'section', id: HELP_ANCHORS.actions },
-      sectionHead('What happens to a post', 'For every category you choose one of four actions.'),
+      sectionHead('What happens to a post', 'For every category you choose one of three actions.'),
       h(
         'div',
         { class: 'action-grid' },
@@ -180,7 +181,7 @@ export function createHelpView(navigate: Navigate): View {
         'dl',
         { class: 'group terms', 'data-glass': true },
         PRESET_OPTIONS.map(({ title, description }) => term(title, description)),
-        term('Custom', 'Your own mix. You get it automatically when you change a category.'),
+        term('Custom', 'Your own mix, shown when your categories don’t match any preset.'),
       ),
     ),
 
@@ -237,7 +238,7 @@ function term(name: string, meaning: string): HTMLElement {
 }
 
 /** A tiny feed post showing what each action looks like. Purely decorative. */
-function postPreview(action: EnforceAction): HTMLElement {
+function postPreview(action: AppAction): HTMLElement {
   const post = h(
     'div',
     { class: 'mini-post' },
@@ -256,7 +257,6 @@ function postPreview(action: EnforceAction): HTMLElement {
     return preview;
   }
   preview.append(post);
-  if (action === 'warn') preview.append(h('span', { class: 'mini-pill' }, 'Fake urgency'));
   if (action === 'blur') {
     preview.append(
       h(
