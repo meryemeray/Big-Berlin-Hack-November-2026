@@ -11,6 +11,14 @@ function respond(status: number, body: unknown): Response {
   });
 }
 
+/** A fetch mock that answers by path, e.g. { '/health': HEALTH, '/classify': {...} }. */
+function routes(byPath: Record<string, unknown>) {
+  return vi.fn(async (input: string | URL | Request) => {
+    const path = new URL(input instanceof Request ? input.url : input).pathname;
+    return respond(200, byPath[path]);
+  });
+}
+
 const HEALTH = {
   status: 'ok',
   activeModel: 'heuristic-dev',
@@ -28,9 +36,11 @@ describe('BridgeClient', () => {
       ok: true,
       data: {
         bridgeUrl: BRIDGE,
+        kind: 'registry',
         activeModel: 'heuristic-dev',
         backend: 'heuristic',
         availableModels: ['heuristic-dev', 'distil-lfm2-350m-v1'],
+        canSwitch: true,
         cacheSize: 7,
       },
     });
@@ -94,24 +104,100 @@ describe('BridgeClient', () => {
       modelId: 'heuristic-dev',
       inferenceMs: 0.4,
     };
-    const fetchMock = vi.fn(async () => respond(200, { verdict, perception: {} }));
+    const fetchMock = routes({ '/health': HEALTH, '/classify': { verdict, perception: {} } });
     const diet = defaultSettings().diet;
     const result = await new BridgeClient(fetchMock).classify(BRIDGE, 'some post', diet);
     expect(result).toEqual({ ok: true, data: { ...verdict, healthScore: 100 } });
 
-    const [, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+    const [, init] = fetchMock.mock.calls[1] as unknown as [URL, RequestInit];
     const body = JSON.parse(String(init.body));
     expect(body.post).toMatchObject({ text: 'some post', platform: 'other' });
     expect(body.diet).toEqual(diet);
   });
 
   it('rejects a verdict with an unknown action', async () => {
-    const fetchMock = vi.fn(async () =>
-      respond(200, {
+    const fetchMock = routes({
+      '/health': HEALTH,
+      '/classify': {
         verdict: { grade: 'E', action: 'delete', title: 't', explanation: 'e', healthScore: 1 },
-      }),
-    );
+      },
+    });
     const result = await new BridgeClient(fetchMock).classify(BRIDGE, 'x', defaultSettings().diet);
     expect(result).toMatchObject({ ok: false });
+  });
+
+  describe('the fine-tuned model bridge (ml/distil-content-guard)', () => {
+    const SLM_HEALTH = {
+      status: 'ok',
+      configuredModel: 'Qwen3.5-0.8B-LoRA (offline+vision)',
+      device: 'mps',
+      vision: true,
+      slmId: 'fd206df0-7899-47f6-9781-bd35c8898c87',
+    };
+
+    it('reads its health as a single, fixed model', async () => {
+      const result = await new BridgeClient(vi.fn(async () => respond(200, SLM_HEALTH))).status(
+        BRIDGE,
+      );
+      expect(result).toEqual({
+        ok: true,
+        data: {
+          bridgeUrl: BRIDGE,
+          kind: 'slm',
+          activeModel: 'Qwen3.5-0.8B-LoRA (offline+vision)',
+          backend: 'mps',
+          availableModels: ['Qwen3.5-0.8B-LoRA (offline+vision)'],
+          canSwitch: false,
+          cacheSize: null,
+        },
+      });
+    });
+
+    it('sends the extension-style signal with the filters as a policy', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(respond(200, SLM_HEALTH))
+        .mockResolvedValueOnce(
+          respond(200, {
+            action: 'skip',
+            severity: 88,
+            flags: ['outrage_bait'],
+            label: 'Outrage bait',
+            reason: 'Calls politicians traitors to provoke anger.',
+            healthScore: 12,
+            latencyMs: 640.2,
+            model: 'Qwen3.5-0.8B-LoRA (mps)',
+          }),
+        );
+      const diet = defaultSettings().diet;
+      const result = await new BridgeClient(fetchMock).classify(BRIDGE, 'some post', diet);
+      expect(result).toEqual({
+        ok: true,
+        data: {
+          grade: null,
+          action: 'skip',
+          title: 'Outrage bait',
+          explanation: 'Calls politicians traitors to provoke anger.',
+          healthScore: 12,
+          confidence: null,
+          modelId: 'Qwen3.5-0.8B-LoRA (mps)',
+          inferenceMs: 640.2,
+        },
+      });
+      const [, init] = fetchMock.mock.calls[1] as [URL, RequestInit];
+      const body = JSON.parse(String(init.body));
+      expect(body).toMatchObject({ caption: 'some post', altText: [], platform: 'instagram' });
+      expect(body.policy).toMatchObject({ outrage_bait: 'blur', scam_fomo: 'skip' });
+      expect(body).not.toHaveProperty('diet');
+    });
+
+    it('refuses to switch models or clear a cache it doesn’t have', async () => {
+      const fetchMock = vi.fn(async () => respond(200, SLM_HEALTH));
+      const client = new BridgeClient(fetchMock);
+      await client.status(BRIDGE);
+      expect(await client.selectModel(BRIDGE, 'heuristic-dev')).toMatchObject({ ok: false });
+      expect(await client.clearCache(BRIDGE)).toMatchObject({ ok: false });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
   });
 });

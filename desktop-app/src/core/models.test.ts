@@ -30,3 +30,14 @@ describe('describeModel', () => {
     expect(MODEL_ID_PATTERN.test('')).toBe(false);
   });
 });
+
+describe('the fine-tuned Qwen3.5 model', () => {
+  it('is named and tagged as fine-tuned', () => {
+    expect(describeModel('Qwen3.5-0.8B-LoRA (offline+vision)')).toMatchObject({
+      tier: 'distil',
+      tierLabel: 'Fine-tuned',
+      label: 'Qwen3.5 0.8B · vision',
+    });
+    expect(describeModel('Qwen3.5-0.8B-LoRA (offline)').label).toBe('Qwen3.5 0.8B');
+  });
+});

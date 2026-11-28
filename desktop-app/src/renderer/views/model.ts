@@ -1,15 +1,23 @@
 import { MAX_TEST_TEXT, type ModelStatus, type TestVerdict } from '../../core/api.ts';
-import { parseBridgeUrl } from '../../core/bridge-url.ts';
+import { BRIDGE_START_COMMAND, parseBridgeUrl } from '../../core/bridge-url.ts';
 import { ACTION_OPTIONS } from '../../core/categories.ts';
 import { HEALTH_BAND_LABELS, healthBand } from '../../core/health.ts';
 import { describeModel } from '../../core/models.ts';
+import { sectionHead } from '../components.ts';
 import { h, uid } from '../dom.ts';
 import { icon } from '../icons.ts';
 import type { ModelMonitor, ModelState, SettingsState } from '../state.ts';
-import { sectionHead } from './filters.ts';
 import type { View } from './view.ts';
 
-const START_COMMAND = 'python ml/experiments/nutriscore-v2/serve_local.py';
+const DEVICE_NAMES: Record<string, string> = {
+  mps: 'Apple GPU (Metal)',
+  cuda: 'NVIDIA GPU',
+  cpu: 'CPU',
+  loading: 'loading…',
+};
+
+/** Anchor for links to the test box, e.g. from Help. */
+export const TRY_SECTION_ID = 'try-filters';
 
 /** Phrased to hit the bridge's built-in rules, so the demo works without a trained model. */
 const SAMPLES = [
@@ -73,7 +81,7 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
     'p',
     { class: 'hint-row' },
     'Start it from the repo root with ',
-    h('code', { class: 'code' }, START_COMMAND),
+    h('code', { class: 'code' }, BRIDGE_START_COMMAND),
   );
 
   // ---- Models ---------------------------------------------------------------
@@ -87,6 +95,8 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
   const modelError = h('p', { class: 'field-error', role: 'alert' });
   let renderedModels = '';
 
+  const modelHead = sectionHead('Model', 'Models installed on this computer.');
+  const modelDesc = modelHead.querySelector('.section-desc') ?? h('p');
   const clearCache = h('button', { class: 'button', type: 'button' }, 'Clear cache');
   clearCache.addEventListener(
     'click',
@@ -173,12 +183,12 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
     h(
       'section',
       { class: 'section' },
-      sectionHead('Model', 'Switch between the built-in rules and the models your bridge has.'),
+      modelHead,
       modelList,
       modelError,
       h(
         'div',
-        { class: 'group', 'data-glass': true },
+        { class: 'group cache-group', 'data-glass': true },
         h(
           'div',
           { class: 'row' },
@@ -194,7 +204,7 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
     ),
     h(
       'section',
-      { class: 'section' },
+      { class: 'section', id: TRY_SECTION_ID },
       sectionHead('Try your filters', 'Runs a post through the model with your current filters.'),
       h(
         'div',
@@ -206,6 +216,8 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
       ),
     ),
   );
+
+  const cacheGroup = el.querySelector<HTMLElement>('.cache-group') ?? h('div');
 
   settings.subscribe(({ model }) => {
     if (document.activeElement !== addressInput) addressInput.value = model.bridgeUrl;
@@ -226,10 +238,17 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
       statusDetail.textContent = '';
       cacheText.textContent = '';
     } else if (state.ok) {
-      const { activeModel, backend, cacheSize } = state.data;
+      const { activeModel, backend, cacheSize, kind } = state.data;
+      const label = describeModel(activeModel).label;
       statusTitle.textContent = 'Connected';
-      statusDetail.textContent = `${describeModel(activeModel).label} · ${backend} backend`;
-      cacheText.textContent = `${cacheSize} ${cacheSize === 1 ? 'post' : 'posts'} classified and remembered`;
+      statusDetail.textContent =
+        kind === 'slm'
+          ? `${label} · runs on ${DEVICE_NAMES[backend] ?? backend}`
+          : `${label} · ${backend} backend`;
+      cacheGroup.hidden = cacheSize === null;
+      if (cacheSize !== null) {
+        cacheText.textContent = `${cacheSize} ${cacheSize === 1 ? 'post' : 'posts'} classified and remembered`;
+      }
     } else {
       statusTitle.textContent = 'Not reachable';
       statusDetail.textContent = state.error;
@@ -239,7 +258,13 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
 
   function renderModels(state: ModelState): void {
     const status: ModelStatus | null = state?.ok ? state.data : null;
-    const key = status ? `${status.availableModels.join('|')}>${status.activeModel}` : 'none';
+    const key = status
+      ? `${status.kind}:${status.availableModels.join('|')}>${status.activeModel}`
+      : 'none';
+    modelDesc.textContent =
+      status?.kind === 'slm'
+        ? 'Your bridge runs the fine-tuned model.'
+        : 'Models installed on this computer. Others show up here once they’re installed.';
     if (key === renderedModels) return;
     renderedModels = key;
 
@@ -254,6 +279,7 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
         const info = describeModel(id);
         const input = h('input', { type: 'radio', name: modelName, value: id });
         input.checked = id === status.activeModel;
+        input.disabled = !status.canSwitch;
         input.addEventListener('change', () => {
           if (input.checked) void selectModel(id);
         });
@@ -297,7 +323,9 @@ function renderVerdict(verdict: TestVerdict): HTMLElement {
     h(
       'div',
       { class: 'verdict-head' },
-      h('span', { class: 'grade', 'aria-label': `Grade ${verdict.grade}` }, verdict.grade),
+      verdict.grade
+        ? h('span', { class: 'grade', 'aria-label': `Grade ${verdict.grade}` }, verdict.grade)
+        : h('span', { class: 'grade', 'aria-hidden': 'true' }, icon('shield')),
       h(
         'div',
         {},
@@ -325,7 +353,8 @@ function renderVerdict(verdict: TestVerdict): HTMLElement {
       'div',
       { class: 'verdict-meta' },
       `${describeModel(verdict.modelId.replace(/:fallback$/, '')).label} · `,
-      `${verdict.inferenceMs.toFixed(1)} ms · ${Math.round(verdict.confidence)}% confident`,
+      `${verdict.inferenceMs.toFixed(1)} ms`,
+      verdict.confidence === null ? '' : ` · ${Math.round(verdict.confidence)}% confident`,
       verdict.modelId.endsWith(':fallback') ? ' · model offline, used built-in rules' : '',
     ),
   );

@@ -1,4 +1,6 @@
 import { h, uid } from './dom.ts';
+import { icon } from './icons.ts';
+import type { Navigate } from './views/view.ts';
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
@@ -90,4 +92,24 @@ export function trackGlassPointer(root: HTMLElement): void {
     active?.classList.remove('is-lit');
     active = null;
   });
+}
+
+export function sectionHead(
+  title: string,
+  description?: string,
+  action?: HTMLElement,
+): HTMLElement {
+  return h(
+    'div',
+    { class: 'section-head' },
+    h('div', { class: 'section-title-row' }, h('h2', { class: 'section-title' }, title), action),
+    description ? h('p', { class: 'section-desc' }, description) : null,
+  );
+}
+
+/** Small "What do these mean?" style link to a part of the Help page. */
+export function helpLink(label: string, navigate: Navigate, anchor: string): HTMLElement {
+  const link = h('button', { class: 'help-link', type: 'button' }, icon('help'), label);
+  link.addEventListener('click', () => navigate('help', anchor));
+  return link;
 }

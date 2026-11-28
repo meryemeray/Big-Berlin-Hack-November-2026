@@ -14,6 +14,9 @@ const api: NutriGuardApi = {
     clearCache: () => ipcRenderer.invoke(IPC.modelClearCache),
     test: (text) => ipcRenderer.invoke(IPC.modelTest, text),
   },
+  onShowHelp: (listener) => {
+    ipcRenderer.on(IPC.showHelp, () => listener());
+  },
 };
 
 contextBridge.exposeInMainWorld('nutriguard', api);

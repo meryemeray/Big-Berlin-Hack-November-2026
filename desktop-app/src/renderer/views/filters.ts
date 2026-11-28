@@ -12,11 +12,12 @@ import {
   setRule,
   setSensitivity,
 } from '../../core/settings.ts';
-import { segmented } from '../components.ts';
+import { helpLink, sectionHead, segmented } from '../components.ts';
 import { h, uid } from '../dom.ts';
 import { icon } from '../icons.ts';
 import type { SettingsState } from '../state.ts';
-import type { View } from './view.ts';
+import { HELP_ANCHORS } from './help.ts';
+import type { Navigate, View } from './view.ts';
 
 const CUSTOM_PRESET = {
   id: 'custom',
@@ -24,7 +25,7 @@ const CUSTOM_PRESET = {
   description: 'Your own mix. Change any category below.',
 } as const;
 
-export function createFiltersView(state: SettingsState): View {
+export function createFiltersView(state: SettingsState, navigate: Navigate): View {
   // ---- Presets --------------------------------------------------------------
   const presetName = uid('preset');
   const presets = [...PRESET_OPTIONS, CUSTOM_PRESET].map((option) => {
@@ -135,6 +136,7 @@ export function createFiltersView(state: SettingsState): View {
       sectionHead(
         'Categories',
         'Warn adds a label, Blur hides the post behind glass you can reveal, Remove takes it out of your feed.',
+        helpLink('What do these mean?', navigate, HELP_ANCHORS.actions),
       ),
       h(
         'div',
@@ -203,13 +205,4 @@ export function createFiltersView(state: SettingsState): View {
   }
 
   return { id: 'filters', title: 'Content filters', icon: 'shield', el };
-}
-
-export function sectionHead(title: string, description?: string): HTMLElement {
-  return h(
-    'div',
-    { class: 'section-head' },
-    h('h2', { class: 'section-title' }, title),
-    description ? h('p', { class: 'section-desc' }, description) : null,
-  );
 }

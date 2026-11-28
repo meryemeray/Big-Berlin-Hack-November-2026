@@ -1,5 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test';
-import { type FakeBridge, startFakeBridge } from './fake-bridge.ts';
+import { type FakeBridge, startFakeBridge, startFakeSlmBridge } from './fake-bridge.ts';
 import { launchApp, type LaunchedApp, readSettings, seedSettings } from './fixtures.ts';
 
 interface Fixtures {
@@ -161,6 +161,36 @@ test.describe('local model', () => {
     });
   });
 
+  test('works with the fine-tuned model bridge', async ({ userDataDir }) => {
+    const slm = await startFakeSlmBridge();
+    await seedSettings(userDataDir, { model: { bridgeUrl: slm.url } });
+    const { app, page } = await launchApp(userDataDir);
+
+    await expect(page.locator('.sidebar-status')).toContainText('Qwen3.5 0.8B · vision');
+    await ruleRow(page, 'Politics & outrage bait').getByRole('radio', { name: 'Remove' }).check();
+    await expect(page.locator('.save-state')).toHaveText('Saved');
+    await openModelPage(page);
+
+    await expect(page.getByText('runs on Apple GPU (Metal)')).toBeVisible();
+    await expect(page.getByText('Your bridge runs the fine-tuned model.')).toBeVisible();
+    const models = page.getByRole('radiogroup', { name: 'Active model' }).getByRole('radio');
+    await expect(models).toHaveCount(1);
+    await expect(models.first()).toBeChecked();
+    await expect(models.first()).toBeDisabled();
+    await expect(page.locator('.cache-group')).toBeHidden();
+
+    await page.getByRole('button', { name: 'Political rage bait' }).click();
+    const verdict = page.locator('.verdict');
+    await expect(verdict).toContainText('Outrage bait');
+    await expect(verdict).toContainText('Removed from your feed');
+    await expect(verdict).toContainText('12/100 · Unhealthy');
+    const classify = slm.requests.find((r) => r.path === '/classify');
+    expect(classify?.body).toMatchObject({ policy: { outrage_bait: 'skip' } });
+
+    await app.close();
+    await slm.close();
+  });
+
   test('only accepts local bridge addresses', async ({
     launched: { page },
     userDataDir,
@@ -184,10 +214,46 @@ test.describe('local model', () => {
     const { app, page } = await launchApp(userDataDir);
     await expect(page.locator('.sidebar-status')).toContainText('Model offline');
     await openModelPage(page);
-    await expect(page.getByText('Not reachable')).toBeVisible();
-    await expect(page.getByText('serve_local.py')).toBeVisible();
+    await expect(page.getByText('Not reachable', { exact: true })).toBeVisible();
+    await expect(page.locator('.hint-row')).toContainText('serve_local.py');
     await expect(page.getByRole('button', { name: 'Check post' })).toBeDisabled();
     await app.close();
+  });
+});
+
+test.describe('help', () => {
+  test('explains the actions and links to the right pages', async ({ launched: { page } }) => {
+    await page.getByRole('button', { name: 'Help', exact: true }).click();
+    await expect(page.locator('.topbar-title')).toHaveText('Help');
+    const cards = page.locator('.action-card');
+    await expect(cards).toHaveCount(4);
+    await expect(page.locator('.action-card[data-action="warn"]')).toContainText(
+      'stays visible with a small label',
+    );
+    await expect(page.getByText('What everything means')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Open Try your filters' }).click();
+    await expect(page.locator('.topbar-title')).toHaveText('Local model');
+    await expect(page.locator('#try-filters')).toBeInViewport();
+  });
+
+  test('"What do these mean?" jumps to the actions', async ({ launched: { page } }) => {
+    await page.getByRole('button', { name: 'What do these mean?' }).click();
+    await expect(page.locator('.topbar-title')).toHaveText('Help');
+    await expect(page.locator('#help-actions')).toBeInViewport();
+  });
+
+  test('opens from the Help menu', async ({ launched: { app, page } }) => {
+    await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById('open-help')?.click(),
+    );
+    await expect(page.locator('.topbar-title')).toHaveText('Help');
+  });
+
+  test('troubleshooting answers expand', async ({ launched: { page } }) => {
+    await page.getByRole('button', { name: 'Help', exact: true }).click();
+    await page.getByText('Local model says “Not reachable”').click();
+    await expect(page.locator('.faq details[open]')).toContainText('serve_local.py');
   });
 });
 
@@ -206,7 +272,7 @@ test.describe('security', () => {
     }));
     expect(probe.require).toBe('undefined');
     expect(probe.process).toBe('undefined');
-    expect(probe.api).toEqual(['model', 'platform', 'settings']);
+    expect(probe.api).toEqual(['model', 'onShowHelp', 'platform', 'settings']);
     expect(probe.popup).toBe(true);
     expect(probe.csp).toContain("default-src 'none'");
     expect(probe.csp).toContain("script-src 'self'");

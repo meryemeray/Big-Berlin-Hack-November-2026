@@ -6,8 +6,9 @@ import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { ModelMonitor, SettingsState } from './state.ts';
 import { createFiltersView } from './views/filters.ts';
+import { createHelpView } from './views/help.ts';
 import { createModelView } from './views/model.ts';
-import type { View } from './views/view.ts';
+import type { Navigate, View } from './views/view.ts';
 import { describeModel } from '../core/models.ts';
 
 const MODEL_POLL_MS = 5000;
@@ -21,7 +22,12 @@ async function boot(root: HTMLElement): Promise<void> {
     ok ? saveState.saved() : saveState.failed(),
   );
   const monitor = new ModelMonitor(api);
-  const views: View[] = [createFiltersView(settings), createModelView(settings, monitor)];
+  const navigate: Navigate = (id, anchor) => show(id, anchor);
+  const views: View[] = [
+    createFiltersView(settings, navigate),
+    createModelView(settings, monitor),
+    createHelpView(navigate),
+  ];
 
   // ---- Sidebar ----------------------------------------------------------------
   const navButtons = views.map((view) => {
@@ -76,15 +82,19 @@ async function boot(root: HTMLElement): Promise<void> {
     content.classList.toggle('is-scrolled', content.scrollTop > 4);
   });
 
-  function show(id: string): void {
+  function show(id: string, anchor?: string): void {
     for (const view of views) view.el.hidden = view.id !== id;
     for (const button of navButtons) {
       if (button.dataset.view === id) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
     title.textContent = views.find((view) => view.id === id)?.title ?? '';
-    content.scrollTop = 0;
+    const target = anchor ? document.getElementById(anchor) : null;
+    if (target) target.scrollIntoView({ block: 'start' });
+    else content.scrollTop = 0;
   }
+
+  api.onShowHelp(() => show('help'));
 
   monitor.subscribe((state) => {
     statusDot.dataset.state = state === null ? 'checking' : state.ok ? 'ok' : 'down';
