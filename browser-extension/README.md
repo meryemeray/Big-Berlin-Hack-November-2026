@@ -24,6 +24,15 @@ open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** 
 (reload the Instagram / LinkedIn tab to pick up content-script changes). Your normal Chrome
 profile keeps your Instagram / LinkedIn logins.
 
+The dev build gets its content scripts from the dev server, so it does nothing on the sites
+while `npm run dev` isn't running. It reconnects by itself once the server is back (no need
+to reload the extension).
+
+**WXT patch:** `patches/wxt+0.21.5.patch` (applied by `npm install`) fixes two dev-only WXT
+bugs: the dev server crashing when the config and entrypoints change at the same moment
+(e.g. a `git switch`), and the dev extension never reconnecting after the server restarts.
+`npm run test:dev-reload` checks the reconnect. Drop the patch once WXT fixes both upstream.
+
 For a production build, run `npm run build` and load `dist/chrome-mv3` instead. Load only
 one of the two at a time.
 
@@ -51,18 +60,19 @@ one of the two at a time.
 
 ## Scripts
 
-| Script              | What it does                                                  |
-| ------------------- | ------------------------------------------------------------- |
-| `npm run dev`       | Dev mode with auto-reload (Chrome). `dev:firefox` for Firefox |
-| `npm run build`     | Production build to `dist/chrome-mv3`                         |
-| `npm run zip`       | Store-ready zip                                               |
-| `npm run typecheck` | `tsc` for extension code and e2e tests                        |
-| `npm run lint`      | ESLint (typescript-eslint + Prettier compat)                  |
-| `npm run format`    | Prettier                                                      |
-| `npm test`          | Vitest unit tests (`src/**/*.test.ts`)                        |
-| `npm run test:e2e`  | Builds, then runs Playwright against mock feeds               |
-| `npm run test:live` | Builds, then checks the **real** Instagram / LinkedIn feeds   |
-| `npm run check`     | Everything except `test:live`, what CI should run             |
+| Script                    | What it does                                                  |
+| ------------------------- | ------------------------------------------------------------- |
+| `npm run dev`             | Dev mode with auto-reload (Chrome). `dev:firefox` for Firefox |
+| `npm run build`           | Production build to `dist/chrome-mv3`                         |
+| `npm run zip`             | Store-ready zip                                               |
+| `npm run typecheck`       | `tsc` for extension code and e2e tests                        |
+| `npm run lint`            | ESLint (typescript-eslint + Prettier compat)                  |
+| `npm run format`          | Prettier                                                      |
+| `npm test`                | Vitest unit tests (`src/**/*.test.ts`)                        |
+| `npm run test:e2e`        | Builds, then runs Playwright against mock feeds               |
+| `npm run test:live`       | Builds, then checks the **real** Instagram / LinkedIn feeds   |
+| `npm run test:dev-reload` | Dev build reconnects to a dev server started after it         |
+| `npm run check`           | Everything except `test:live`, what CI should run             |
 
 E2E needs Playwright's Chromium once: `npx playwright install chromium`.
 
