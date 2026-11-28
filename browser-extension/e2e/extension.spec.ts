@@ -260,6 +260,21 @@ test.describe('Instagram reels', () => {
     await page.locator('#next-reel').click();
     await expect(page.locator('#next-reel')).toHaveAttribute('data-clicked', 'true');
   });
+
+  test('"Show anyway" starts the reel, which stayed paused while blocked', async ({ page }) => {
+    const reel = page.locator('.reel-slot').nth(2);
+    await reel.scrollIntoViewIfNeeded();
+    const video = reel.locator('video');
+    const isPaused = () => video.evaluate((el: HTMLVideoElement) => el.paused);
+
+    // Like Instagram's autoplay: the blocked reel is held paused.
+    await video.evaluate((el: HTMLVideoElement) => void el.play().catch(() => undefined));
+    expect(await isPaused()).toBe(true);
+
+    await overlay(reel).locator('.reveal').click();
+    await expectNotBlocked(reel);
+    await expect.poll(isPaused).toBe(false);
+  });
 });
 
 test.describe('LinkedIn', () => {
