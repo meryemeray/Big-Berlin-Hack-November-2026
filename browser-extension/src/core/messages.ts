@@ -13,6 +13,8 @@ export interface SlmHealthResponse {
   online: boolean;
   model?: string;
   configVersion?: number;
+  /** The desktop app's strict mode, as the local bridge reports it. */
+  strictMode?: boolean;
 }
 
 export type SlmClassifyResponse =
