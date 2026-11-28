@@ -18,7 +18,13 @@ describe('defaults and presets', () => {
   it('starts on the Balanced preset with the local bridge', () => {
     const settings = defaultSettings();
     expect(settings.diet.preset).toBe('balanced');
-    expect(settings.diet.rules).toEqual(DIET_PRESETS.balanced.rules);
+    // The shared preset's "warn" rules become "blur": the extension treats them the same.
+    expect(settings.diet.rules).toEqual({
+      ...DIET_PRESETS.balanced.rules,
+      emotional_doom_manip: 'blur',
+      dark_pattern_urgency: 'blur',
+    });
+    expect(Object.values(settings.diet.rules)).not.toContain('warn');
     expect(settings.diet.strictModeLocked).toBe(false);
     expect(settings.model).toEqual({ bridgeUrl: 'http://127.0.0.1:8787', modelId: null });
   });
@@ -35,17 +41,35 @@ describe('defaults and presets', () => {
   });
 
   it('detects presets from rules and falls back to custom', () => {
-    const { rules } = DIET_PRESETS.calm_feed;
-    expect(detectPreset(rules, 1)).toBe('calm_feed');
+    const rules = applyPreset(defaultSettings().diet, 'low_outrage').rules;
+    expect(detectPreset(rules, 1)).toBe('low_outrage');
     expect(detectPreset(rules, 2)).toBe('custom');
     expect(detectPreset({ ...rules, scam_fomo: 'allow' }, 1)).toBe('custom');
   });
 
+  it('reads "warn" as "blur", so Calm feed is the same as Balanced', () => {
+    expect(detectPreset(DIET_PRESETS.calm_feed.rules, 1)).toBe('balanced');
+    expect(detectPreset(DIET_PRESETS.balanced.rules, 1)).toBe('balanced');
+  });
+
   it('switches to custom when a rule is edited, and back when it matches again', () => {
     const balanced = defaultSettings().diet;
-    const edited = setRule(balanced, 'political_outrage_bait', 'skip');
+    const edited = setRule(balanced, 'scam_fomo', 'allow');
     expect(edited.preset).toBe('custom');
-    expect(setRule(edited, 'political_outrage_bait', 'blur').preset).toBe('balanced');
+    expect(setRule(edited, 'scam_fomo', 'skip').preset).toBe('balanced');
+  });
+
+  it('recognises a preset reached by editing', () => {
+    const edited = setRule(defaultSettings().diet, 'political_outrage_bait', 'skip');
+    expect(edited.preset).toBe('low_outrage');
+  });
+
+  it('never stores "warn"', () => {
+    const diet = setRule(defaultSettings().diet, 'scam_fomo', 'warn');
+    expect(diet.rules.scam_fomo).toBe('blur');
+    for (const id of ['balanced', 'low_outrage', 'ed_recovery', 'anti_scam'] as const) {
+      expect(Object.values(applyPreset(diet, id).rules)).not.toContain('warn');
+    }
   });
 
   it('ignores rules for benign content', () => {
@@ -99,7 +123,13 @@ describe('normalizeSettings', () => {
     const settings = normalizeSettings({
       diet: {
         preset: 'ed_recovery', // stale: rules below don't match it
-        rules: { scam_fomo: 'blur', dangerous_harm: 'explode', benign: 'skip', extra: 'skip' },
+        rules: {
+          scam_fomo: 'blur',
+          dangerous_harm: 'explode',
+          dark_pattern_urgency: 'warn', // settings saved before Warn was removed
+          benign: 'skip',
+          extra: 'skip',
+        },
         minSeverityToEnforce: 7,
         allowlistedAuthors: ['@Ok', 42, 'ok', '<bad>'],
         strictModeLocked: 'yes',
@@ -108,6 +138,7 @@ describe('normalizeSettings', () => {
     });
     expect(settings.diet.rules.scam_fomo).toBe('blur');
     expect(settings.diet.rules.dangerous_harm).toBe('skip'); // default kept
+    expect(settings.diet.rules.dark_pattern_urgency).toBe('blur');
     expect(settings.diet.rules.benign).toBe('allow'); // always shown
     expect(settings.diet.rules).not.toHaveProperty('extra');
     expect(settings.diet.minSeverityToEnforce).toBe(1);

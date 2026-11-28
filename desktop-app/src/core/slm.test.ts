@@ -10,7 +10,7 @@ describe('dietToSlmPolicy', () => {
       dangerous_harm: 'skip',
       outrage_bait: 'skip',
       body_image_pressure: 'blur',
-      dark_pattern_urgency: 'warn',
+      dark_pattern_urgency: 'blur',
     });
   });
 });

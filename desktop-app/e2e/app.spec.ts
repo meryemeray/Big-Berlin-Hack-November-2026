@@ -33,6 +33,24 @@ const openModelPage = (page: Page) =>
   page.getByRole('button', { name: 'Local model', exact: true }).click();
 
 test.describe('content filters', () => {
+  test('offers Show, Blur and Remove only', async ({ launched: { page } }) => {
+    const politics = ruleRow(page, 'Politics & outrage bait').getByRole('radio');
+    await expect(politics).toHaveCount(3);
+    await expect(
+      ruleRow(page, 'Politics & outrage bait').getByRole('radio', { name: 'Warn' }),
+    ).toHaveCount(0);
+    await expect(
+      ruleRow(page, 'Fake urgency & dark patterns').getByRole('radio', { name: 'Blur' }),
+    ).toBeChecked();
+    await expect(page.locator('.preset')).toHaveText([
+      /Balanced/,
+      /No politics/,
+      /ED recovery/,
+      /Light touch/,
+      /Custom/,
+    ]);
+  });
+
   test('starts on Balanced with every category listed', async ({ launched: { page } }) => {
     await expect(page.locator('.topbar-title')).toHaveText('Content filters');
     await expect(preset(page, 'Balanced').locator('input')).toBeChecked();
@@ -226,9 +244,10 @@ test.describe('help', () => {
     await page.getByRole('button', { name: 'Help', exact: true }).click();
     await expect(page.locator('.topbar-title')).toHaveText('Help');
     const cards = page.locator('.action-card');
-    await expect(cards).toHaveCount(4);
-    await expect(page.locator('.action-card[data-action="warn"]')).toContainText(
-      'stays visible with a small label',
+    await expect(cards).toHaveCount(3);
+    await expect(page.locator('.action-card[data-action="warn"]')).toHaveCount(0);
+    await expect(page.locator('.action-card[data-action="blur"]')).toContainText(
+      'covered by frosted glass',
     );
     await expect(page.getByText('What everything means')).toBeVisible();
 

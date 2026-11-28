@@ -4,6 +4,7 @@ import {
   PRESET_OPTIONS,
   SENSITIVITY_OPTIONS,
   type PresetId,
+  toAppAction,
 } from '../../core/categories.ts';
 import {
   addTrustedAccount,
@@ -135,7 +136,7 @@ export function createFiltersView(state: SettingsState, navigate: Navigate): Vie
       { class: 'section' },
       sectionHead(
         'Categories',
-        'Warn adds a label, Blur hides the post behind glass you can reveal, Remove takes it out of your feed.',
+        'Blur hides the post behind glass you can reveal, Remove takes it out of your feed.',
         helpLink('What do these mean?', navigate, HELP_ANCHORS.actions),
       ),
       h(
@@ -178,7 +179,7 @@ export function createFiltersView(state: SettingsState, navigate: Navigate): Vie
       // "Custom" is a result of editing, not something you pick.
       if (preset.id === 'custom') preset.input.disabled = diet.preset !== 'custom';
     }
-    for (const rule of rules) rule.control.set(diet.rules[rule.flag]);
+    for (const rule of rules) rule.control.set(toAppAction(diet.rules[rule.flag]));
 
     sensitivity.set(diet.minSeverityToEnforce);
     sensitivityHint.textContent =
