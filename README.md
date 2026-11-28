@@ -42,9 +42,10 @@ Every food item in Europe carries a **Nutri-Score (A–E)** so people know what 
 │   ├── src/guard/                   # FeedGuard (SPA-safe MutationObserver, display:contents blur, media pause)
 │   └── src/overlay/                 # Shadow-DOM blocked card (100% DOM nodes, zero innerHTML)
 ├── ml/
-│   ├── distil-content-guard/        # Primary Distil Labs Qwen3.5-0.8B SLM pipeline & local bridge
+│   ├── distil-content-guard/        # Distil Labs Qwen3.5-0.8B SLM pipeline & local bridge
+│   ├── speech-to-text/              # Offline faster-whisper Reel/video-ad STT service (127.0.0.1:8788)
 │   └── experiments/                 # Parallel post-training variants evaluated on the frozen 168-row suite
-│       ├── nutriscore-v2/           # LFM2.5-350M compact perception, 378-row zero-leakage dataset & 4-way benchmark
+│       ├── nutriscore-v2/           # LFM2.5-350M (229 MB Q4_K_M), 378-row zero-leakage dataset, OCR trial & benchmark
 │       ├── lfm2_12b_user_diet/      # Policy-conditioned counterfactual natural-language User-Diet experiment
 │       └── qwen3_06b_multisurface/  # Multi-surface (social + checkout dark patterns + unfair ToS) experiment
 ├── src/lib/partners/                # Typed partner REST clients (Tavily, Gemini, ClickHouse, Vonage, orchestrator)
@@ -52,6 +53,21 @@ Every food item in Europe carries a **Nutri-Score (A–E)** so people know what 
 ├── demo-offline/                    # Same-origin offline IG + LinkedIn demo feed (Wi-Fi OFF proof)
 └── scripts/                         # Automated verification, partner tests & Aikido pre-flight security gate
 ```
+
+---
+
+## Verified Offline Benchmark (168 Zero-Leakage Golden + Adversarial Posts)
+Measured locally offline on an entry-level laptop GPU (NVIDIA MX450 2 GB VRAM) with zero JSON grammar forcing ([shared/artifacts/benchmark.json](shared/artifacts/benchmark.json), full model card in [ml/experiments/nutriscore-v2/run-log.md](ml/experiments/nutriscore-v2/run-log.md)):
+
+| Model | Size | Exact Acc | Macro-F1 | Safety Recall | Hard-Neg FPR | Unconstrained JSON |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `regex` baseline | — | 45.8% | 45.1% | 50.9% | 44.2% | 100.0% |
+| `heuristic-dev` baseline | — | 83.3% | 84.7% | 86.0% | 11.6% | 100.0% |
+| `base-lfm2-350m` *(untuned)* | 229 MB | 33.9% | 7.3% | 0.0% | 0.0% | 0.6% |
+| `base-qwen3-0.6b` *(untuned)* | 522 MB | 33.3% | 10.4% | 5.3% | 9.3% | 26.8% |
+| **`distil-lfm2-350m-v1` (Distil Labs Q4_K_M)** | **229 MB** | **94.0%** *(97.5% golden)* | **94.0%** *(+86.7 pts)* | **100.0%** | **14.0%** *(3.7% golden)* | **99.4%** *(100% golden)* |
+
+- **Adversarial robustness:** `100%` on prompt-injection-in-post, `100%` on German/Denglish, `100%` on image-alt-only memes, `0%` think-tag leakage, and `0%` false positives on normal B&W woman portraits / lifestyle photos.
 
 ---
 
@@ -111,6 +127,15 @@ Verifies:
 4. Node WP 3 partner client tests (Tavily, Gemini Dual-Engine, ClickHouse, Vonage 2FA, Orchestrator)
 5. Frozen 168-row benchmark export (`shared/artifacts/benchmark.json`)
 6. Repo-wide Aikido pre-flight static security gate (`0` SAST antipatterns, `0` leaked secrets, `0` tracked weights/envs)
+
+---
+
+## Consumer Deployment Path (PC & Phone — 100% Offline)
+Training a **350M-parameter model (`LFM2.5-350M`, 229 MB Q4_K_M)** unlocks zero-cloud consumer packaging across every device:
+- **PC (1-Click Browser Extension):** Runs quantized `LFM2.5-350M` inside an MV3 Offscreen Document via WebGPU / ONNX Runtime Web (cached once in `IndexedDB`), with zero external installer.
+- **PC (Desktop Companion — Built in `desktop-app/`):** Signed Electron `.exe`/`.dmg`/`.AppImage` bundling `llama-server` + `LFM2.5-350M` + RapidOCR/Whisper ONNX over Chrome Native Messaging for multi-browser & strict-mode control.
+- **Android:** Native app bundling the ~229 MB model via ExecuTorch / `llama.cpp` JNI (NPU-accelerated) + `AccessibilityService` + `SYSTEM_ALERT_WINDOW` to blur/remove flagged posts inside native Instagram, TikTok, and LinkedIn apps without root.
+- **iOS:** Companion app + Safari Web Extension running `LFM2.5-350M` on Apple Neural Engine (CoreML / MLX via App Group) paired with `FamilyControls` / `ManagedSettings` for strict mental-health mode.
 
 ---
 

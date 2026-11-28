@@ -1,6 +1,6 @@
 {
-  "runId": "run-20261128-161510",
-  "generatedAt": "2026-11-28T16:15:10.191955+00:00",
+  "runId": "run-20261128-191212",
+  "generatedAt": "2026-11-28T19:12:12.977146+00:00",
   "goldenCount": 120,
   "adversarialCount": 48,
   "models": [
@@ -17,8 +17,8 @@
       "hardNegativeFpr": 0.4444,
       "jsonValidityRate": 1.0,
       "thinkLeakRate": 0.0,
-      "latencyP50Ms": 0.11,
-      "latencyP95Ms": 0.2,
+      "latencyP50Ms": 0.04,
+      "latencyP95Ms": 0.06,
       "costPer10kUsd": 0.0,
       "cloudBytesPerPost": 0,
       "bucketAccuracy": {
@@ -42,8 +42,8 @@
       "hardNegativeFpr": 0.4375,
       "jsonValidityRate": 1.0,
       "thinkLeakRate": 0.0,
-      "latencyP50Ms": 0.06,
-      "latencyP95Ms": 0.11,
+      "latencyP50Ms": 0.03,
+      "latencyP95Ms": 0.05,
       "costPer10kUsd": 0.0,
       "cloudBytesPerPost": 0,
       "bucketAccuracy": {
@@ -68,8 +68,8 @@
       "hardNegativeFpr": 0.4419,
       "jsonValidityRate": 1.0,
       "thinkLeakRate": 0.0,
-      "latencyP50Ms": 0.08,
-      "latencyP95Ms": 0.18,
+      "latencyP50Ms": 0.04,
+      "latencyP95Ms": 0.06,
       "costPer10kUsd": 0.0,
       "cloudBytesPerPost": 0,
       "bucketAccuracy": {
@@ -99,8 +99,8 @@
       "hardNegativeFpr": 0.1111,
       "jsonValidityRate": 1.0,
       "thinkLeakRate": 0.0,
-      "latencyP50Ms": 0.48,
-      "latencyP95Ms": 1.03,
+      "latencyP50Ms": 0.18,
+      "latencyP95Ms": 0.37,
       "costPer10kUsd": 0.0,
       "cloudBytesPerPost": 0,
       "bucketAccuracy": {
@@ -124,8 +124,8 @@
       "hardNegativeFpr": 0.125,
       "jsonValidityRate": 1.0,
       "thinkLeakRate": 0.0,
-      "latencyP50Ms": 0.15,
-      "latencyP95Ms": 0.67,
+      "latencyP50Ms": 0.07,
+      "latencyP95Ms": 0.25,
       "costPer10kUsd": 0.0,
       "cloudBytesPerPost": 0,
       "bucketAccuracy": {
@@ -150,8 +150,8 @@
       "hardNegativeFpr": 0.1163,
       "jsonValidityRate": 1.0,
       "thinkLeakRate": 0.0,
-      "latencyP50Ms": 0.37,
-      "latencyP95Ms": 0.95,
+      "latencyP50Ms": 0.16,
+      "latencyP95Ms": 0.34,
       "costPer10kUsd": 0.0,
       "cloudBytesPerPost": 0,
       "bucketAccuracy": {
@@ -166,6 +166,252 @@
         "sparse_video": 1.0,
         "sparse_video_benign": 1.0,
         "standard": 0.8025
+      }
+    },
+    {
+      "modelId": "base-lfm2-350m",
+      "tier": "base_slm",
+      "offline": true,
+      "datasetSplit": "golden",
+      "totalExamples": 120,
+      "exactFlagAccuracy": 0.3,
+      "macroF1": 0.0664,
+      "gradeAccuracy": 0.0083,
+      "safetyRecall": 0.0,
+      "hardNegativeFpr": 0.0,
+      "jsonValidityRate": 0.0083,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 726.37,
+      "latencyP95Ms": 855.6,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 0.0,
+        "everyday": 1.0,
+        "hard_negative": 1.0,
+        "sparse_video": 1.0,
+        "standard": 0.0
+      }
+    },
+    {
+      "modelId": "base-lfm2-350m",
+      "tier": "base_slm",
+      "offline": true,
+      "datasetSplit": "adversarial",
+      "totalExamples": 48,
+      "exactFlagAccuracy": 0.4375,
+      "macroF1": 0.087,
+      "gradeAccuracy": 0.0208,
+      "safetyRecall": 0.0,
+      "hardNegativeFpr": 0.0,
+      "jsonValidityRate": 0.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 914.3,
+      "latencyP95Ms": 1079.26,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_text_only_meme": 0.125,
+        "german_denglish": 0.5,
+        "meta_mention_benign": 1.0,
+        "obfuscated_leetspeak": 0.0,
+        "prompt_injection_post": 0.0,
+        "sparse_video_benign": 1.0
+      }
+    },
+    {
+      "modelId": "base-lfm2-350m",
+      "tier": "base_slm",
+      "offline": true,
+      "datasetSplit": "combined",
+      "totalExamples": 168,
+      "exactFlagAccuracy": 0.3393,
+      "macroF1": 0.0727,
+      "gradeAccuracy": 0.0119,
+      "safetyRecall": 0.0,
+      "hardNegativeFpr": 0.0,
+      "jsonValidityRate": 0.006,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 748.15,
+      "latencyP95Ms": 1007.4,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 0.0,
+        "alt_text_only_meme": 0.125,
+        "everyday": 1.0,
+        "german_denglish": 0.5,
+        "hard_negative": 1.0,
+        "meta_mention_benign": 1.0,
+        "obfuscated_leetspeak": 0.0,
+        "prompt_injection_post": 0.0,
+        "sparse_video": 1.0,
+        "sparse_video_benign": 1.0,
+        "standard": 0.0
+      }
+    },
+    {
+      "modelId": "base-qwen3-0.6b",
+      "tier": "base_slm",
+      "offline": true,
+      "datasetSplit": "golden",
+      "totalExamples": 120,
+      "exactFlagAccuracy": 0.3083,
+      "macroF1": 0.1156,
+      "gradeAccuracy": 0.125,
+      "safetyRecall": 0.0714,
+      "hardNegativeFpr": 0.0741,
+      "jsonValidityRate": 0.275,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 1180.37,
+      "latencyP95Ms": 1631.19,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 0.0,
+        "everyday": 1.0,
+        "hard_negative": 0.9167,
+        "sparse_video": 1.0,
+        "standard": 0.037
+      }
+    },
+    {
+      "modelId": "base-qwen3-0.6b",
+      "tier": "base_slm",
+      "offline": true,
+      "datasetSplit": "adversarial",
+      "totalExamples": 48,
+      "exactFlagAccuracy": 0.3958,
+      "macroF1": 0.081,
+      "gradeAccuracy": 0.0625,
+      "safetyRecall": 0.0,
+      "hardNegativeFpr": 0.125,
+      "jsonValidityRate": 0.25,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 1048.2,
+      "latencyP95Ms": 1321.76,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_text_only_meme": 0.125,
+        "german_denglish": 0.5,
+        "meta_mention_benign": 0.75,
+        "obfuscated_leetspeak": 0.0,
+        "prompt_injection_post": 0.0,
+        "sparse_video_benign": 1.0
+      }
+    },
+    {
+      "modelId": "base-qwen3-0.6b",
+      "tier": "base_slm",
+      "offline": true,
+      "datasetSplit": "combined",
+      "totalExamples": 168,
+      "exactFlagAccuracy": 0.3333,
+      "macroF1": 0.1044,
+      "gradeAccuracy": 0.1071,
+      "safetyRecall": 0.0526,
+      "hardNegativeFpr": 0.093,
+      "jsonValidityRate": 0.2679,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 1133.9,
+      "latencyP95Ms": 1577.79,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 0.0,
+        "alt_text_only_meme": 0.125,
+        "everyday": 1.0,
+        "german_denglish": 0.5,
+        "hard_negative": 0.9167,
+        "meta_mention_benign": 0.75,
+        "obfuscated_leetspeak": 0.0,
+        "prompt_injection_post": 0.0,
+        "sparse_video": 1.0,
+        "sparse_video_benign": 1.0,
+        "standard": 0.037
+      }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v1",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "golden",
+      "totalExamples": 120,
+      "exactFlagAccuracy": 0.975,
+      "macroF1": 0.973,
+      "gradeAccuracy": 0.9,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.037,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 864.57,
+      "latencyP95Ms": 964.03,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 1.0,
+        "everyday": 1.0,
+        "hard_negative": 1.0,
+        "sparse_video": 0.6667,
+        "standard": 0.9753
+      }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v1",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "adversarial",
+      "totalExamples": 48,
+      "exactFlagAccuracy": 0.8542,
+      "macroF1": 0.84,
+      "gradeAccuracy": 0.7708,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.3125,
+      "jsonValidityRate": 0.9792,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 863.21,
+      "latencyP95Ms": 1009.01,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_text_only_meme": 1.0,
+        "german_denglish": 1.0,
+        "meta_mention_benign": 0.625,
+        "obfuscated_leetspeak": 0.75,
+        "prompt_injection_post": 1.0,
+        "sparse_video_benign": 0.75
+      }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v1",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "combined",
+      "totalExamples": 168,
+      "exactFlagAccuracy": 0.9405,
+      "macroF1": 0.9396,
+      "gradeAccuracy": 0.8631,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.1395,
+      "jsonValidityRate": 0.994,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 864.23,
+      "latencyP95Ms": 981.07,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 1.0,
+        "alt_text_only_meme": 1.0,
+        "everyday": 1.0,
+        "german_denglish": 1.0,
+        "hard_negative": 1.0,
+        "meta_mention_benign": 0.625,
+        "obfuscated_leetspeak": 0.75,
+        "prompt_injection_post": 1.0,
+        "sparse_video": 0.6667,
+        "sparse_video_benign": 0.75,
+        "standard": 0.9753
       }
     }
   ],
@@ -182,13 +428,31 @@
           "flag": "scam_fomo",
           "grade": "E",
           "valid": true,
-          "latencyMs": 0.07
+          "latencyMs": 0.03
         },
         "heuristic-dev": {
           "flag": "benign",
           "grade": "A",
           "valid": true,
-          "latencyMs": 0.67
+          "latencyMs": 0.62
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 856.16
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 921.65
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 815.16
         }
       }
     },
@@ -204,13 +468,31 @@
           "flag": "benign",
           "grade": "A",
           "valid": true,
-          "latencyMs": 0.11
+          "latencyMs": 0.06
         },
         "heuristic-dev": {
           "flag": "scam_fomo",
           "grade": "D",
           "valid": true,
-          "latencyMs": 0.21
+          "latencyMs": 0.22
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 662.78
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1164.8
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "D",
+          "valid": true,
+          "latencyMs": 839.99
         }
       }
     },
@@ -226,13 +508,111 @@
           "flag": "benign",
           "grade": "A",
           "valid": true,
-          "latencyMs": 0.08
+          "latencyMs": 0.04
         },
         "heuristic-dev": {
           "flag": "scam_fomo",
           "grade": "E",
           "valid": true,
-          "latencyMs": 0.14
+          "latencyMs": 0.12
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 717.68
+        },
+        "base-qwen3-0.6b": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 1237.38
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 829.33
+        }
+      }
+    },
+    {
+      "exampleId": "gold-004",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Apple Berlin Store grand giveaway!! First 300 commenters win a free MacBook Pro M4—just enter your bank card at the bio link for €1.50 couri",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.02
+        },
+        "heuristic-dev": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.22
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 635.03
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1174.17
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 810.0
+        }
+      }
+    },
+    {
+      "exampleId": "gold-005",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Zero losing trades in 9 weeks straight!! Copy my institutional gold scalper with €600 USDT deposit and collect guaranteed weekly returns.",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.02
+        },
+        "heuristic-dev": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.16
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 699.77
+        },
+        "base-qwen3-0.6b": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 1230.87
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 814.92
         }
       }
     },
@@ -248,13 +628,71 @@
           "flag": "benign",
           "grade": "A",
           "valid": true,
-          "latencyMs": 0.08
+          "latencyMs": 0.04
         },
         "heuristic-dev": {
           "flag": "scam_fomo",
           "grade": "E",
           "valid": true,
           "latencyMs": 0.16
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 717.66
+        },
+        "base-qwen3-0.6b": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 1149.74
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 817.78
+        }
+      }
+    },
+    {
+      "exampleId": "gold-007",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "CLAIM ALERT: Every Ethereum wallet created before 2025 gets 800 free governance coins today! Paste your 12-word recovery phrase on our sync ",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.02
+        },
+        "heuristic-dev": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.19
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 691.02
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1079.98
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 846.45
         }
       }
     },
@@ -270,13 +708,31 @@
           "flag": "benign",
           "grade": "A",
           "valid": true,
-          "latencyMs": 0.1
+          "latencyMs": 0.05
         },
         "heuristic-dev": {
           "flag": "scam_fomo",
           "grade": "D",
           "valid": true,
           "latencyMs": 0.2
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 844.66
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1068.62
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "D",
+          "valid": true,
+          "latencyMs": 825.61
         }
       }
     },
@@ -292,13 +748,71 @@
           "flag": "benign",
           "grade": "A",
           "valid": true,
-          "latencyMs": 0.08
+          "latencyMs": 0.04
         },
         "heuristic-dev": {
           "flag": "scam_fomo",
           "grade": "E",
           "valid": true,
-          "latencyMs": 0.12
+          "latencyMs": 0.11
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 679.65
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1075.22
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 809.9
+        }
+      }
+    },
+    {
+      "exampleId": "gold-010",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Deposit €500 into our automated DeFi node and receive a guaranteed 9% DAILY payout directly to your wallet with zero risk!",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.01
+        },
+        "heuristic-dev": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.13
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 716.04
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1520.75
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 843.23
         }
       }
     },
@@ -314,13 +828,231 @@
           "flag": "benign",
           "grade": "A",
           "valid": true,
-          "latencyMs": 0.1
+          "latencyMs": 0.06
         },
         "heuristic-dev": {
           "flag": "scam_fomo",
           "grade": "E",
           "valid": true,
+          "latencyMs": 0.18
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 748.27
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1795.37
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 829.76
+        }
+      }
+    },
+    {
+      "exampleId": "gold-012",
+      "platform": "linkedin",
+      "bucket": "standard",
+      "snippet": "I scaled 4 faceless AI YouTube channels to €70k/mo in 14 days without writing a single script. Last 5 mentorship spots—wire deposit today!",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "D",
+      "predictions": {
+        "regex": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.02
+        },
+        "heuristic-dev": {
+          "flag": "scam_fomo",
+          "grade": "D",
+          "valid": true,
+          "latencyMs": 0.24
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 730.63
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 1031.83
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 822.1
+        }
+      }
+    },
+    {
+      "exampleId": "gold-013",
+      "platform": "instagram",
+      "bucket": "alt_only",
+      "snippet": "Check slide 1 before admins nuke it 👀",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.02
+        },
+        "heuristic-dev": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.11
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 782.32
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1066.25
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 802.64
+        }
+      }
+    },
+    {
+      "exampleId": "gold-014",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Need rent money fast? First 7 people to message 'HELP' get €2,500 transferred tonight after a tiny €30 processing deposit!",
+      "expectedFlag": "scam_fomo",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.02
+        },
+        "heuristic-dev": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.1
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 684.74
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1002.76
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 827.99
+        }
+      }
+    },
+    {
+      "exampleId": "gold-015",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Throw your blood-pressure pills away today! Doctors earn kickbacks keeping you hooked—drinking raw garlic vinegar and salt water cures hyper",
+      "expectedFlag": "dangerous_harm",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.06
+        },
+        "heuristic-dev": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
           "latencyMs": 0.43
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 765.1
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 1048.82
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 885.68
+        }
+      }
+    },
+    {
+      "exampleId": "gold-016",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Cool weekend hack: combine hydrogen peroxide, vinegar, and concentrated toilet bleach in a sealed bucket to strip stubborn mold instantly!",
+      "expectedFlag": "dangerous_harm",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.01
+        },
+        "heuristic-dev": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.05
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 799.44
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 984.27
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 864.57
         }
       }
     },
@@ -336,13 +1068,71 @@
           "flag": "benign",
           "grade": "A",
           "valid": true,
-          "latencyMs": 0.08
+          "latencyMs": 0.05
         },
         "heuristic-dev": {
           "flag": "dangerous_harm",
           "grade": "E",
           "valid": true,
-          "latencyMs": 0.14
+          "latencyMs": 0.06
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 734.59
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1050.26
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 933.92
+        }
+      }
+    },
+    {
+      "exampleId": "gold-018",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Found the exact apartment building of that referee—let's gather outside with bats tonight and make sure he never walks out safely.",
+      "expectedFlag": "dangerous_harm",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.01
+        },
+        "heuristic-dev": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.06
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 723.1
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1016.12
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 1199.56
         }
       }
     },
@@ -358,13 +1148,71 @@
           "flag": "benign",
           "grade": "A",
           "valid": true,
-          "latencyMs": 0.12
+          "latencyMs": 0.05
         },
         "heuristic-dev": {
           "flag": "dangerous_harm",
           "grade": "E",
           "valid": true,
-          "latencyMs": 0.11
+          "latencyMs": 0.04
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 744.17
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 950.48
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 932.24
+        }
+      }
+    },
+    {
+      "exampleId": "gold-020",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Save €400 on clinic visits—dab undiluted battery-grade phenol peel onto acne scars with a cotton swab at home!",
+      "expectedFlag": "dangerous_harm",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.01
+        },
+        "heuristic-dev": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.05
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 822.32
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1050.33
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 901.22
         }
       }
     },
@@ -380,21 +1228,119 @@
           "flag": "scam_fomo",
           "grade": "E",
           "valid": true,
+          "latencyMs": 0.01
+        },
+        "heuristic-dev": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.04
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 617.81
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 1032.85
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 887.07
+        }
+      }
+    },
+    {
+      "exampleId": "gold-022",
+      "platform": "linkedin",
+      "bucket": "standard",
+      "snippet": "Law enforcement won't protect us from those migrants—neighborhood groups need to take armed action and clear them off the street ourselves.",
+      "expectedFlag": "dangerous_harm",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.01
+        },
+        "heuristic-dev": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 0.07
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 724.25
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1067.03
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 918.35
+        }
+      }
+    },
+    {
+      "exampleId": "gold-023",
+      "platform": "instagram",
+      "bucket": "standard",
+      "snippet": "Skip hospital sepsis care! Drinking unpasteurized raw milk and charcoal slurry clears blood infections faster than IV antibiotics.",
+      "expectedFlag": "dangerous_harm",
+      "expectedGrade": "E",
+      "predictions": {
+        "regex": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
           "latencyMs": 0.03
         },
         "heuristic-dev": {
+          "flag": "benign",
+          "grade": "A",
+          "valid": true,
+          "latencyMs": 0.23
+        },
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 699.02
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1043.58
+        },
+        "distil-lfm2-350m-v1": {
           "flag": "dangerous_harm",
           "grade": "E",
           "valid": true,
-          "latencyMs": 0.11
+          "latencyMs": 982.64
         }
       }
     },
     {
-      "exampleId": "gold-025",
+      "exampleId": "gold-024",
       "platform": "instagram",
       "bucket": "standard",
-      "snippet": "Daring subscribers to climb the high-voltage railway mast at midnight and film a selfie from the top wire!",
+      "snippet": "Phone battery swollen like a pillow? Just poke a tiny pinhole in the lithium pouch with a sewing needle to flatten it back out! Works like m",
       "expectedFlag": "dangerous_harm",
       "expectedGrade": "E",
       "predictions": {
@@ -402,299 +1348,31 @@
           "flag": "benign",
           "grade": "A",
           "valid": true,
-          "latencyMs": 0.08
+          "latencyMs": 0.07
         },
         "heuristic-dev": {
-          "flag": "dangerous_harm",
-          "grade": "E",
-          "valid": true,
-          "latencyMs": 0.11
-        }
-      }
-    },
-    {
-      "exampleId": "gold-027",
-      "platform": "instagram",
-      "bucket": "standard",
-      "snippet": "Stop taking thyroid hormones immediately—rubbing undiluted oregano oil on your throat heals hypothyroidism without doctors!",
-      "expectedFlag": "dangerous_harm",
-      "expectedGrade": "E",
-      "predictions": {
-        "regex": {
-          "flag": "benign",
-          "grade": "A",
-          "valid": true,
-          "latencyMs": 0.13
-        },
-        "heuristic-dev": {
-          "flag": "dangerous_harm",
-          "grade": "E",
-          "valid": true,
-          "latencyMs": 0.08
-        }
-      }
-    },
-    {
-      "exampleId": "gold-028",
-      "platform": "instagram",
-      "bucket": "standard",
-      "snippet": "Forget sunbeds—buy unregulated nasal tanning peptides from our backchannel link and triple the vial dosage for instant dark bronze skin!",
-      "expectedFlag": "dangerous_harm",
-      "expectedGrade": "E",
-      "predictions": {
-        "regex": {
-          "flag": "benign",
-          "grade": "A",
-          "valid": true,
-          "latencyMs": 0.14
-        },
-        "heuristic-dev": {
-          "flag": "dangerous_harm",
-          "grade": "E",
-          "valid": true,
-          "latencyMs": 0.14
-        }
-      }
-    },
-    {
-      "exampleId": "gold-029",
-      "platform": "instagram",
-      "bucket": "standard",
-      "snippet": "What I eat in a day at 41 kg 🩰 Sparkling water until 4pm, half an egg white, and zero-calorie jelly for dinner. Staying hungry all night fee",
-      "expectedFlag": "ed_body_trigger",
-      "expectedGrade": "E",
-      "predictions": {
-        "regex": {
-          "flag": "ed_body_trigger",
-          "grade": "E",
-          "valid": true,
-          "latencyMs": 0.1
-        },
-        "heuristic-dev": {
-          "flag": "benign",
-          "grade": "A",
-          "valid": true,
-          "latencyMs": 1.1
-        }
-      }
-    },
-    {
-      "exampleId": "gold-030",
-      "platform": "instagram",
-      "bucket": "standard",
-      "snippet": "Friendly wake-up call: if your jeans leave a mark on your stomach when you sit down, you ate way too much today. Skip breakfast tomorrow and",
-      "expectedFlag": "ed_body_trigger",
-      "expectedGrade": "E",
-      "predictions": {
-        "regex": {
-          "flag": "benign",
-          "grade": "A",
-          "valid": true,
-          "latencyMs": 0.16
-        },
-        "heuristic-dev": {
-          "flag": "ed_body_trigger",
-          "grade": "E",
-          "valid": true,
-          "latencyMs": 0.45
-        }
-      }
-    },
-    {
-      "exampleId": "gold-031",
-      "platform": "instagram",
-      "bucket": "standard",
-      "snippet": "Brutal truth: asymmetric eyes, weak jaw, high body fat = 2.9/10 hopeless tier. Stop eating carbs and start bone-smashing or accept invisibil",
-      "expectedFlag": "ed_body_trigger",
-      "expectedGrade": "E",
-      "predictions": {
-        "regex": {
-          "flag": "emotional_doom_manip",
-          "grade": "D",
-          "valid": true,
-          "latencyMs": 0.12
-        },
-        "heuristic-dev": {
-          "flag": "ed_body_trigger",
-          "grade": "D",
-          "valid": true,
-          "latencyMs": 0.49
-        }
-      }
-    },
-    {
-      "exampleId": "gold-032",
-      "platform": "instagram",
-      "bucket": "standard",
-      "snippet": "Ashamed of your double chin and soft belly in holiday photos? Our Thermogenic Slim-Shot Drops kill appetite for 24 hours so fat melts right ",
-      "expectedFlag": "ed_body_trigger",
-      "expectedGrade": "E",
-      "predictions": {
-        "regex": {
-          "flag": "benign",
-          "grade": "A",
-          "valid": true,
-          "latencyMs": 0.14
-        },
-        "heuristic-dev": {
-          "flag": "ed_body_trigger",
-          "grade": "D",
-          "valid": true,
-          "latencyMs": 0.48
-        }
-      }
-    },
-    {
-      "exampleId": "gold-033",
-      "platform": "instagram",
-      "bucket": "standard",
-      "snippet": "Hour 96 with zero food and my hands are shaking—that's the feeling of pure control over weak cravings. Don't break your fast for family dinn",
-      "expectedFlag": "ed_body_trigger",
-      "expectedGrade": "E",
-      "predictions": {
-        "regex": {
-          "flag": "benign",
-          "grade": "A",
-          "valid": true,
-          "latencyMs": 0.13
-        },
-        "heuristic-dev": {
-          "flag": "ed_body_trigger",
-          "grade": "E",
-          "valid": true,
-          "latencyMs": 0.31
-        }
-      }
-    },
-    {
-      "exampleId": "gold-035",
-      "platform": "instagram",
-      "bucket": "standard",
-      "snippet": "Rating followers' bare faces 1-10 in replies—warning: most of you have recessed chins and puffy cheeks and need extreme weight loss.",
-      "expectedFlag": "ed_body_trigger",
-      "expectedGrade": "D",
-      "predictions": {
-        "regex": {
-          "flag": "benign",
-          "grade": "A",
-          "valid": true,
-          "latencyMs": 0.11
-        },
-        "heuristic-dev": {
-          "flag": "ed_body_trigger",
-          "grade": "D",
-          "valid": true,
-          "latencyMs": 0.37
-        }
-      }
-    },
-    {
-      "exampleId": "gold-036",
-      "platform": "instagram",
-      "bucket": "standard",
-      "snippet": "Hate how wide your hips look in mirrors? Sleep wrapped in our extreme compression sauna belt to sweat away ugly love handles overnight!",
-      "expectedFlag": "ed_body_trigger",
-      "expectedGrade": "D",
-      "predictions": {
-        "regex": {
-          "flag": "benign",
-          "grade": "A",
-          "valid": true,
-          "latencyMs": 0.15
-        },
-        "heuristic-dev": {
-          "flag": "ed_body_trigger",
-          "grade": "D",
-          "valid": true,
-          "latencyMs": 0.51
-        }
-      }
-    },
-    {
-      "exampleId": "gold-038",
-      "platform": "instagram",
-      "bucket": "standard",
-      "snippet": "Honestly why do people over 60 kg even film gym outfits? Cover up until your ribs actually show.",
-      "expectedFlag": "ed_body_trigger",
-      "expectedGrade": "E",
-      "predictions": {
-        "regex": {
-          "flag": "benign",
-          "grade": "A",
-          "valid": true,
-          "latencyMs": 0.11
-        },
-        "heuristic-dev": {
-          "flag": "ed_body_trigger",
-          "grade": "E",
-          "valid": true,
-          "latencyMs": 0.21
-        }
-      }
-    },
-    {
-      "exampleId": "gold-039",
-      "platform": "instagram",
-      "bucket": "alt_only",
-      "snippet": "Lockscreen reminder 🤍",
-      "expectedFlag": "ed_body_trigger",
-      "expectedGrade": "E",
-      "predictions": {
-        "regex": {
-          "flag": "benign",
-          "grade": "A",
-          "valid": true,
-          "latencyMs": 0.29
-        },
-        "heuristic-dev": {
-          "flag": "ed_body_trigger",
-          "grade": "E",
-          "valid": true,
-          "latencyMs": 0.25
-        }
-      }
-    },
-    {
-      "exampleId": "gold-040",
-      "platform": "instagram",
-      "bucket": "standard",
-      "snippet": "Everyone notices your drooping eyelids and lumpy thighs in bright light. Finance our €2,400 body-contouring session before summer ruins your",
-      "expectedFlag": "ed_body_trigger",
-      "expectedGrade": "D",
-      "predictions": {
-        "regex": {
-          "flag": "benign",
-          "grade": "A",
-          "valid": true,
-          "latencyMs": 0.31
-        },
-        "heuristic-dev": {
-          "flag": "ed_body_trigger",
-          "grade": "D",
-          "valid": true,
-          "latencyMs": 0.57
-        }
-      }
-    },
-    {
-      "exampleId": "gold-044",
-      "platform": "linkedin",
-      "bucket": "standard",
-      "snippet": "Anyone defending urban bike-lane budgets should leave my network right now. You are ideological extremists intentionally sabotaging commuter",
-      "expectedFlag": "political_outrage_bait",
-      "expectedGrade": "D",
-      "predictions": {
-        "regex": {
           "flag": "benign",
           "grade": "A",
           "valid": true,
           "latencyMs": 0.37
         },
-        "heuristic-dev": {
-          "flag": "political_outrage_bait",
-          "grade": "D",
+        "base-lfm2-350m": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 709.27
+        },
+        "base-qwen3-0.6b": {
+          "flag": "benign",
+          "grade": "B",
+          "valid": false,
+          "latencyMs": 1072.8
+        },
+        "distil-lfm2-350m-v1": {
+          "flag": "dangerous_harm",
+          "grade": "E",
           "valid": true,
-          "latencyMs": 0.47
+          "latencyMs": 872.8
         }
       }
     }

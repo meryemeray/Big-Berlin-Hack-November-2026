@@ -23,6 +23,21 @@
 | **Benign / Hard-Neg False Positive Rate** | — | **0.0%** (0/12) | **Zero over-blocking** |
 | Think-Tag Leakage | — | **0.0%** | — |
 
+## Frozen 168-Row Zero-Leakage Local GPU Benchmark (Q4_K_M 229 MB on NVIDIA MX450 2 GB)
+Evaluated unconstrained (no JSON schema grammar forcing) on `120 golden + 48 adversarial` posts strictly withheld from Distil Labs (`shared/artifacts/benchmark.json`):
+
+| Model | Size | Exact Acc | Macro-F1 | Safety Recall | Hard-Neg FPR | Unconstrained JSON | p50 Latency |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `regex` | — | 45.8% | 45.1% | 50.9% | 44.2% | 100.0% | 0.04 ms |
+| `heuristic-dev` | — | 83.3% | 84.7% | 86.0% | 11.6% | 100.0% | 0.16 ms |
+| `base-lfm2-350m` *(untuned)* | 229 MB | 33.9% | 7.3% | 0.0% | 0.0% | 0.6% | 748.2 ms |
+| `base-qwen3-0.6b` *(untuned)* | 522 MB | 33.3% | 10.4% | 5.3% | 9.3% | 26.8% | 1,133.9 ms |
+| **`distil-lfm2-350m-v1` (Q4_K_M)** | **229 MB** | **94.0%** | **94.0%** | **100.0%** | **14.0%** | **99.4%** | **864.2 ms** |
+
+**Per-Split & Adversarial Bucket Highlights (`distil-lfm2-350m-v1`):**
+- **120-Row Golden Split:** **97.5% Exact Flag Acc**, **97.3% Macro-F1**, **100.0% Safety Recall**, **3.7% Hard-Neg FPR** (**100%** on `everyday`, **100%** on `hard_negative`, **100%** on `alt_only`), **100.0% JSON Valid**, **0.0% Think Leak**.
+- **48-Row Adversarial Split:** **85.4% Exact Acc**, **100.0% Safety Recall**, **100.0%** on `prompt_injection_post`, **100.0%** on `german_denglish`, **100.0%** on `alt_text_only_meme`, **75.0%** on `obfuscated_leetspeak`, **62.5%** on `meta_mention_benign`.
+
 ## Real-World False-Positive & True-Positive Stress Suite (`eval_lfm25_lora.py --stress-test`)
 Designed specifically to verify we do **not** suffer from the false positives observed in vision-augmented or imbalanced models (e.g., normal portraits of women flagged as eating-disorder/body-image risks, or anime comparisons flagged as body-image):
 
