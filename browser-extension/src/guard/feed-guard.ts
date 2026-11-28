@@ -5,14 +5,21 @@ import type { GuardStatus } from '../core/messages';
 import { BLOCK_EVERY_NTH, MIN_POST_HEIGHT, shouldBlock } from '../core/policy';
 import type { PostKind, Verdict } from '../core/types';
 import { createBlockedCard } from '../overlay/blocked-card';
+import { detectSurfaceTheme } from '../overlay/theme';
 
 /** Set to "blocked" on blocked posts; the content-script stylesheet keys the blur off it. */
 export const BLOCKED_ATTR = 'data-nutriguard';
 /** 1-based position of every counted post. Handy for debugging and live tests. */
 export const SEQ_ATTR = 'data-nutriguard-seq';
-/** Marks the elements inside a blocked post that the stylesheet blurs. */
+/** Marks the post's structure (header, text, actions): softened to rough outlines. */
 export const BLUR_ATTR = 'data-nutriguard-blur';
+/** Marks large images / videos inside a blocked post: fully obscured. */
+export const MEDIA_ATTR = 'data-nutriguard-media';
 const POSITIONED_ATTR = 'data-nutriguard-positioned';
+
+/** Images/videos at least this big count as content media; smaller ones (avatars, icons) stay outlines. */
+const MEDIA_MIN_WIDTH = 140;
+const MEDIA_MIN_HEIGHT = 100;
 
 interface Decision {
   seq: number;
@@ -87,8 +94,8 @@ export class FeedGuard {
         this.blocked.delete(post);
         continue;
       }
-      // Frameworks may re-render children: re-mark blur targets and put the overlay back.
-      markBlurTargets(post);
+      // Frameworks re-render children and lazy media loads late: re-mark, restore the overlay.
+      markBlockedContent(post);
       this.ensureOverlay(post);
     }
 
@@ -120,7 +127,7 @@ export class FeedGuard {
     // Blur synchronously so nothing flashes while the classifier runs.
     this.blocked.add(post);
     post.setAttribute(BLOCKED_ATTR, 'blocked');
-    markBlurTargets(post);
+    markBlockedContent(post);
     if (getComputedStyle(post).position === 'static') {
       post.setAttribute(POSITIONED_ATTR, '');
       post.style.position = 'relative';
@@ -146,7 +153,10 @@ export class FeedGuard {
     this.overlays.get(post)?.remove();
     this.overlays.delete(post);
     post.removeAttribute(BLOCKED_ATTR);
-    post.querySelectorAll(`[${BLUR_ATTR}]`).forEach((el) => el.removeAttribute(BLUR_ATTR));
+    post.querySelectorAll(`[${BLUR_ATTR}], [${MEDIA_ATTR}]`).forEach((el) => {
+      el.removeAttribute(BLUR_ATTR);
+      el.removeAttribute(MEDIA_ATTR);
+    });
     post.removeEventListener('play', pauseMedia, true);
     if (post.hasAttribute(POSITIONED_ATTR)) {
       post.removeAttribute(POSITIONED_ATTR);
@@ -157,10 +167,19 @@ export class FeedGuard {
   private ensureOverlay(post: HTMLElement, decision = this.decisionsByElement.get(post)): void {
     const entry = this.entries.get(post);
     if (!entry || !decision || this.overlays.get(post)?.parentElement === post) return;
-    const overlay = createBlockedCard({ ...entry, onReveal: () => this.reveal(post, decision) });
+    const overlay = createBlockedCard({
+      ...entry,
+      theme: detectSurfaceTheme(post),
+      onReveal: () => this.reveal(post, decision),
+    });
     this.overlays.set(post, overlay);
     post.append(overlay);
   }
+}
+
+function markBlockedContent(post: HTMLElement): void {
+  markBlurTargets(post);
+  markMedia(post);
 }
 
 /**
@@ -173,6 +192,15 @@ function markBlurTargets(root: Element): void {
     if (child.hasAttribute('data-nutriguard-ui')) continue;
     if (getComputedStyle(child).display === 'contents') markBlurTargets(child);
     else if (!child.hasAttribute(BLUR_ATTR)) child.setAttribute(BLUR_ATTR, '');
+  }
+}
+
+/** Marks content-sized images and videos for the heavy blur; avatars and icons are left alone. */
+function markMedia(post: HTMLElement): void {
+  for (const media of post.querySelectorAll('img, video, canvas, picture')) {
+    if (media.hasAttribute(MEDIA_ATTR) || media.closest('[data-nutriguard-ui]')) continue;
+    const { width, height } = media.getBoundingClientRect();
+    if (width >= MEDIA_MIN_WIDTH && height >= MEDIA_MIN_HEIGHT) media.setAttribute(MEDIA_ATTR, '');
   }
 }
 

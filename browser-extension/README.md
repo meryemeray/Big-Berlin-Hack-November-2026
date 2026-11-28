@@ -29,9 +29,13 @@ one of the two at a time.
 
 ## Usage
 
-- Scroll Instagram (feed or Reels) or the LinkedIn feed. Every 3rd item is blurred with the
-  "Content blocked" card. **Show post anyway** reveals it, and it stays revealed even if
-  the site re-renders it.
+- Scroll Instagram (feed or Reels) or the LinkedIn feed. Every 3rd item gets a liquid-glass
+  "Content blocked" card: its image/video is fully obscured, while the post's structure
+  (author, avatar, text lines, like/comment row) stays visible as soft outlines.
+- The card follows the site's theme (light or dark) and reacts to the mouse pointer.
+- The site's own buttons keep working while an item is blocked (e.g. Reels like, mute,
+  next); only the card itself takes clicks.
+- **Show post anyway** reveals it, and it stays revealed even if the site re-renders it.
 - The toolbar popup shows how many items were seen and blocked on the current tab.
 
 ## Scripts
@@ -100,8 +104,18 @@ e2e/live/               # Playwright checks against the real sites (npm run test
 - **Isolated UI.** Overlays live in shadow roots, so site CSS can't break them and ours
   can't leak. All scraped text is inserted as text nodes, never as HTML.
 - **One look everywhere.** The card and popup read their colors and type from
-  `src/styles/tokens.css` (`:host` in shadow roots, `:root` in the popup). Change a token
-  there, not in component CSS.
+  `src/styles/tokens.css`: a neutral, system-like palette with light and dark sets. The card
+  picks its theme from the page's actual background (`src/overlay/theme.ts`), so it follows
+  Instagram's / LinkedIn's own dark mode; the popup follows `prefers-color-scheme`. Change
+  a token there, not in component CSS.
+- **Liquid glass.** The card is `backdrop-filter` glass with a static sheen; on hover a
+  specular highlight and a rim light follow the pointer and the card tilts slightly
+  (disabled under `prefers-reduced-motion`).
+- **Never in the way.** The overlay host is `pointer-events: none`; only the card takes
+  events, and blurred content keeps its pointer events, so the site stays usable.
+- **Two blur levels.** `data-nutriguard-blur` softens the post's structure to outlines
+  (6px, desaturated); `data-nutriguard-media` fully obscures content-sized images/videos
+  (36px, clipped to their box). Avatars and icons are too small to count as media.
 - **SPA-safe.** A `MutationObserver` plus a capture-phase scroll listener (LinkedIn scrolls
   an inner `<main>`, not the window) pick up new and lazily-grown items. Posts get a stable
   key (Instagram permalink, LinkedIn `componentkey`), so a post the site unmounts and

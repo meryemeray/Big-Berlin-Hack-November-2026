@@ -1,12 +1,21 @@
-/* Global page styles injected by the feed content script. Overlay UI lives in shadow roots. */
+/*
+ * Global page styles injected by the feed content script. Overlay UI lives in shadow roots.
+ * FeedGuard marks what to soften (it skips `display: contents` wrappers):
+ *  - data-nutriguard-blur: the post's structure (author, text, like/comment row) is kept
+ *    as soft, desaturated outlines, so the post still reads as a post;
+ *  - data-nutriguard-media: content images/videos are fully obscured.
+ * Pointer events are left alone so the site's own buttons (e.g. Reels like / mute / next)
+ * keep working while an item is blocked.
+ */
 
-[data-nutriguard='blocked'] {
-  overflow: clip !important;
+[data-nutriguard='blocked'] [data-nutriguard-blur] {
+  filter: blur(6px) grayscale(0.7) opacity(0.6) !important;
+  user-select: none !important;
+  transition: filter 300ms ease;
 }
 
-/* Blur targets are marked by FeedGuard (it skips `display: contents` wrappers). */
-[data-nutriguard='blocked'] [data-nutriguard-blur] {
-  filter: blur(32px) saturate(0.6) !important;
-  pointer-events: none !important;
-  user-select: none !important;
+[data-nutriguard='blocked'] [data-nutriguard-media] {
+  filter: blur(36px) saturate(0.5) !important;
+  /* Keep the heavy blur inside the media's own box instead of bleeding over the post. */
+  clip-path: inset(0) !important;
 }

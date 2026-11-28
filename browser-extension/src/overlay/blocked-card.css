@@ -1,36 +1,59 @@
+/* Overlay never blocks the page: only the glass card itself takes pointer events. */
 :host {
   all: initial;
   position: absolute;
   inset: 0;
   z-index: 2147483000;
   display: block;
+  pointer-events: none;
   font-family: var(--ng-font);
   color: var(--ng-text);
+  -webkit-font-smoothing: antialiased;
 }
 
-.backdrop {
+.veil {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
   padding: 16px;
   display: flex;
   justify-content: center;
-  align-items: flex-start;
-  background: var(--ng-scrim);
+  align-items: center;
+  background: var(--ng-veil);
 }
+
+/* ---- Liquid glass card ------------------------------------------------- */
 
 .card {
   --accent: var(--ng-health-poor);
+  --mx: 50%;
+  --my: 0%;
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
+  --lift: 1;
+
   position: sticky;
-  top: 25vh;
+  top: 20vh;
+  bottom: 20vh;
+  isolation: isolate;
+  overflow: hidden;
   box-sizing: border-box;
-  width: min(340px, 100%);
-  padding: 20px;
+  width: min(296px, 100%);
+  padding: 16px 16px 14px;
   border-radius: var(--ng-radius-lg);
-  background: var(--ng-bg-translucent);
-  border: 1px solid var(--ng-border);
-  box-shadow: var(--ng-shadow-lg);
-  backdrop-filter: blur(6px);
+  border: 1px solid var(--ng-glass-border);
+  background: var(--ng-glass-bg);
+  backdrop-filter: blur(22px) saturate(1.7);
+  box-shadow:
+    0 0 0 0.5px var(--ng-glass-hairline),
+    var(--ng-glass-shadow),
+    inset 0 1px 0 var(--ng-glass-highlight),
+    inset 0 -1px 1px var(--ng-glass-lowlight);
+  transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) scale(var(--lift));
+  transition:
+    transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 400ms ease;
+  pointer-events: auto;
   cursor: default;
 }
 
@@ -42,27 +65,122 @@
   --accent: var(--ng-health-good);
 }
 
-.brand {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ng-muted);
+/* Static top sheen: the "liquid" surface. */
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    radial-gradient(220px circle at var(--mx) var(--my), var(--ng-glass-specular), transparent 65%),
+    linear-gradient(180deg, var(--ng-glass-highlight), transparent 38%);
+  opacity: 0.35;
+  transition: opacity 400ms ease;
+  pointer-events: none;
+}
+
+/* Rim light that runs along the border towards the pointer. */
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    140px circle at var(--mx) var(--my),
+    var(--ng-glass-rim),
+    transparent 70%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 400ms ease;
+  pointer-events: none;
+}
+
+.card.is-active {
+  --lift: 1.02;
+  transition:
+    transform 160ms ease-out,
+    box-shadow 400ms ease;
+  box-shadow:
+    0 0 0 0.5px var(--ng-glass-hairline),
+    0 18px 44px rgb(0 0 0 / 0.18),
+    inset 0 1px 0 var(--ng-glass-highlight),
+    inset 0 -1px 1px var(--ng-glass-lowlight);
+}
+
+.card.is-active::before {
+  opacity: 1;
+}
+
+.card.is-active::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .card.is-active {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ---- Content ----------------------------------------------------------- */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--ng-chip-bg);
+  fill: none;
+  stroke: var(--ng-text);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .title {
-  margin-top: 4px;
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.brand {
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--ng-muted);
+}
+
+.reason {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.42;
+  color: var(--ng-text-soft);
 }
 
 .health {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 .health-row {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   font-size: 12px;
   margin-bottom: 6px;
 }
@@ -73,13 +191,14 @@
 
 .health-value {
   font-weight: 600;
-  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  color: var(--ng-text);
 }
 
 .meter {
-  height: 8px;
+  height: 4px;
   border-radius: var(--ng-radius-pill);
-  background: var(--ng-border);
+  background: var(--ng-track);
   overflow: hidden;
 }
 
@@ -93,44 +212,55 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 .flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 11px;
-  font-weight: 600;
-  padding: 3px 8px;
+  font-weight: 500;
+  padding: 3px 9px 3px 7px;
   border-radius: var(--ng-radius-pill);
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-}
-
-.reason {
-  margin: 12px 0 0;
-  font-size: 13px;
-  line-height: 1.45;
+  background: var(--ng-chip-bg);
   color: var(--ng-text-soft);
 }
 
+.flag::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .reveal {
-  margin-top: 16px;
+  margin-top: 14px;
   width: 100%;
-  padding: 9px 12px;
-  border: 1px solid var(--ng-border-strong);
-  border-radius: var(--ng-radius-sm);
-  background: transparent;
+  padding: 8px 12px;
+  border: 1px solid var(--ng-button-border);
+  border-radius: var(--ng-radius-pill);
+  background: var(--ng-button-bg);
   color: var(--ng-text);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background 200ms ease,
+    transform 200ms ease;
 }
 
 .reveal:hover {
-  background: var(--ng-hover);
+  background: var(--ng-button-hover);
+}
+
+.reveal:active {
+  transform: scale(0.98);
 }
 
 .reveal:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ng-text);
   outline-offset: 2px;
 }
