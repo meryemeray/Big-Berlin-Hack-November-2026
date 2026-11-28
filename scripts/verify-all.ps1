@@ -15,7 +15,7 @@ node --test "$RepoRoot\scripts\test-shared.mjs"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "`n[4/5] 168-Row Frozen Eval Baseline Benchmark..." -ForegroundColor Cyan
-python "$RepoRoot\ml\experiments\nutriscore-v2\benchmark.py" --models regex heuristic-dev
+python "$RepoRoot\ml\experiments\nutriscore-v2\benchmark.py" --models regex heuristic-dev --output "$env:TEMP\nutriguard-baseline-check.json"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "`n[5/5] Aikido Pre-Flight Security Gate..." -ForegroundColor Cyan

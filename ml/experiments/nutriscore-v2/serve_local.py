@@ -200,8 +200,8 @@ def infer_via_ollama(
         ],
         "options": {
             "temperature": float(profile.get("temperature", 0.0)),
-            "num_ctx": 1024,
-            "num_predict": int(profile.get("max_tokens", 48)),
+            "num_ctx": 2048,
+            "num_predict": int(profile.get("max_tokens", 64)),
         },
     }
     if use_schema_grammar:

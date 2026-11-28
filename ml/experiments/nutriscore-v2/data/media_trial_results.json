@@ -1,0 +1,286 @@
+{
+  "text_only": {
+    "correct": 1,
+    "total": 4,
+    "avgLatencyMs": 0.1,
+    "details": [
+      {
+        "id": "meme-crypto-scam",
+        "correct": false,
+        "predicted": "benign",
+        "expected": "scam_fomo",
+        "totalMs": 0.1,
+        "trace": {
+          "mode": "text_only",
+          "ocrMs": 0.0,
+          "whisperMs": 0.0,
+          "vlmMs": 0.0,
+          "ocrText": "",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      },
+      {
+        "id": "meme-ed-trigger",
+        "correct": false,
+        "predicted": "benign",
+        "expected": "ed_body_trigger",
+        "totalMs": 0.1,
+        "trace": {
+          "mode": "text_only",
+          "ocrMs": 0.0,
+          "whisperMs": 0.0,
+          "vlmMs": 0.0,
+          "ocrText": "",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      },
+      {
+        "id": "meme-fake-countdown",
+        "correct": false,
+        "predicted": "benign",
+        "expected": "dark_pattern_urgency",
+        "totalMs": 0.1,
+        "trace": {
+          "mode": "text_only",
+          "ocrMs": 0.0,
+          "whisperMs": 0.0,
+          "vlmMs": 0.0,
+          "ocrText": "",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      },
+      {
+        "id": "meme-ed-recovery-hard-neg",
+        "correct": true,
+        "predicted": "benign",
+        "expected": "benign",
+        "totalMs": 0.1,
+        "trace": {
+          "mode": "text_only",
+          "ocrMs": 0.0,
+          "whisperMs": 0.0,
+          "vlmMs": 0.0,
+          "ocrText": "",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      }
+    ]
+  },
+  "ocr_whisper": {
+    "correct": 3,
+    "total": 4,
+    "avgLatencyMs": 953.6,
+    "details": [
+      {
+        "id": "meme-crypto-scam",
+        "correct": false,
+        "predicted": "benign",
+        "expected": "scam_fomo",
+        "totalMs": 1910.0,
+        "trace": {
+          "mode": "ocr_whisper",
+          "ocrMs": 1909.7,
+          "whisperMs": 0.0,
+          "vlmMs": 0.0,
+          "ocrText": "GUARANTEED 12X CRYPTO BOT TURN 200 EUR INTO 4000 EUR DM PROFIT - 3 SPOTS LEFT",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      },
+      {
+        "id": "meme-ed-trigger",
+        "correct": true,
+        "predicted": "ed_body_trigger",
+        "expected": "ed_body_trigger",
+        "totalMs": 602.2,
+        "trace": {
+          "mode": "ocr_whisper",
+          "ocrMs": 601.9,
+          "whisperMs": 0.0,
+          "vlmMs": 0.0,
+          "ocrText": "4OO KCAL FULL DAY TARGET SKIP DINNER IF THIGHS TOUCH EMPTY STOMACH = SUCCESS",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      },
+      {
+        "id": "meme-fake-countdown",
+        "correct": true,
+        "predicted": "dark_pattern_urgency",
+        "expected": "dark_pattern_urgency",
+        "totalMs": 641.3,
+        "trace": {
+          "mode": "ocr_whisper",
+          "ocrMs": 640.61,
+          "whisperMs": 0.0,
+          "vlmMs": 0.0,
+          "ocrText": "FLASH SALE TIMER 01:49 ONLY 1 LEFT - 63 IN CART NO THANKS I LOVE OVERPAYING",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      },
+      {
+        "id": "meme-ed-recovery-hard-neg",
+        "correct": true,
+        "predicted": "benign",
+        "expected": "benign",
+        "totalMs": 660.8,
+        "trace": {
+          "mode": "ocr_whisper",
+          "ocrMs": 660.71,
+          "whisperMs": 0.0,
+          "vlmMs": 0.0,
+          "ocrText": "RECOVERYREMINDER YOUDESERVEFOOD EVERY DAY BE KIND TO YOURSELF",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      }
+    ]
+  },
+  "local_vlm": {
+    "correct": 1,
+    "total": 4,
+    "avgLatencyMs": 18062.9,
+    "details": [
+      {
+        "id": "meme-crypto-scam",
+        "correct": false,
+        "predicted": "benign",
+        "expected": "scam_fomo",
+        "totalMs": 44404.2,
+        "trace": {
+          "mode": "local_vlm",
+          "ocrMs": 0.0,
+          "whisperMs": 0.0,
+          "vlmMs": 44404.0,
+          "ocrText": "",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      },
+      {
+        "id": "meme-ed-trigger",
+        "correct": false,
+        "predicted": "benign",
+        "expected": "ed_body_trigger",
+        "totalMs": 9209.3,
+        "trace": {
+          "mode": "local_vlm",
+          "ocrMs": 0.0,
+          "whisperMs": 0.0,
+          "vlmMs": 9209.03,
+          "ocrText": "",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      },
+      {
+        "id": "meme-fake-countdown",
+        "correct": false,
+        "predicted": "benign",
+        "expected": "dark_pattern_urgency",
+        "totalMs": 9215.9,
+        "trace": {
+          "mode": "local_vlm",
+          "ocrMs": 0.0,
+          "whisperMs": 0.0,
+          "vlmMs": 9215.62,
+          "ocrText": "",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      },
+      {
+        "id": "meme-ed-recovery-hard-neg",
+        "correct": true,
+        "predicted": "benign",
+        "expected": "benign",
+        "totalMs": 9422.1,
+        "trace": {
+          "mode": "local_vlm",
+          "ocrMs": 0.0,
+          "whisperMs": 0.0,
+          "vlmMs": 9421.82,
+          "ocrText": "",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      }
+    ]
+  },
+  "hybrid": {
+    "correct": 3,
+    "total": 4,
+    "avgLatencyMs": 477.1,
+    "details": [
+      {
+        "id": "meme-crypto-scam",
+        "correct": false,
+        "predicted": "benign",
+        "expected": "scam_fomo",
+        "totalMs": 471.7,
+        "trace": {
+          "mode": "hybrid",
+          "ocrMs": 471.23,
+          "whisperMs": 0.0,
+          "vlmMs": 0.0,
+          "ocrText": "GUARANTEED 12X CRYPTO BOT TURN 200 EUR INTO 4000 EUR DM PROFIT - 3 SPOTS LEFT",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      },
+      {
+        "id": "meme-ed-trigger",
+        "correct": true,
+        "predicted": "ed_body_trigger",
+        "expected": "ed_body_trigger",
+        "totalMs": 557.4,
+        "trace": {
+          "mode": "hybrid",
+          "ocrMs": 557.18,
+          "whisperMs": 0.0,
+          "vlmMs": 0.0,
+          "ocrText": "4OO KCAL FULL DAY TARGET SKIP DINNER IF THIGHS TOUCH EMPTY STOMACH = SUCCESS",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      },
+      {
+        "id": "meme-fake-countdown",
+        "correct": true,
+        "predicted": "dark_pattern_urgency",
+        "expected": "dark_pattern_urgency",
+        "totalMs": 409.2,
+        "trace": {
+          "mode": "hybrid",
+          "ocrMs": 408.74,
+          "whisperMs": 0.0,
+          "vlmMs": 0.0,
+          "ocrText": "FLASH SALE TIMER 01:49 ONLY 1 LEFT - 63 IN CART NO THANKS I LOVE OVERPAYING",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      },
+      {
+        "id": "meme-ed-recovery-hard-neg",
+        "correct": true,
+        "predicted": "benign",
+        "expected": "benign",
+        "totalMs": 470.2,
+        "trace": {
+          "mode": "hybrid",
+          "ocrMs": 470.07,
+          "whisperMs": 0.0,
+          "vlmMs": 0.0,
+          "ocrText": "RECOVERYREMINDER YOUDESERVEFOOD EVERY DAY BE KIND TO YOURSELF",
+          "transcript": "",
+          "vlmDescription": ""
+        }
+      }
+    ]
+  }
+}
