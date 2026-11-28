@@ -52,4 +52,9 @@ export interface Verdict {
   healthScore: number;
   /** Optional Nutri-Score letter grade (A–E) returned by nutriscore-v2 bridge. */
   grade?: NutriGrade;
+  /**
+   * The local model gave no answer (bridge down, timeout, bad response) and this is the demo
+   * stand-in. Fine for the demo every-Nth blocking; never a reason to block a real post.
+   */
+  unavailable?: true;
 }

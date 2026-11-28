@@ -147,7 +147,8 @@ class TestCustomTopics(unittest.TestCase):
             {"text": "Look at my cat!"},
             {"text": "Two Cats sleeping"},
             {"text": "the cat's bed"},
-            {"text": "sunday vibes #catsofinstagram"},
+            {"text": "sunday vibes #CatsOfInstagram"},
+            {"text": "#cats"},
             {"text": "", "altText": "May be an image of cat and indoor"},
             {"text": "", "altText": ["Photo by x", "May be an image of cat"]},
             {"text": "New drop\n\nSpoken in the video: my cat ate the plant"},
@@ -158,6 +159,20 @@ class TestCustomTopics(unittest.TestCase):
         topics = resolve_diet(self.CATS)["customTopics"]
         for text in ["Pick a category", "education matters", "#education", "concatenate", "scatter"]:
             self.assertIsNone(find_topic(topics, {"text": text}), text)
+
+    def test_short_topics_do_not_match_unrelated_hashtags(self) -> None:
+        ai = sanitize_topics(["ai"])
+        for text in ["#airbnb", "#aid", "#AIRBNB", "#aisle", "said again", "#maintenance"]:
+            self.assertIsNone(find_topic(ai, {"text": text}), text)
+        for text in ["#ai", "#AI", "#AIArt", "#AI_art", "#ai2026", "AI is everywhere", "new #ais"]:
+            self.assertIsNotNone(find_topic(ai, {"text": text}), text)
+        cat = sanitize_topics(["cat"])
+        for text in ["#category", "#catholic", "#cattle"]:
+            self.assertIsNone(find_topic(cat, {"text": text}), text)
+
+    def test_longer_topics_match_as_hashtag_prefix(self) -> None:
+        crypto = sanitize_topics(["crypto"])
+        self.assertIsNotNone(find_topic(crypto, {"text": "#cryptocurrency to the moon"}))
 
     def test_phrases_match_with_spaces_hyphens_or_as_one_hashtag(self) -> None:
         topics = sanitize_topics(["Climate Change"])
@@ -309,6 +324,23 @@ class TestLocalBridgeAPI(unittest.TestCase):
             with self.assertRaises(HTTPException, msg=payload) as ctx:
                 put_diet(payload)
             self.assertEqual(ctx.exception.status_code, 422)
+
+    def test_keyword_fallback_is_not_cached_as_the_models_answer(self) -> None:
+        import serve_local
+
+        req = ClassifyRequestModel(
+            platform="instagram", caption="Guaranteed 10x returns, DM me", modelOverride="distil-lfm2-350m-v2"
+        )
+        with mock.patch.object(serve_local, "infer_via_ollama", side_effect=ConnectionError("loading")):
+            first = classify(req)
+        self.assertTrue(first["verdict"]["modelId"].endswith(":fallback"))
+        self.assertEqual(len(state.cache), 0)
+
+        model_answer = ({"grade": "A", "flag": "benign", "sev": 0, "sub": "none"}, 90, None, None, None)
+        with mock.patch.object(serve_local, "infer_via_ollama", return_value=model_answer):
+            second = classify(req)  # the model is back: asked again, not served from cache
+        self.assertEqual((second["verdict"]["modelId"], second["action"]), ("distil-lfm2-350m-v2", "allow"))
+        self.assertEqual(len(state.cache), 1)
 
     def test_following_flag_from_the_extension_is_honored(self) -> None:
         put_diet({"preset": "balanced"})

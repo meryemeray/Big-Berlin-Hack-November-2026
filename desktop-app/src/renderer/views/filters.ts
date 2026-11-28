@@ -203,7 +203,8 @@ export function createFiltersView(state: SettingsState, navigate: Navigate): Vie
             h(
               'div',
               { class: 'row-desc' },
-              'Instagram: accounts you follow. LinkedIn: your 1st-degree connections. ',
+              'Instagram: accounts you follow. LinkedIn: 1st-degree connections. ',
+              'When On, their posts skip scanning for instant loading; turn Off if you follow lots of accounts and want them checked too. ',
               'Ads and suggested posts are always checked.',
             ),
           ),
