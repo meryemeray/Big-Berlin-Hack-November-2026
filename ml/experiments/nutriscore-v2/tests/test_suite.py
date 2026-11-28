@@ -220,6 +220,8 @@ class TestLocalBridgeAPI(unittest.TestCase):
         self.assertNotIn("*", opts.get("allow_origins", []))
         origin_regex = re.compile(opts["allow_origin_regex"])
         self.assertIsNotNone(origin_regex.match("chrome-extension://" + ("a" * 32)))
+        self.assertIsNotNone(origin_regex.match("moz-extension://0f6c2a4e-1d2b-4c3d-9e8f-1234567890ab"))
+        self.assertIsNone(origin_regex.match("moz-extension://not-a-uuid"))
         self.assertIsNotNone(origin_regex.match("http://localhost:3000"))
         self.assertIsNotNone(origin_regex.match("http://127.0.0.1:8787"))
         self.assertIsNone(origin_regex.match("https://evil.example.com"))

@@ -374,10 +374,15 @@ state = BridgeState()
 
 app = FastAPI(title="NutriGuard Local Offline Inference Bridge", version="1.0.0")
 
-# Aikido-safe explicit origin allowlist (never wildcard `*`)
+# Aikido-safe explicit origin allowlist (never wildcard `*`). Chrome extension ids are 32 letters
+# a-p; Firefox gives each installed extension a random UUID origin.
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"^(chrome-extension://[a-p]{32}|http://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?)$",
+    allow_origin_regex=(
+        r"^(chrome-extension://[a-p]{32}"
+        r"|moz-extension://[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+        r"|http://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?)$"
+    ),
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"],
