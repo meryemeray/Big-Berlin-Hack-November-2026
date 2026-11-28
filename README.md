@@ -74,6 +74,8 @@ Measured locally offline on an entry-level laptop GPU (NVIDIA MX450 2 GB VRAM) w
 
 ## Model Training & Shared Weights Workflow (Distil Labs + GitHub Releases)
 
+> Full team contract & iteration ledger (`v0.1 → v0.2 → v0.3 → v0.4`): [ml/experiments/nutriscore-v2/INCREMENTAL_TRAINING.md](ml/experiments/nutriscore-v2/INCREMENTAL_TRAINING.md)
+
 Distil Labs runs are scoped per user account and always train fresh from the base model (`LiquidAI/LFM2.5-350M` or `Qwen/Qwen3.5-0.8B`), outputting a ~96 MB LoRA adapter (`model.tar`) that is gitignored to keep the repository lightweight. To avoid duplicate training runs and ensure every teammate runs the exact same checkpoint, we follow a **3-rule workflow backed by GitHub Releases**:
 
 1. **One canonical dataset in Git (`ml/experiments/nutriscore-v2/`):**

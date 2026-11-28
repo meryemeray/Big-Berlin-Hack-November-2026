@@ -444,6 +444,97 @@ class TestLocalBridgeAPI(unittest.TestCase):
         # Restore default preset for downstream tests
         put_diet({"preset": "balanced"})
 
+    def test_sparse_empty_post_fast_path(self) -> None:
+        """Zero-context posts short-circuit conservatively, while short topics, [OCR], and spoken audio still run."""
+        import serve_local
+
+        switch_model(ModelSwitchModel(modelId="distil-lfm2-350m-v2"))
+        state.live_log.clear()
+        sparse_req = ClassifyRequestModel(
+            platform="instagram",
+            kind="reel",
+            author="@quiet_clip",
+            caption="💀",
+            altText=["May be an image of text"],
+        )
+        with mock.patch.object(serve_local, "infer_via_ollama") as mock_ollama:
+            res = classify(sparse_req)
+            mock_ollama.assert_not_called()
+        self.assertEqual(res["action"], "allow")
+        self.assertEqual(res["grade"], "A")
+        self.assertEqual(res["flags"], [])
+        self.assertTrue(live_log()["entries"][-1]["fastPath"])
+
+        # Short alphanumeric captions (e.g. "cat" or 3+ letters) MUST NOT bypass SLM or custom topics.
+        short_word_req = ClassifyRequestModel(
+            platform="instagram",
+            kind="post",
+            author="@pet_fan",
+            caption="cat",
+            diet={"customTopics": [{"term": "cat", "action": "blur"}]},
+        )
+        with mock.patch.object(
+            serve_local,
+            "infer_via_ollama",
+            return_value=(
+                {"grade": "A", "flag": "benign", "sev": 0, "sub": "none"},
+                95,
+                True,
+                False,
+                '{"grade":"A","flag":"benign","sev":0,"sub":"none"}',
+            ),
+        ) as mock_ollama:
+            res_short = classify(short_word_req)
+            mock_ollama.assert_called_once()
+        self.assertEqual((res_short["action"], res_short["topic"]), ("blur", "cat"))
+
+        # When [OCR]: text is present even with empty caption, the SLM MUST still run.
+        ocr_req = ClassifyRequestModel(
+            platform="instagram",
+            kind="post",
+            author="@ocr_scam",
+            caption="",
+            altText=["May be an image of text | [OCR]: GUARANTEED 10X CRYPTO BOT DM VIP"],
+        )
+        with mock.patch.object(
+            serve_local,
+            "infer_via_ollama",
+            return_value=(
+                {"grade": "E", "flag": "scam_fomo", "sev": 3, "sub": "crypto_lure"},
+                96,
+                True,
+                False,
+                '{"grade":"E","flag":"scam_fomo","sev":3,"sub":"crypto_lure"}',
+            ),
+        ) as mock_ollama:
+            res_ocr = classify(ocr_req)
+            mock_ollama.assert_called_once()
+        self.assertEqual(res_ocr["action"], "skip")
+        self.assertEqual(res_ocr["flags"], ["scam_fomo"])
+
+        # Extension spoken-audio phrasing ("Spoken in the video: ...") MUST also invoke the SLM.
+        audio_req = ClassifyRequestModel(
+            platform="instagram",
+            kind="reel",
+            author="@audio_scam",
+            caption="\n\nSpoken in the video: Send 200 EUR on Telegram for guaranteed 10x crypto returns",
+        )
+        with mock.patch.object(
+            serve_local,
+            "infer_via_ollama",
+            return_value=(
+                {"grade": "E", "flag": "scam_fomo", "sev": 3, "sub": "crypto_lure"},
+                94,
+                True,
+                False,
+                '{"grade":"E","flag":"scam_fomo","sev":3,"sub":"crypto_lure"}',
+            ),
+        ) as mock_ollama:
+            res_audio = classify(audio_req)
+            mock_ollama.assert_called_once()
+        self.assertEqual(res_audio["action"], "skip")
+        self.assertEqual(res_audio["flags"], ["scam_fomo"])
+
     def test_model_switch_and_strict_cors_policy(self) -> None:
         with self.assertRaises(HTTPException) as ctx:
             switch_model(ModelSwitchModel(modelId="nonexistent-model"))

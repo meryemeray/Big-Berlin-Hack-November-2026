@@ -53,6 +53,29 @@ from prompt_format import (
 REGISTRY_PATH = HERE / "models" / "registry.yaml"
 THINK_TAG_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 JSON_OBJ_RE = re.compile(r"\{[^{}]*\}")
+GENERIC_ALT_RE = re.compile(
+    r"^(?:photo by\b|may be an image of\b|no photo description available|.*profile picture|.*profilbild)",
+    re.IGNORECASE,
+)
+
+
+def is_sparse_empty_post(post_dict: dict[str, Any]) -> bool:
+    """True only when caption (alphanumeric), OCR, STT transcript, meaningful altText, and ad CTA are all absent."""
+    text = str(post_dict.get("text", "") or "").strip()
+    text_lower = text.lower()
+    if "[audio]:" in text_lower or "spoken in the video:" in text_lower:
+        return False
+    if len(re.sub(r"[\W_]+", "", text)) >= 3:
+        return False
+    alt = str(post_dict.get("altText", "") or "").strip()
+    if "[ocr]:" in alt.lower():
+        return False
+    if len(alt) >= 24 and not GENERIC_ALT_RE.match(alt):
+        return False
+    meta = str(post_dict.get("metadataSummary", "") or "").strip()
+    if "cta=" in meta.lower():
+        return False
+    return True
 
 
 class PostSignalModel(BaseModel):
@@ -734,7 +757,12 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
 
     backend = profile["backend"]
     used_fallback = False
-    if backend == "heuristic":
+    sparse_fast_path = False
+    if is_sparse_empty_post(post_dict):
+        perception = {"grade": "A", "flag": "benign", "sev": 0, "sub": "none"}
+        confidence = 95
+        sparse_fast_path = True
+    elif backend == "heuristic":
         perception, confidence = heuristic_dev_classifier(post_dict)
     elif backend == "regex":
         perception, confidence = regex_baseline(post_dict)
@@ -770,7 +798,7 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
         diet_override=effective_diet,
         post=post_dict,
     )
-    state.record_live_event(post_dict, verdict, perception, media_trace)
+    state.record_live_event(post_dict, verdict, perception, media_trace, fast_path=sparse_fast_path)
     return _format_classify_response(verdict, perception)
 
 
