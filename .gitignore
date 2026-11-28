@@ -1,0 +1,55 @@
+# Dependencies
+node_modules/
+browser-extension/node_modules/
+extension/node_modules/
+.venv/
+ml/.venv/
+ml/distil-content-guard/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Build outputs
+.next/
+out/
+dist/
+browser-extension/dist/
+browser-extension/.auth/
+extension/dist/
+coverage/
+playwright-report/
+test-results/
+
+# Secrets & local environment (NEVER commit — Aikido scans git history)
+.env
+.env.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.key.json
+nutriguard-key.json
+
+# Large ML weights & local Distil Labs artifacts (regenerate via distil CLI)
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+ml/weights/
+ml/models/local/
+ml/distil-content-guard/model/
+ml/distil-content-guard/slm-artifact/
+ml/distil-content-guard/expanded-data/
+ml/distil-content-guard/*-predictions.jsonl
+ml/experiments/*/slm-artifact/
+ml/experiments/*/expanded-data/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
