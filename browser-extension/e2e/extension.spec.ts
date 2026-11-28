@@ -1,4 +1,4 @@
-import type { Locator, Page, TestInfo } from '@playwright/test';
+import type { BrowserContext, Locator, Page, TestInfo } from '@playwright/test';
 import { MOCK_VERDICT } from '../src/core/classifier';
 import { expect, test } from './fixtures';
 import { instagramPost } from './mock-feeds';
@@ -330,5 +330,75 @@ test('popup shows what was blocked in the active tab', async ({ context, extensi
   await expect(popup.locator('#status')).toHaveText('Active on Instagram');
   await expect(popup.locator('#blocked-count')).toHaveText('2');
   await expect(popup.locator('#seen-count')).toHaveText('7');
-  await expect(popup.locator('#mode')).toHaveText('Demo mode: every 3rd post and reel is blocked.');
+  await expect(popup.locator('#policy')).toHaveText('Demo: every 3rd post and reel is flagged.');
+  // Blur is the default mode.
+  await expect(popup.getByRole('radio', { name: 'Blur' })).toBeChecked();
+  await expect(popup.locator('#mode-hint')).toHaveText(
+    'Blurred with a reason. You can still reveal them.',
+  );
+});
+
+test.describe('Destroy mode', () => {
+  async function openPopup(context: BrowserContext, extensionId: string): Promise<Page> {
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    return popup;
+  }
+
+  test('removes flagged posts live, remembers it, and switches back to blur', async ({
+    context,
+    extensionId,
+  }) => {
+    const feed = await context.newPage();
+    await feed.goto('https://www.instagram.com/');
+    const posts = igPosts(feed);
+    await expect(posts.nth(2)).toHaveAttribute('data-nutriguard', 'blocked');
+    await expect(posts.nth(2)).toBeVisible();
+
+    // Switch to destroy in the popup: the open feed updates without a reload.
+    const popup = await openPopup(context, extensionId);
+    await popup.getByRole('radio', { name: 'Destroy' }).check();
+    await expect(popup.locator('#mode-hint')).toHaveText(
+      'Removed from your feed. You won’t see them at all.',
+    );
+    for (const i of [2, 5]) await expect(posts.nth(i)).toBeHidden();
+    for (const i of [0, 1, 3, 4, 6]) await expect(posts.nth(i)).toBeVisible();
+
+    // The choice persists: a fresh page load hides flagged posts from the start.
+    await feed.reload();
+    await expect(posts.nth(2)).toHaveAttribute('data-nutriguard', 'blocked');
+    await expect(posts.nth(2)).toBeHidden();
+    await expect(posts.nth(3)).toBeVisible();
+
+    // Back to blur: the post reappears, collapsed to a strip with the blocked overlay.
+    await popup.reload();
+    await expect(popup.getByRole('radio', { name: 'Destroy' })).toBeChecked();
+    await popup.getByRole('radio', { name: 'Blur' }).check();
+    await expect(posts.nth(2)).toBeVisible();
+    await expect(overlay(posts.nth(2)).locator('.title')).toHaveText('Content blocked');
+    await expect(posts.nth(2)).toHaveAttribute('data-nutriguard-compact', '');
+    await expect
+      .poll(async () => (await posts.nth(2).boundingBox())?.height)
+      .toBeLessThanOrEqual(234);
+    await expect(posts.nth(2).locator('img[alt^="Photo"]')).toHaveCSS('filter', /blur\(36px\)/);
+  });
+
+  test('also removes flagged reels and LinkedIn posts', async ({ context, extensionId }) => {
+    const popup = await openPopup(context, extensionId);
+    await popup.getByRole('radio', { name: 'Destroy' }).check();
+
+    const reelsPage = await context.newPage();
+    await reelsPage.goto('https://www.instagram.com/reels/abc123/');
+    const reels = reelsPage.locator('.reel-slot');
+    await expect(reels.nth(2)).toHaveAttribute('data-nutriguard', 'blocked');
+    await expect(reels.nth(2)).toBeHidden();
+    await expect(reels.nth(3)).toBeVisible();
+
+    const linkedin = await context.newPage();
+    await linkedin.goto('https://www.linkedin.com/feed/');
+    const cards = linkedin.locator('[componentkey^="update-card-focus"]:not(#lazy-card)');
+    await expect(cards.nth(2)).toHaveAttribute('data-nutriguard', 'blocked');
+    await expect(cards.nth(2)).toBeHidden();
+    await expect(cards.nth(1)).toBeVisible();
+  });
 });

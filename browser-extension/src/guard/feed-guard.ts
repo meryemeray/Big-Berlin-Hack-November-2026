@@ -1,5 +1,6 @@
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import type { FeedAdapter } from '../adapters';
+import type { BlockMode } from '../core/block-mode';
 import type { Classifier } from '../core/classifier';
 import type { GuardStatus } from '../core/messages';
 import { BLOCK_EVERY_NTH, MIN_POST_HEIGHT, shouldBlock } from '../core/policy';
@@ -22,6 +23,8 @@ export const BLUR_ATTR = 'data-nutriguard-blur';
 export const MEDIA_ATTR = 'data-nutriguard-media';
 /** Set on blur targets we made `inert`, so we only undo what we did. */
 const INERT_ATTR = 'data-nutriguard-inert';
+/** On <html>: "blur" or "destroy". In destroy mode the stylesheet removes blocked posts. */
+export const MODE_ATTR = 'data-nutriguard-mode';
 /** "strip" or "reel": lets the page stylesheet style blocked posts per layout. */
 export const LAYOUT_ATTR = 'data-nutriguard-layout';
 const POSITIONED_ATTR = 'data-nutriguard-positioned';
@@ -62,9 +65,12 @@ export class FeedGuard {
   constructor(
     private readonly adapter: FeedAdapter,
     private readonly classifier: Classifier,
+    private mode: BlockMode,
   ) {}
 
   start(ctx: ContentScriptContext): void {
+    // Set before the first scan so destroy mode never flashes a blocked post.
+    document.documentElement.setAttribute(MODE_ATTR, this.mode);
     const observer = new MutationObserver(() => this.scheduleScan());
     observer.observe(document.documentElement, { childList: true, subtree: true });
     // Lazy-loaded posts grow from placeholder height without DOM mutations we can see.
@@ -77,14 +83,33 @@ export class FeedGuard {
       observer.disconnect();
       for (const post of [...this.blocked]) this.unblock(post);
       document.querySelectorAll(`[${SEQ_ATTR}]`).forEach((el) => el.removeAttribute(SEQ_ATTR));
+      document.documentElement.removeAttribute(MODE_ATTR);
     });
     this.scan();
+  }
+
+  /** Switches between blurring and removing blocked posts, live, for posts already blocked. */
+  setMode(mode: BlockMode): void {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    document.documentElement.setAttribute(MODE_ATTR, mode);
+    if (mode !== 'blur') return;
+
+    // Posts blocked while hidden were never measured: collapse them and mark their media
+    // now that they're visible again, before the next frame paints them.
+    for (const post of this.blocked) {
+      const entry = this.entries.get(post);
+      if (entry?.layout === 'strip') collapse(post);
+      markBlockedContent(post);
+      this.ensureOverlay(post);
+    }
   }
 
   status(): GuardStatus {
     return {
       platform: this.adapter.platform,
       kind: this.adapter.pageKind(location),
+      mode: this.mode,
       seenCount: this.seenCount,
       blockedCount: this.blockedCount,
       everyNth: BLOCK_EVERY_NTH,

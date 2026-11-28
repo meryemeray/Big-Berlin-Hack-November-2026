@@ -43,7 +43,11 @@ one of the two at a time.
   next/previous reel buttons, keep working.
 - **Show post anyway** expands and reveals it, and it stays revealed even if the site
   re-renders it.
-- The toolbar popup shows how many items were seen and blocked on the current tab.
+- **Blur or Destroy:** the toolbar popup has a switch for what happens to flagged items.
+  _Blur_ (default) is everything above. _Destroy_ removes flagged posts and reels from the
+  feed entirely, so you never see them. The choice is saved and applies to open tabs
+  immediately.
+- The popup also shows how many items were seen and blocked (or removed) on the current tab.
 
 ## Scripts
 
@@ -106,8 +110,14 @@ e2e/live/               # Playwright checks against the real sites (npm run test
 
 ## Design notes
 
-- **No permissions.** The popup only talks to our own content script via
-  `tabs.sendMessage`.
+- **Minimal permissions.** Only `storage`, for the blur/destroy setting
+  (`src/settings.ts`, `browser.storage.local`). The popup talks to our own content script
+  via `tabs.sendMessage`, which needs no permission. Adding a permission means a one-time
+  reload of the unpacked extension in `chrome://extensions`.
+- **Destroy mode.** FeedGuard sets `data-nutriguard-mode` on `<html>` before its first scan
+  (so nothing flashes) and the stylesheet hides blocked posts with `display: none` in
+  destroy mode. Blocked posts stay in the DOM (paused, counted), so switching back to blur
+  shows them again, collapsed, without re-counting the feed.
 - **Isolated UI.** Overlays live in shadow roots, so site CSS can't break them and ours
   can't leak. All scraped text is inserted as text nodes, never as HTML.
 - **One look everywhere.** The card and popup read their colors and type from

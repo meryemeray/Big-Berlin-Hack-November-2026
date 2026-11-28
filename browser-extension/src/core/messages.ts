@@ -1,3 +1,4 @@
+import type { BlockMode } from './block-mode';
 import type { Platform, PostKind } from './types';
 
 /** Messages sent from the popup to the content script of the active tab. */
@@ -7,6 +8,8 @@ export interface GuardStatus {
   platform: Platform;
   /** What the current page is a feed of. */
   kind: PostKind;
+  /** The mode the tab is currently applying. */
+  mode: BlockMode;
   /** Feed items counted so far on this tab. */
   seenCount: number;
   blockedCount: number;
