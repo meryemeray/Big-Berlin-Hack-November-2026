@@ -1,0 +1,19 @@
+# Python cache & virtual environments
+__pycache__/
+*.pyc
+.venv/
+
+# Large downloaded Distil Labs model tarballs & expanded datasets (regenerate via distil CLI)
+ml/distil-content-guard/slm-artifact/
+ml/distil-content-guard/expanded-data/
+ml/distil-content-guard/*-predictions.jsonl
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+*.key.json
+nutriguard-key.json
+
+# OS
+.DS_Store

@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { resolveAdapter } from '../../adapters';
-import { mockClassifier } from '../../core/classifier';
+import { bridgeClassifier } from '../../core/classifier';
 import { isGuardRequest } from '../../core/messages';
 import { FeedGuard } from '../../guard/feed-guard';
 import './style.css';
@@ -14,7 +14,7 @@ export default defineContentScript({
     const adapter = resolveAdapter(location.hostname);
     if (!adapter) return;
 
-    const guard = new FeedGuard(adapter, mockClassifier);
+    const guard = new FeedGuard(adapter, bridgeClassifier);
     guard.start(ctx);
 
     const onMessage = (

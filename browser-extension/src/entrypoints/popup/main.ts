@@ -47,7 +47,10 @@ function render(status: GuardStatus | null): void {
   blockedEl.textContent = String(status.blockedCount);
   seenEl.textContent = String(status.seenCount);
   seenLabelEl.textContent = status.kind === 'reel' ? 'Reels seen' : 'Posts seen';
-  modeEl.textContent = `Demo mode: every ${ordinal(status.everyNth)} post and reel is blocked.`;
+  modeEl.textContent =
+    status.mode === 'slm'
+      ? `Local AI (${status.modelName ?? 'Qwen3.5-0.8B-LoRA'}): harmful posts are blocked offline.`
+      : `Demo mode: every ${ordinal(status.everyNth)} post and reel is blocked.`;
 }
 
 function ordinal(n: number): string {

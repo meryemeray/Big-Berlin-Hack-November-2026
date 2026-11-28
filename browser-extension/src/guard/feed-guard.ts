@@ -19,6 +19,9 @@ interface Decision {
   block: boolean;
   /** User clicked "Show anyway"; survives the post being re-mounted. */
   revealed: boolean;
+  /** Cached verdict from live SLM mode so re-mounted posts stay blocked without re-querying. */
+  verdict?: Verdict;
+  kind?: PostKind;
 }
 
 interface BlockedEntry {
@@ -27,12 +30,15 @@ interface BlockedEntry {
 }
 
 /**
- * Owns all DOM enforcement for one tab: counts feed items as they appear, blocks
- * every Nth one, renders the overlay, and keeps overlays alive across SPA re-renders.
+ * Owns all DOM enforcement for one tab: counts feed items as they appear, classifies
+ * them via the local Distil Labs SLM when online (or falls back to demo mode every Nth
+ * item when offline), renders the overlay, and keeps overlays alive across SPA re-renders.
  */
 export class FeedGuard {
   private seenCount = 0;
   private blockedCount = 0;
+  private mode: 'slm' | 'demo' = 'demo';
+  private modelName: string | undefined;
   private readonly decisionsByKey = new Map<string, Decision>();
   private readonly decisionsByElement = new WeakMap<HTMLElement, Decision>();
   private readonly entries = new WeakMap<HTMLElement, BlockedEntry>();
@@ -59,7 +65,19 @@ export class FeedGuard {
       for (const post of [...this.blocked]) this.unblock(post);
       document.querySelectorAll(`[${SEQ_ATTR}]`).forEach((el) => el.removeAttribute(SEQ_ATTR));
     });
-    this.scan();
+
+    if (this.classifier.checkHealth) {
+      void this.classifier.checkHealth().then((health) => {
+        if (health.online) {
+          this.mode = 'slm';
+          this.modelName = health.model;
+          this.resetForLiveSlm();
+        }
+        this.scan();
+      });
+    } else {
+      this.scan();
+    }
   }
 
   status(): GuardStatus {
@@ -69,7 +87,16 @@ export class FeedGuard {
       seenCount: this.seenCount,
       blockedCount: this.blockedCount,
       everyNth: BLOCK_EVERY_NTH,
+      mode: this.mode,
+      modelName: this.modelName,
     };
+  }
+
+  private resetForLiveSlm(): void {
+    for (const post of [...this.blocked]) this.unblock(post);
+    this.decisionsByKey.clear();
+    this.seenCount = 0;
+    this.blockedCount = 0;
   }
 
   private scheduleScan(): void {
@@ -96,15 +123,20 @@ export class FeedGuard {
       if (this.decisionsByElement.has(post)) continue;
       if (post.getBoundingClientRect().height < MIN_POST_HEIGHT) continue;
 
-      const decision = this.decide(post);
+      if (this.mode === 'slm') {
+        this.inspectWithSlm(post);
+        continue;
+      }
+
+      const decision = this.decideDemo(post);
       this.decisionsByElement.set(post, decision);
       post.setAttribute(SEQ_ATTR, String(decision.seq));
       if (decision.block && !decision.revealed) void this.block(post, decision);
     }
   }
 
-  /** Re-uses the decision for a re-mounted post, otherwise counts it as a new one. */
-  private decide(post: HTMLElement): Decision {
+  /** Re-uses the decision for a re-mounted post, otherwise counts it as a new one (demo mode). */
+  private decideDemo(post: HTMLElement): Decision {
     const key = this.adapter.postKey(post);
     const known = key ? this.decisionsByKey.get(key) : undefined;
     if (known) return known;
@@ -114,6 +146,59 @@ export class FeedGuard {
     if (decision.block) this.blockedCount++;
     if (key) this.decisionsByKey.set(key, decision);
     return decision;
+  }
+
+  /** Classifies a post via the live local Distil Labs SLM and blocks if flagged blur/skip. */
+  private inspectWithSlm(post: HTMLElement): void {
+    const key = this.adapter.postKey(post);
+    const known = key ? this.decisionsByKey.get(key) : undefined;
+    if (known) {
+      this.decisionsByElement.set(post, known);
+      post.setAttribute(SEQ_ATTR, String(known.seq));
+      if (known.block && !known.revealed && known.verdict && known.kind) {
+        this.applyBlockedVisual(post, known, known.verdict, known.kind);
+      }
+      return;
+    }
+
+    const seq = ++this.seenCount;
+    const decision: Decision = { seq, block: false, revealed: false };
+    this.decisionsByElement.set(post, decision);
+    if (key) this.decisionsByKey.set(key, decision);
+    post.setAttribute(SEQ_ATTR, String(seq));
+
+    const signal = this.adapter.extractSignal(post, location);
+    if (!signal.caption && signal.altText.length === 0) return;
+
+    void this.classifier.classify(signal).then((verdict) => {
+      if (!post.isConnected || decision.revealed) return;
+      decision.verdict = verdict;
+      decision.kind = signal.kind;
+      if (verdict.action === 'blur' || verdict.action === 'skip') {
+        decision.block = true;
+        this.blockedCount++;
+        this.applyBlockedVisual(post, decision, verdict, signal.kind);
+      }
+    });
+  }
+
+  private applyBlockedVisual(
+    post: HTMLElement,
+    decision: Decision,
+    verdict: Verdict,
+    kind: PostKind,
+  ): void {
+    this.blocked.add(post);
+    post.setAttribute(BLOCKED_ATTR, 'blocked');
+    markBlurTargets(post);
+    if (getComputedStyle(post).position === 'static') {
+      post.setAttribute(POSITIONED_ATTR, '');
+      post.style.position = 'relative';
+    }
+    post.addEventListener('play', pauseMedia, true);
+    post.querySelectorAll('video, audio').forEach((media) => (media as HTMLMediaElement).pause());
+    this.entries.set(post, { verdict, kind });
+    this.ensureOverlay(post, decision);
   }
 
   private async block(post: HTMLElement, decision: Decision): Promise<void> {
