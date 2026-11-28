@@ -29,6 +29,11 @@ export interface PostSignal {
   isPaidPartnership: boolean;
   /** Suggested post from an account the user doesn't follow. */
   isSuggested: boolean;
+  /**
+   * The user follows the author (or has them in Favorites), and the post is their own:
+   * false for ads, paid partnerships and suggested posts.
+   */
+  isFollowing: boolean;
   mediaType: MediaType;
   /** Hashtags found in the caption, e.g. ["#crypto", "#passiveincome"]. */
   hashtags: string[];

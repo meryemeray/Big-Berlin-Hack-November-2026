@@ -39,7 +39,7 @@ const photoNode = {
     code: 'PHOTO1',
     media_type: 1,
     product_type: 'feed',
-    user: { username: 'alice' },
+    user: { username: 'alice', friendship_status: { following: true, is_feed_favorite: false } },
     caption: { text: 'Guaranteed 10x returns, DM me #crypto #passiveincome #crypto' },
     accessibility_caption: 'Photo by alice on November 23, 2026. May be an image of text.',
     is_paid_partnership: false,
@@ -61,7 +61,7 @@ const adNode = {
         code: 'AD1',
         media_type: 2,
         product_type: 'ad',
-        user: { username: 'some.brand' },
+        user: { username: 'some.brand', friendship_status: { following: true } },
         caption: { text: 'Only 2 left! Offer ends tonight' },
         accessibility_caption: null,
         link_text: 'Learn more',
@@ -84,7 +84,7 @@ const suggestedReelNode = {
       code: 'REEL1',
       media_type: 2,
       product_type: 'clips',
-      user: { username: 'bob' },
+      user: { username: 'bob', friendship_status: { following: false } },
       caption: null,
       accessibility_caption: null,
       clips_metadata: { music_info: { music_asset_info: { title: 'Some Song' } } },
@@ -101,7 +101,7 @@ const carouselNode = {
     code: 'CARO1',
     media_type: 8,
     product_type: 'carousel_container',
-    user: { username: 'carol' },
+    user: { username: 'carol', friendship_status: { following: true } },
     caption: { text: 'Weekend' },
     accessibility_caption: 'Photo by carol. May be an image of flowers.',
     is_paid_partnership: true,
@@ -205,6 +205,30 @@ test('suggested reel: no caption or alt text, keeps audio title', () => {
   assert.equal(reel.signal.altText, '');
   assert.equal(reel.signal.audioTitle, 'Some Song');
   assert.equal('adLinkText' in reel.signal, false);
+});
+
+test('following: only your own followed accounts count, never ads, suggested posts or paid partnerships', () => {
+  const [photo, ad, reel] = postsFromJson(inlineBlock, 'inline-html');
+  assert.equal(photo?.signal.isFollowing, true);
+  assert.equal(ad?.signal.isFollowing, false); // an ad from a brand you follow is still an ad
+  assert.equal(reel?.signal.isFollowing, false);
+  const [carousel] = postsFromJson(connection([carouselNode]), 'xhr');
+  assert.equal(carousel?.signal.isPaidPartnership, true);
+  assert.equal(carousel?.signal.isFollowing, false);
+
+  const favorite = {
+    media: {
+      ...photoNode.media,
+      code: 'FAV1',
+      user: { username: 'dana', friendship_status: { following: false, is_feed_favorite: true } },
+    },
+  };
+  const unknown = { media: { ...photoNode.media, code: 'NOFS1', user: { username: 'erin' } } };
+  const posts = postsFromJson(connection([favorite, unknown]), 'xhr');
+  assert.deepEqual(
+    posts.map((p) => p.signal.isFollowing),
+    [true, false],
+  );
 });
 
 test('carousel: joins every image description, collects every image, paid partnership', () => {

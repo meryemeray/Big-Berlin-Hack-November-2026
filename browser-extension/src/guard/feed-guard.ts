@@ -66,6 +66,7 @@ function toExtensionSignal(preloaded: PreloadedPost): PostSignal {
     isSponsored: signal.isSponsored,
     isAd: signal.isAd,
     isSuggested: signal.isSuggested,
+    isFollowing: signal.isFollowing === true,
     adLinkText: signal.adLinkText,
     audioTitle: signal.audioTitle,
     mediaType: signal.mediaType,

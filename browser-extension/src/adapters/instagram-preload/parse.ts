@@ -138,17 +138,27 @@ export function postFromNode(
     media.is_paid_partnership === true || arr(media.sponsor_tags).length > 0;
   const adLinkText = isAd ? str(media.link_text) : '';
   const audioTitle = audioTitleOf(media);
+  const user = obj(media.user);
+  const friendship = obj(user?.friendship_status);
+  // Instagram sends this for every feed post. Ads, paid partnerships and suggested posts never
+  // count, even from an account you follow: their content isn't simply your friend's.
+  const isFollowing =
+    (friendship?.following === true || friendship?.is_feed_favorite === true) &&
+    !isAd &&
+    !isPaidPartnership &&
+    suggested === null;
 
   const signal: PostSignal = {
     id,
     site: 'instagram.com',
-    author: str(obj(media.user)?.username),
+    author: str(user?.username),
     caption,
     altText,
     isSponsored: isAd || isPaidPartnership,
     isAd,
     isPaidPartnership,
     isSuggested: suggested !== null,
+    isFollowing,
     mediaType: mediaTypeOf(media),
     hashtags: [...new Set(caption.match(HASHTAG_RE) ?? [])].slice(0, MAX_HASHTAGS),
     ...(adLinkText ? { adLinkText } : {}),

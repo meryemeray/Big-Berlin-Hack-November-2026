@@ -25,6 +25,12 @@ export interface PostSignal {
   isSponsored?: boolean;
   isAd?: boolean;
   isSuggested?: boolean;
+  /**
+   * The user follows the author (Instagram) or is a 1st-degree connection (LinkedIn), and the
+   * post is the author's own (not an ad or suggestion). Their posts skip the content
+   * categories when "Always show people I follow" is on; the user's own topics still apply.
+   */
+  isFollowing?: boolean;
   adLinkText?: string;
   audioTitle?: string;
   mediaType?: string;
