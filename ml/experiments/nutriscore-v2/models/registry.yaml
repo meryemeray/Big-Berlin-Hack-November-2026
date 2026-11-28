@@ -33,9 +33,9 @@ models:
     ollama_model: "nutriguard-lfm2-350m-v1"
     tier: distil_slm
     think: false
-    max_tokens: 48
+    max_tokens: 64
     temperature: 0.0
-    description: "Distil Labs Run 1 — LFM2-350M compact Nutri-Score perception"
+    description: "Distil Labs Run 1 (SLM e294f9f3) — LFM2.5-350M compact Nutri-Score perception (96.7% judge, 0% benign FPR)"
     offline: true
 
   distil-qwen3-0.6b-v1:

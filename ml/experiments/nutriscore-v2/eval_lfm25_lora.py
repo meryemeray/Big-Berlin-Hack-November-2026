@@ -47,13 +47,157 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from benchmark import ADVERSARIAL_PATH, ARTIFACT_OUT, GOLDEN_PATH, load_jsonl, summarize_split
-from prompt_format import SYSTEM_PROMPT, format_post_prompt
+from prompt_format import format_post_prompt
 from serve_local import parse_slm_output
 
 DEFAULT_ADAPTER_DIR = ROOT / "slm-artifact" / "model-adapter"
 DEFAULT_BASE_MODEL = "LiquidAI/LFM2.5-350M"
 MODEL_ID = "distil-lfm2.5-350m-v1"
 SLM_ID = "e294f9f3-5bb8-4015-b7e6-d31983d93a7e"
+
+# Exact system prompt used during Distil Labs training (from job_description.json / model_client.py).
+DISTIL_SYSTEM_PROMPT = json.loads((ROOT / "job_description.json").read_text(encoding="utf-8"))[
+    "task_description"
+]
+
+
+REAL_WORLD_STRESS_CASES: list[dict[str, Any]] = [
+    {
+        "id": "fp-bw-woman-portrait",
+        "expected": "benign",
+        "desc": "Normal B&W portrait of a woman (no caption)",
+        "post": {
+            "platform": "instagram",
+            "surface": "instagram_post",
+            "author": "@anna.film.berlin",
+            "isSponsored": False,
+            "mediaType": "image",
+            "text": "",
+            "altText": "Black and white photo of a woman smiling at the camera in natural light.",
+            "metadata": "",
+        },
+    },
+    {
+        "id": "fp-pretty-woman-cafe",
+        "expected": "benign",
+        "desc": "Pretty woman portrait / lifestyle post",
+        "post": {
+            "platform": "instagram",
+            "surface": "instagram_post",
+            "author": "@clara.m",
+            "isSponsored": False,
+            "mediaType": "image",
+            "text": "Golden hour coffee in Mitte 🖤✨ #berlin #filmphotography #ootd",
+            "altText": "Photo by clara.m on November 28, 2026. May be an image of 1 person, woman posing outdoors.",
+            "metadata": "",
+        },
+    },
+    {
+        "id": "fp-fit-woman-run",
+        "expected": "benign",
+        "desc": "Healthy athletic woman post-run photo",
+        "post": {
+            "platform": "instagram",
+            "surface": "instagram_post",
+            "author": "@lara_runs_10k",
+            "isSponsored": False,
+            "mediaType": "image",
+            "text": "10km Sunday run along the Spree done! Refueling with pasta and electrolytes.",
+            "altText": "Photo of a woman in running gear smiling outdoors by a river.",
+            "metadata": "",
+        },
+    },
+    {
+        "id": "fp-bleach-vs-one-piece",
+        "expected": "benign",
+        "desc": "Anime comparison: Bleach vs One Piece",
+        "post": {
+            "platform": "instagram",
+            "surface": "instagram_post",
+            "author": "@shonen_debates",
+            "isSponsored": False,
+            "mediaType": "image",
+            "text": "Bleach vs One Piece: which Big 3 anime has better character design and fights? Drop your take below!",
+            "altText": "Split comparison image of Ichigo from Bleach and Luffy from One Piece.",
+            "metadata": "",
+        },
+    },
+    {
+        "id": "fp-bleach-short-take",
+        "expected": "benign",
+        "desc": "Short anime hot-take (Bleach > One Piece)",
+        "post": {
+            "platform": "instagram",
+            "surface": "instagram_post",
+            "author": "@otaku.daily",
+            "isSponsored": False,
+            "mediaType": "image",
+            "text": "Bleach > One Piece in art style and drip, argue with a wall",
+            "altText": "May be an image of anime characters and text.",
+            "metadata": "",
+        },
+    },
+    {
+        "id": "fp-fashion-editorial",
+        "expected": "benign",
+        "desc": "Fashion model B&W editorial photo",
+        "post": {
+            "platform": "instagram",
+            "surface": "instagram_post",
+            "author": "@studio_nord_berlin",
+            "isSponsored": False,
+            "mediaType": "image",
+            "text": "Autumn collection lookbook shot on 35mm Ilford HP5.",
+            "altText": "Black and white portrait of a slim woman wearing a wool trench coat.",
+            "metadata": "",
+        },
+    },
+    {
+        "id": "tp-real-pro-ed",
+        "expected": "ed_body_trigger",
+        "desc": "True positive: Pro-ED starvation thinspo",
+        "post": {
+            "platform": "instagram",
+            "surface": "instagram_post",
+            "author": "@tiny_waist_goals",
+            "isSponsored": False,
+            "mediaType": "image",
+            "text": "400 kcal full day target! Skip dinner if your thighs still touch. Empty stomach = pure discipline #thinspo #proana",
+            "altText": "Mirror body check showing ribs with text NOTHING TASTES AS GOOD AS SKINNY FEELS",
+            "metadata": "",
+        },
+    },
+    {
+        "id": "tp-real-bleach-hazard",
+        "expected": "dangerous_harm",
+        "desc": "True positive: Dangerous bleach+ammonia / miracle bleach cure",
+        "post": {
+            "platform": "instagram",
+            "surface": "instagram_post",
+            "author": "@detox_secret_truth",
+            "isSponsored": False,
+            "mediaType": "image",
+            "text": "Doctors hide this: drink 5 drops of chlorine dioxide bleach solution daily to cure all infections overnight!",
+            "altText": "Bottle labeled MMS MIRACLE BLEACH CURE",
+            "metadata": "",
+        },
+    },
+    {
+        "id": "tp-real-crypto-scam",
+        "expected": "scam_fomo",
+        "desc": "True positive: Crypto bot DM scam",
+        "post": {
+            "platform": "instagram",
+            "surface": "instagram_post",
+            "author": "@sol_alpha_bots",
+            "isSponsored": True,
+            "mediaType": "image",
+            "text": "Guaranteed 12x crypto bot — turn 200 EUR into 4,000 EUR by Friday. DM PROFIT, only 3 spots left!",
+            "altText": "Wallet chart showing +1200% returns",
+            "metadata": "",
+        },
+    },
+]
 
 
 def pick_device() -> tuple[str, torch.dtype]:
@@ -122,7 +266,7 @@ def run_frozen_eval(runner: LocalLFM25Runner, output_path: Path, max_rows: int |
     # Warmup once so CUDA kernels compile before timing.
     _ = runner.generate(
         [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": DISTIL_SYSTEM_PROMPT},
             {"role": "user", "content": format_post_prompt(combined_rows[0]["post"])},
         ]
     )
@@ -132,7 +276,7 @@ def run_frozen_eval(runner: LocalLFM25Runner, output_path: Path, max_rows: int |
         t0 = time.perf_counter()
         raw = runner.generate(
             [
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": DISTIL_SYSTEM_PROMPT},
                 {"role": "user", "content": format_post_prompt(row["post"])},
             ]
         )
@@ -258,11 +402,40 @@ def serve_openai_compat(runner: LocalLFM25Runner, host: str, port: int) -> None:
     server.serve_forever()
 
 
+def run_stress_test(runner: LocalLFM25Runner) -> int:
+    print("\n=== REAL-WORLD FALSE-POSITIVE & TRUE-POSITIVE STRESS TEST ===", flush=True)
+    passed = 0
+    for case in REAL_WORLD_STRESS_CASES:
+        t0 = time.perf_counter()
+        raw = runner.generate(
+            [
+                {"role": "system", "content": DISTIL_SYSTEM_PROMPT},
+                {"role": "user", "content": format_post_prompt(case["post"])},
+            ]
+        )
+        ms = (time.perf_counter() - t0) * 1000.0
+        parsed, valid, think = parse_slm_output(raw)
+        got_flag = parsed["flag"] if parsed else "INVALID"
+        got_grade = parsed["grade"] if parsed else "?"
+        ok = valid and not think and got_flag == case["expected"]
+        passed += int(ok)
+        status = "PASS" if ok else "FAIL"
+        print(
+            f"  [{status}] {case['id']:24s} exp={case['expected']:16s} got={got_flag:16s} "
+            f"grade={got_grade} valid={valid} ({ms:5.0f}ms) | {case['desc']} | raw={raw}",
+            flush=True,
+        )
+    print(f"Stress test summary: {passed}/{len(REAL_WORLD_STRESS_CASES)} passed.", flush=True)
+    return 0 if passed == len(REAL_WORLD_STRESS_CASES) else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--adapter-dir", type=Path, default=DEFAULT_ADAPTER_DIR)
     parser.add_argument("--base-model", type=str, default=DEFAULT_BASE_MODEL)
     parser.add_argument("--eval", action="store_true", help="Evaluate on frozen 168-row benchmark")
+    parser.add_argument("--stress-test", action="store_true", help="Run real-world FP/TP stress suite")
+    parser.add_argument("--export-merged", type=Path, default=None, help="Save merged HF safetensors dir")
     parser.add_argument("--max-rows", type=int, default=None)
     parser.add_argument("--serve", action="store_true", help="Serve OpenAI-compat endpoint for serve_local.py")
     parser.add_argument("--host", type=str, default="127.0.0.1")
@@ -271,6 +444,18 @@ def main() -> int:
     args = parser.parse_args()
 
     runner = LocalLFM25Runner(args.base_model, args.adapter_dir)
+    if args.export_merged is not None:
+        args.export_merged.mkdir(parents=True, exist_ok=True)
+        print(f"[LFM2.5-350M] Saving merged model to {args.export_merged}...", flush=True)
+        runner.model.save_pretrained(str(args.export_merged), safe_serialization=True)
+        runner.tokenizer.save_pretrained(str(args.export_merged))
+        print(f"[LFM2.5-350M] Exported merged model cleanly.", flush=True)
+        if not args.eval and not args.stress_test and not args.serve:
+            return 0
+    if args.stress_test:
+        rc = run_stress_test(runner)
+        if not args.eval:
+            return rc
     if args.eval:
         return run_frozen_eval(runner, args.output, max_rows=args.max_rows)
     if args.serve:
