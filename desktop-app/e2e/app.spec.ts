@@ -1,0 +1,223 @@
+import { test as base, expect, type Page } from '@playwright/test';
+import { type FakeBridge, startFakeBridge } from './fake-bridge.ts';
+import { launchApp, type LaunchedApp, readSettings, seedSettings } from './fixtures.ts';
+
+interface Fixtures {
+  userDataDir: string;
+  bridge: FakeBridge;
+  /** App pointed at a running fake bridge. */
+  launched: LaunchedApp;
+}
+
+const test = base.extend<Fixtures>({
+  // eslint-disable-next-line no-empty-pattern
+  userDataDir: async ({}, use, testInfo) => use(testInfo.outputPath('user-data')),
+  // eslint-disable-next-line no-empty-pattern
+  bridge: async ({}, use) => {
+    const bridge = await startFakeBridge();
+    await use(bridge);
+    await bridge.close();
+  },
+  launched: async ({ userDataDir, bridge }, use) => {
+    await seedSettings(userDataDir, { model: { bridgeUrl: bridge.url } });
+    const launched = await launchApp(userDataDir);
+    await use(launched);
+    await launched.app.close();
+  },
+});
+
+const ruleRow = (page: Page, title: string) =>
+  page.locator('.row', { has: page.getByText(title, { exact: true }) });
+const preset = (page: Page, title: string) => page.locator('.preset', { hasText: title });
+const openModelPage = (page: Page) =>
+  page.getByRole('button', { name: 'Local model', exact: true }).click();
+
+test.describe('content filters', () => {
+  test('starts on Balanced with every category listed', async ({ launched: { page } }) => {
+    await expect(page.locator('.topbar-title')).toHaveText('Content filters');
+    await expect(preset(page, 'Balanced').locator('input')).toBeChecked();
+    await expect(page.locator('[data-flag]')).toHaveCount(6);
+    await expect(
+      ruleRow(page, 'Politics & outrage bait').getByRole('radio', { name: 'Blur' }),
+    ).toBeChecked();
+    await expect(
+      ruleRow(page, 'Scams & get-rich-quick').getByRole('radio', { name: 'Remove' }),
+    ).toBeChecked();
+  });
+
+  test('a preset applies its rules and survives a restart', async ({ userDataDir, bridge }) => {
+    await seedSettings(userDataDir, { model: { bridgeUrl: bridge.url } });
+    let { app, page } = await launchApp(userDataDir);
+    await preset(page, 'No politics').click();
+    await expect(
+      ruleRow(page, 'Politics & outrage bait').getByRole('radio', { name: 'Remove' }),
+    ).toBeChecked();
+    await expect(page.locator('.save-state')).toHaveText('Saved');
+    await app.close();
+
+    const saved = await readSettings(userDataDir);
+    expect(saved.diet.preset).toBe('low_outrage');
+    expect(saved.diet.rules.political_outrage_bait).toBe('skip');
+
+    ({ app, page } = await launchApp(userDataDir));
+    await expect(preset(page, 'No politics').locator('input')).toBeChecked();
+    await app.close();
+  });
+
+  test('editing a category switches to Custom', async ({ launched: { page }, userDataDir }) => {
+    await ruleRow(page, 'Politics & outrage bait').getByRole('radio', { name: 'Show' }).check();
+    await expect(preset(page, 'Custom').locator('input')).toBeChecked();
+    await expect(preset(page, 'Balanced').locator('input')).not.toBeChecked();
+    await expect(page.locator('.save-state')).toHaveText('Saved');
+    expect((await readSettings(userDataDir)).diet.rules.political_outrage_bait).toBe('allow');
+  });
+
+  test('sensitivity updates its hint', async ({ launched: { page } }) => {
+    await page
+      .getByRole('radiogroup', { name: 'Sensitivity' })
+      .getByRole('radio', { name: 'Low' })
+      .check();
+    await expect(page.getByText('Only acts on severe cases.')).toBeVisible();
+  });
+
+  test('trusted accounts are normalized, deduplicated and removable', async ({
+    launched: { page },
+    userDataDir,
+  }) => {
+    const input = page.getByRole('textbox', { name: 'Account to trust' });
+    await input.fill('@Jane.Doe');
+    await input.press('Enter');
+    await expect(page.locator('.chip')).toHaveText(['jane.doe']);
+
+    await input.fill('JANE.DOE');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'already trusted' })).toBeVisible();
+
+    await expect(page.locator('.save-state')).toHaveText('Saved');
+    expect((await readSettings(userDataDir)).diet.allowlistedAuthors).toEqual(['jane.doe']);
+
+    await page.getByRole('button', { name: 'Stop trusting jane.doe' }).click();
+    await expect(page.getByText('No trusted accounts yet.')).toBeVisible();
+  });
+});
+
+test.describe('local model', () => {
+  test('shows the bridge status and lists its models', async ({ launched: { page } }) => {
+    await expect(page.locator('.sidebar-status')).toContainText('Model connected');
+    await openModelPage(page);
+    await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+    await expect(page.getByText('3 posts classified and remembered')).toBeVisible();
+    const models = page.getByRole('radiogroup', { name: 'Active model' }).getByRole('radio');
+    await expect(models).toHaveCount(3);
+    await expect(models.first()).toBeChecked();
+  });
+
+  test('switching models updates the bridge and is remembered', async ({
+    launched: { page },
+    bridge,
+    userDataDir,
+  }) => {
+    await openModelPage(page);
+    await page.getByText('distil-lfm2-350m-v1').click();
+    await expect(page.getByRole('radio', { name: /distil-lfm2-350m-v1/ })).toBeChecked();
+    expect(bridge.activeModel).toBe('distil-lfm2-350m-v1');
+    await expect
+      .poll(async () => (await readSettings(userDataDir)).model.modelId)
+      .toBe('distil-lfm2-350m-v1');
+  });
+
+  test('re-applies the chosen model after the bridge restarts', async ({ userDataDir, bridge }) => {
+    await seedSettings(userDataDir, {
+      model: { bridgeUrl: bridge.url, modelId: 'base-lfm2-350m' },
+    });
+    const { app, page } = await launchApp(userDataDir);
+    await expect(page.locator('.sidebar-status')).toContainText('LFM2 350M');
+    expect(bridge.activeModel).toBe('base-lfm2-350m');
+    await app.close();
+  });
+
+  test('clears the cache', async ({ launched: { page } }) => {
+    await openModelPage(page);
+    await page.getByRole('button', { name: 'Clear cache' }).click();
+    await expect(page.getByText('0 posts classified and remembered')).toBeVisible();
+  });
+
+  test('tests a post with the current filters', async ({ launched: { page }, bridge }) => {
+    await ruleRow(page, 'Politics & outrage bait').getByRole('radio', { name: 'Remove' }).check();
+    await expect(page.locator('.save-state')).toHaveText('Saved');
+    await openModelPage(page);
+    await page.getByRole('button', { name: 'Political rage bait' }).click();
+
+    const verdict = page.locator('.verdict');
+    await expect(verdict.locator('.grade')).toHaveText('E');
+    await expect(verdict).toContainText('Political Outrage Bait');
+    await expect(verdict).toContainText('Removed from your feed');
+    await expect(verdict).toContainText('5/100 · Unhealthy');
+    await expect(page.getByText('4 posts classified and remembered')).toBeVisible();
+
+    const classify = bridge.requests.find((r) => r.path === '/classify');
+    expect(classify?.body).toMatchObject({
+      diet: { rules: { political_outrage_bait: 'skip' } },
+    });
+  });
+
+  test('only accepts local bridge addresses', async ({
+    launched: { page },
+    userDataDir,
+    bridge,
+  }) => {
+    await openModelPage(page);
+    const address = page.getByRole('textbox', { name: 'Address' });
+    await address.fill('http://example.com:8787');
+    await page.getByRole('button', { name: 'Connect', exact: true }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'local address' })).toBeVisible();
+    await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+    expect((await readSettings(userDataDir)).model.bridgeUrl).toBe(bridge.url);
+  });
+
+  test('shows how to start the bridge when it is offline', async ({ userDataDir }) => {
+    const bridge = await startFakeBridge();
+    const url = bridge.url;
+    await bridge.close(); // nothing listens on this port any more
+    await seedSettings(userDataDir, { model: { bridgeUrl: url } });
+
+    const { app, page } = await launchApp(userDataDir);
+    await expect(page.locator('.sidebar-status')).toContainText('Model offline');
+    await openModelPage(page);
+    await expect(page.getByText('Not reachable')).toBeVisible();
+    await expect(page.getByText('serve_local.py')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Check post' })).toBeDisabled();
+    await app.close();
+  });
+});
+
+test.describe('security', () => {
+  test('the renderer is sandboxed behind a narrow API and a strict CSP', async ({
+    launched: { page },
+  }) => {
+    const probe = await page.evaluate(() => ({
+      require: typeof (window as unknown as { require?: unknown }).require,
+      process: typeof (window as unknown as { process?: unknown }).process,
+      api: Object.keys((window as unknown as { nutriguard: object }).nutriguard).sort(),
+      popup: window.open('https://example.com') === null,
+      csp: document
+        .querySelector('meta[http-equiv="Content-Security-Policy"]')
+        ?.getAttribute('content'),
+    }));
+    expect(probe.require).toBe('undefined');
+    expect(probe.process).toBe('undefined');
+    expect(probe.api).toEqual(['model', 'platform', 'settings']);
+    expect(probe.popup).toBe(true);
+    expect(probe.csp).toContain("default-src 'none'");
+    expect(probe.csp).toContain("script-src 'self'");
+  });
+
+  test('navigation away from the app is blocked', async ({ launched: { page } }) => {
+    const before = page.url();
+    await page.evaluate(() => {
+      window.location.href = 'https://example.com';
+    });
+    await page.waitForTimeout(300);
+    expect(page.url()).toBe(before);
+  });
+});

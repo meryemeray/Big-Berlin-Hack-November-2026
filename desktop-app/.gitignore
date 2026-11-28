@@ -1,0 +1,5 @@
+# Build output of electron-vite and installers from electron-builder
+out/
+release/
+test-results/
+playwright-report/

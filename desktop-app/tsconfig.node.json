@@ -1,0 +1,9 @@
+{
+  // Main process, preload and Node-side tooling. `../shared` holds the team's contracts.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": ["electron.vite.config.ts", "vitest.config.ts", "src/main", "src/preload", "src/core"]
+}

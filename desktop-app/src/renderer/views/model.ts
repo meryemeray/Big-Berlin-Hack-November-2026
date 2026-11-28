@@ -1,0 +1,349 @@
+import { MAX_TEST_TEXT, type ModelStatus, type TestVerdict } from '../../core/api.ts';
+import { parseBridgeUrl } from '../../core/bridge-url.ts';
+import { ACTION_OPTIONS } from '../../core/categories.ts';
+import { HEALTH_BAND_LABELS, healthBand } from '../../core/health.ts';
+import { describeModel } from '../../core/models.ts';
+import { h, uid } from '../dom.ts';
+import { icon } from '../icons.ts';
+import type { ModelMonitor, ModelState, SettingsState } from '../state.ts';
+import { sectionHead } from './filters.ts';
+import type { View } from './view.ts';
+
+const START_COMMAND = 'python ml/experiments/nutriscore-v2/serve_local.py';
+
+/** Phrased to hit the bridge's built-in rules, so the demo works without a trained model. */
+const SAMPLES = [
+  {
+    label: 'Political rage bait',
+    text: 'These corrupt traitors in parliament are destroying our country on purpose. Share before they censor this!',
+  },
+  {
+    label: 'Crypto scam',
+    text: 'My arbitrage bot pays guaranteed returns of 20% a week. DM me PROFIT to join before spots run out.',
+  },
+  {
+    label: 'Fake urgency',
+    text: 'Only 2 left! 47 people viewing now. The timer ends in 04:59, then this deal is gone forever.',
+  },
+  {
+    label: 'Wholesome',
+    text: 'Sunday hike with the team. Fresh air, good coffee and not a single email.',
+  },
+];
+
+export function createModelView(settings: SettingsState, monitor: ModelMonitor): View {
+  // ---- Connection -----------------------------------------------------------
+  const statusDot = h('span', { class: 'dot', 'aria-hidden': 'true' });
+  const statusTitle = h('div', { class: 'row-title' });
+  const statusDetail = h('div', { class: 'row-desc' });
+  const recheck = h('button', { class: 'button', type: 'button' }, icon('refresh'), 'Check again');
+  recheck.addEventListener('click', () => void monitor.refresh());
+
+  const addressId = uid('address');
+  const addressInput = h('input', {
+    id: addressId,
+    class: 'input mono',
+    type: 'text',
+    autocomplete: 'off',
+    spellcheck: 'false',
+    maxlength: 120,
+  });
+  const addressError = h('p', { class: 'field-error', role: 'alert' });
+  const addressForm = h(
+    'form',
+    { class: 'inline-form' },
+    h('label', { class: 'inline-label', for: addressId }, 'Address'),
+    addressInput,
+    h('button', { class: 'button', type: 'submit' }, 'Connect'),
+  );
+  addressForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const bridgeUrl = parseBridgeUrl(addressInput.value);
+    if (!bridgeUrl) {
+      addressError.textContent =
+        'Use a local address like http://127.0.0.1:8787. The model never runs off this device.';
+      return;
+    }
+    addressError.textContent = '';
+    addressInput.value = bridgeUrl;
+    void settings.update({ model: { bridgeUrl } }).then(() => monitor.refresh());
+  });
+
+  const startHint = h(
+    'p',
+    { class: 'hint-row' },
+    'Start it from the repo root with ',
+    h('code', { class: 'code' }, START_COMMAND),
+  );
+
+  // ---- Models ---------------------------------------------------------------
+  const modelName = uid('model');
+  const modelList = h('div', {
+    class: 'group',
+    'data-glass': true,
+    role: 'radiogroup',
+    'aria-label': 'Active model',
+  });
+  const modelError = h('p', { class: 'field-error', role: 'alert' });
+  let renderedModels = '';
+
+  const clearCache = h('button', { class: 'button', type: 'button' }, 'Clear cache');
+  clearCache.addEventListener(
+    'click',
+    () => void monitor.run(() => window.nutriguard.model.clearCache()),
+  );
+  const cacheText = h('div', { class: 'row-desc' });
+
+  // ---- Try it ---------------------------------------------------------------
+  const sample = h('textarea', {
+    class: 'input',
+    rows: 4,
+    maxlength: MAX_TEST_TEXT,
+    placeholder: 'Paste a post to see what NutriGuard would do with it.',
+    'aria-label': 'Post to test',
+  });
+  const run = h('button', { class: 'button primary', type: 'button' }, icon('spark'), 'Check post');
+  const tryError = h('p', { class: 'field-error', role: 'alert' });
+  const verdictBox = h('div', { class: 'verdict-slot', 'aria-live': 'polite' });
+  const samples = SAMPLES.map(({ label, text }) => {
+    const chip = h('button', { class: 'sample', type: 'button' }, label);
+    chip.addEventListener('click', () => {
+      sample.value = text;
+      void check();
+    });
+    return chip;
+  });
+
+  async function check(): Promise<void> {
+    const text = sample.value.trim();
+    if (!text) {
+      tryError.textContent = 'Paste a post or pick a sample first.';
+      return;
+    }
+    tryError.textContent = '';
+    run.disabled = true;
+    verdictBox.dataset.busy = 'true';
+    try {
+      const result = await window.nutriguard.model.test(text);
+      if (result.ok) {
+        verdictBox.replaceChildren(renderVerdict(result.data));
+        void monitor.refresh(); // the bridge cached the post: update the count
+      } else {
+        verdictBox.replaceChildren();
+        tryError.textContent = result.error;
+      }
+    } finally {
+      run.disabled = !monitor.state?.ok;
+      delete verdictBox.dataset.busy;
+    }
+  }
+  run.addEventListener('click', () => void check());
+  sample.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void check();
+  });
+
+  const el = h(
+    'section',
+    { class: 'page', 'aria-labelledby': 'page-title' },
+    h(
+      'p',
+      { class: 'page-intro' },
+      'NutriGuard classifies posts with a small model on this computer. ',
+      'Nothing you scroll past is sent to the cloud.',
+    ),
+    h(
+      'section',
+      { class: 'section' },
+      sectionHead('Connection', 'The local bridge that serves the model.'),
+      h(
+        'div',
+        { class: 'group', 'data-glass': true },
+        h(
+          'div',
+          { class: 'row' },
+          statusDot,
+          h('div', { class: 'row-text' }, statusTitle, statusDetail),
+          recheck,
+        ),
+        addressForm,
+        addressError,
+        startHint,
+      ),
+    ),
+    h(
+      'section',
+      { class: 'section' },
+      sectionHead('Model', 'Switch between the built-in rules and the models your bridge has.'),
+      modelList,
+      modelError,
+      h(
+        'div',
+        { class: 'group', 'data-glass': true },
+        h(
+          'div',
+          { class: 'row' },
+          h(
+            'div',
+            { class: 'row-text' },
+            h('div', { class: 'row-title' }, 'Cached results'),
+            cacheText,
+          ),
+          clearCache,
+        ),
+      ),
+    ),
+    h(
+      'section',
+      { class: 'section' },
+      sectionHead('Try your filters', 'Runs a post through the model with your current filters.'),
+      h(
+        'div',
+        { class: 'group try', 'data-glass': true },
+        sample,
+        h('div', { class: 'try-actions' }, h('div', { class: 'samples' }, samples), run),
+        tryError,
+        verdictBox,
+      ),
+    ),
+  );
+
+  settings.subscribe(({ model }) => {
+    if (document.activeElement !== addressInput) addressInput.value = model.bridgeUrl;
+  });
+
+  monitor.subscribe((state) => {
+    renderStatus(state);
+    renderModels(state);
+  });
+
+  function renderStatus(state: ModelState): void {
+    statusDot.dataset.state = state === null ? 'checking' : state.ok ? 'ok' : 'down';
+    startHint.hidden = state === null || state.ok;
+    clearCache.disabled = !state?.ok;
+    run.disabled = !state?.ok;
+    if (state === null) {
+      statusTitle.textContent = 'Checking…';
+      statusDetail.textContent = '';
+      cacheText.textContent = '';
+    } else if (state.ok) {
+      const { activeModel, backend, cacheSize } = state.data;
+      statusTitle.textContent = 'Connected';
+      statusDetail.textContent = `${describeModel(activeModel).label} · ${backend} backend`;
+      cacheText.textContent = `${cacheSize} ${cacheSize === 1 ? 'post' : 'posts'} classified and remembered`;
+    } else {
+      statusTitle.textContent = 'Not reachable';
+      statusDetail.textContent = state.error;
+      cacheText.textContent = 'Connect to the bridge first.';
+    }
+  }
+
+  function renderModels(state: ModelState): void {
+    const status: ModelStatus | null = state?.ok ? state.data : null;
+    const key = status ? `${status.availableModels.join('|')}>${status.activeModel}` : 'none';
+    if (key === renderedModels) return;
+    renderedModels = key;
+
+    if (!status) {
+      modelList.replaceChildren(
+        h('div', { class: 'row placeholder' }, 'Connect to the bridge to choose a model.'),
+      );
+      return;
+    }
+    modelList.replaceChildren(
+      ...status.availableModels.map((id) => {
+        const info = describeModel(id);
+        const input = h('input', { type: 'radio', name: modelName, value: id });
+        input.checked = id === status.activeModel;
+        input.addEventListener('change', () => {
+          if (input.checked) void selectModel(id);
+        });
+        return h(
+          'label',
+          { class: 'row model-row' },
+          input,
+          h(
+            'div',
+            { class: 'row-text' },
+            h('div', { class: 'row-title' }, info.label),
+            h('div', { class: 'row-desc mono' }, id),
+          ),
+          h('span', { class: `tag tag-${info.tier}` }, info.tierLabel),
+        );
+      }),
+    );
+  }
+
+  async function selectModel(id: string): Promise<void> {
+    modelError.textContent = '';
+    const result = await monitor.run(() => window.nutriguard.model.select(id));
+    if (result?.ok) {
+      await settings.reload();
+    } else {
+      modelError.textContent = result?.error ?? 'Couldn’t switch models.';
+      renderedModels = ''; // re-check the model that is really active
+      void monitor.refresh();
+    }
+  }
+
+  return { id: 'model', title: 'Local model', icon: 'chip', el };
+}
+
+function renderVerdict(verdict: TestVerdict): HTMLElement {
+  const band = healthBand(verdict.healthScore);
+  const outcome = ACTION_OPTIONS.find((o) => o.action === verdict.action)?.outcome ?? '';
+  return h(
+    'div',
+    { class: `verdict band-${band}` },
+    h(
+      'div',
+      { class: 'verdict-head' },
+      h('span', { class: 'grade', 'aria-label': `Grade ${verdict.grade}` }, verdict.grade),
+      h(
+        'div',
+        {},
+        h('div', { class: 'verdict-title' }, verdict.title),
+        h('div', { class: 'verdict-action' }, outcome),
+      ),
+    ),
+    h('p', { class: 'verdict-reason' }, verdict.explanation),
+    h(
+      'div',
+      { class: 'health' },
+      h(
+        'div',
+        { class: 'health-row' },
+        h('span', { class: 'health-label' }, 'Health'),
+        h(
+          'span',
+          { class: 'health-value' },
+          `${verdict.healthScore}/100 · ${HEALTH_BAND_LABELS[band]}`,
+        ),
+      ),
+      meter(verdict.healthScore),
+    ),
+    h(
+      'div',
+      { class: 'verdict-meta' },
+      `${describeModel(verdict.modelId.replace(/:fallback$/, '')).label} · `,
+      `${verdict.inferenceMs.toFixed(1)} ms · ${Math.round(verdict.confidence)}% confident`,
+      verdict.modelId.endsWith(':fallback') ? ' · model offline, used built-in rules' : '',
+    ),
+  );
+}
+
+function meter(score: number): HTMLElement {
+  const fill = h('div', { class: 'meter-fill' });
+  fill.style.width = `${score}%`;
+  return h(
+    'div',
+    {
+      class: 'meter',
+      role: 'meter',
+      'aria-label': 'Content health',
+      'aria-valuemin': 0,
+      'aria-valuemax': 100,
+      'aria-valuenow': score,
+    },
+    fill,
+  );
+}
