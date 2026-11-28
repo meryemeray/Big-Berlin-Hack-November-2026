@@ -4,18 +4,27 @@ import { resolveAdapter } from '../../adapters';
 import { mockClassifier } from '../../core/classifier';
 import { isGuardRequest } from '../../core/messages';
 import { FeedGuard } from '../../guard/feed-guard';
+import { blockModeSetting, readBlockMode } from '../../settings';
+import { isBlockMode } from '../../core/block-mode';
 import './style.css';
 
 export default defineContentScript({
   matches: ['*://*.instagram.com/*', '*://*.linkedin.com/*'],
   runAt: 'document_idle',
 
-  main(ctx) {
+  async main(ctx) {
     const adapter = resolveAdapter(location.hostname);
     if (!adapter) return;
 
-    const guard = new FeedGuard(adapter, mockClassifier);
+    // Read the mode before the first scan so destroy mode never flashes a blocked post.
+    const guard = new FeedGuard(adapter, mockClassifier, await readBlockMode());
     guard.start(ctx);
+
+    // Switching modes in the popup applies to open tabs immediately.
+    const unwatch = blockModeSetting.watch((mode) => {
+      if (isBlockMode(mode)) guard.setMode(mode);
+    });
+    ctx.onInvalidated(unwatch);
 
     const onMessage = (
       message: unknown,

@@ -107,15 +107,89 @@ h1 {
   color: var(--ng-health-fair);
 }
 
-.mode {
+.policy {
   margin: 0;
   font-size: 12px;
   line-height: 1.4;
   color: var(--ng-muted);
 }
 
-.mode:empty {
+.policy:empty {
   display: none;
+}
+
+/* ---- Blur / destroy switch ---- */
+
+.setting {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.setting legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ng-muted);
+}
+
+/* iOS-style segmented control: radios stay real inputs for keyboard and screen readers. */
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--ng-track);
+}
+
+.segmented label {
+  position: relative;
+  cursor: pointer;
+}
+
+.segmented input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segmented span {
+  display: block;
+  padding: 6px 0;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ng-text-soft);
+  transition:
+    background 200ms ease,
+    box-shadow 200ms ease,
+    color 200ms ease;
+}
+
+.segmented input:checked + span {
+  background: var(--ng-surface);
+  color: var(--ng-text);
+  font-weight: 600;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.12),
+    0 0 0 0.5px rgb(0 0 0 / 0.04);
+}
+
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--ng-text);
+  outline-offset: 1px;
+}
+
+.hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ng-muted);
 }
 
 footer {

@@ -9,6 +9,11 @@
  * blocked post, like Instagram's next/previous reel buttons, keep working.
  */
 
+/* Destroy mode: flagged posts and reels are removed from the feed entirely. */
+html[data-nutriguard-mode='destroy'] [data-nutriguard='blocked'] {
+  display: none !important;
+}
+
 /* Compact feed posts: collapse to a short strip (height kept in sync with guard/compact.ts). */
 [data-nutriguard='blocked'][data-nutriguard-compact] {
   max-height: 230px !important;
