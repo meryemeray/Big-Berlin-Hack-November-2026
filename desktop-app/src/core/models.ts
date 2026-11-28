@@ -1,0 +1,51 @@
+export type ModelTier = 'heuristic' | 'base' | 'distil' | 'other';
+
+export interface ModelInfo {
+  id: string;
+  tier: ModelTier;
+  tierLabel: string;
+  label: string;
+}
+
+const TIER_LABELS: Record<ModelTier, string> = {
+  heuristic: 'Built-in',
+  base: 'Base model',
+  distil: 'Fine-tuned',
+  other: 'Custom',
+};
+
+/** Matches the bridge's registry ids (ml/experiments/nutriscore-v2/models/registry.yaml). */
+const FAMILY_LABELS: [RegExp, string][] = [
+  [/lfm2-1\.2b/i, 'LFM2 1.2B'],
+  [/lfm2/i, 'LFM2 350M'],
+  [/qwen3/i, 'Qwen3 0.6B'],
+];
+
+/** Model ids the bridge accepts in POST /admin/model. */
+export const MODEL_ID_PATTERN = /^[\w.:-]{1,128}$/;
+
+export function describeModel(id: string): ModelInfo {
+  const tier: ModelTier = id.startsWith('heuristic')
+    ? 'heuristic'
+    : id.startsWith('base-')
+      ? 'base'
+      : id.startsWith('distil-')
+        ? 'distil'
+        : 'other';
+
+  let label = id;
+  if (tier === 'heuristic') {
+    label = 'Fast rules (no model)';
+  } else {
+    const family = FAMILY_LABELS.find(([pattern]) => pattern.test(id))?.[1];
+    if (family) {
+      const variant = /diet/i.test(id)
+        ? ' · custom diets'
+        : /multisurface/i.test(id)
+          ? ' · multi-surface'
+          : '';
+      label = `${family}${variant}`;
+    }
+  }
+  return { id, tier, tierLabel: TIER_LABELS[tier], label };
+}

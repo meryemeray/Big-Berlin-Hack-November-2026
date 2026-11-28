@@ -1,0 +1,9 @@
+{
+  // Playwright tests: Node, plus DOM types for code that runs inside the app via page.evaluate.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["e2e", "playwright.config.ts"]
+}

@@ -1,0 +1,10 @@
+{
+  // Renderer: browser APIs only, talks to the main process through window.nutriguard.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": []
+  },
+  "include": ["src/renderer", "src/core"],
+  "exclude": ["src/**/*.test.ts"]
+}

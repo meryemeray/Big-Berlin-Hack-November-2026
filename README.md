@@ -34,6 +34,7 @@ Every food item in Europe carries a **Nutri-Score (A–E)** so people know what 
 │   ├── security.ts                  # SSRF public-domain validator & strict anonymous telemetry privacy gate
 │   ├── schemas/verdict.schema.json  # Canonical JSON Schema shared by Ollama/llama-server, Pydantic & Zod
 │   └── fixtures/                    # Golden Instagram + LinkedIn posts & seeded Macro platform labels
+├── desktop-app/                     # Electron settings app: content filters & local model (macOS, Windows, Linux)
 ├── browser-extension/               # Manifest V3 Chrome Extension (WXT + TypeScript + Vitest + Playwright)
 │   ├── src/adapters/                # Live-verified Instagram (feed + Reels) & LinkedIn semantic extractors
 │   ├── src/core/                    # Classifier interface, bridge transport, policy & rules
@@ -81,6 +82,14 @@ cd browser-extension
 npm install
 npm run check     # typecheck + lint + Vitest unit tests + Playwright mock-feed E2E
 npm run dev       # builds browser-extension/dist/chrome-mv3-dev for Chrome Load Unpacked
+```
+
+### 2b. Run the Desktop App (`desktop-app/`)
+```bash
+cd desktop-app
+npm install
+npm run check     # typecheck + lint + Vitest + Playwright Electron E2E
+npm run dev       # content filters & local model settings
 ```
 
 ### 3. Run the Local Offline Inference Bridge (`127.0.0.1:8787`)
