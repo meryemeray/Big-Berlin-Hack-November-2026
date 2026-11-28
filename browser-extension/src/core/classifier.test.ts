@@ -138,7 +138,7 @@ describe('createBridgeClassifier', () => {
     });
 
     expect(await classifier.checkHealth?.()).toEqual({ online: false });
-    expect(await classifier.classify(post)).toEqual(MOCK_VERDICT);
+    expect(await classifier.classify(post)).toEqual({ ...MOCK_VERDICT, unavailable: true });
   });
 });
 

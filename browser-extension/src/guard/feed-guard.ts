@@ -293,6 +293,8 @@ export class FeedGuard {
         if (!signal.caption && signal.altText.length === 0 && !signal.imageUrl && !signal.audioUrl)
           continue;
         const verdict = await this.classifier.classify(signal);
+        // No real answer: leave it for a later try when the post is on screen.
+        if (verdict.unavailable) continue;
         this.preloadedVerdicts.set(next.signal.id, verdict);
         this.scheduleScan();
       }
@@ -440,7 +442,8 @@ export class FeedGuard {
     }
 
     void this.classifier.classify(signal).then((verdict) => {
-      if (preloaded) this.preloadedVerdicts.set(preloaded.signal.id, verdict);
+      if (preloaded && !verdict.unavailable)
+        this.preloadedVerdicts.set(preloaded.signal.id, verdict);
       this.applyVerdictDecision(post, decision, verdict, signal.kind);
     });
   }
@@ -452,6 +455,8 @@ export class FeedGuard {
     kind: PostKind,
   ): void {
     if (!post.isConnected || decision.revealed) return;
+    // Live mode never blocks on the demo stand-in: the post stays visible, unjudged.
+    if (verdict.unavailable) return;
     decision.verdict = verdict;
     decision.kind = kind;
     const shouldFlag =
