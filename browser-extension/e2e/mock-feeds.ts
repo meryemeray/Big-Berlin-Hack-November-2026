@@ -21,6 +21,32 @@ export function instagramPost(i: number): string {
 </article>`;
 }
 
+/**
+ * A sponsored Instagram post as seen live (Nov 2026, German UI): no <header>, an
+ * "Anzeige" label, and the call-to-action going through Facebook's ad redirect.
+ */
+export function instagramAd(i: number): string {
+  return `
+<article class="ad" style="margin:20px auto;width:470px;border:1px solid #dbdbdb;background:#fff">
+  <div style="display:flex;align-items:center;gap:8px;padding:10px;font:600 14px system-ui">
+    <img class="avatar" alt="brand${i} profile picture" style="width:32px;height:32px;border-radius:50%;background:#ccc">
+    <div><a href="/brand${i}/">brand${i}</a><div><span>Anzeige</span></div></div>
+  </div>
+  <img alt="Ad ${i}" style="display:block;width:470px;height:420px;background:hsl(${i * 40} 60% 70%)">
+  <a href="https://www.facebook.com/ads/ig_redirect/?d=mock${i}" style="display:block;padding:8px 10px;font:600 13px system-ui">Jetzt kaufen</a>
+  <a href="/p/ad${i}/" style="display:block;padding:4px 10px;font:12px system-ui">Sponsored post</a>
+  <h1 style="margin:0;padding:10px;font:14px system-ui">Limited offer, today only</h1>
+</article>`;
+}
+
+/** A normal post whose caption merely mentions "Anzeige": must not count as an ad. */
+function instagramAdMention(i: number): string {
+  return instagramPost(i).replace(
+    /<h1([^>]*)>[^<]*<\/h1>/,
+    '<h1$1>Keine Anzeige, ich liebe dieses Produkt einfach</h1>',
+  );
+}
+
 /** Instagram keeps empty <article>s around (hidden ads, recycled slots). */
 const instagramPlaceholder = '<article style="height:0;overflow:hidden"></article>';
 
@@ -34,6 +60,14 @@ function instagramReel(i: number): string {
           style="width:40px;height:40px;margin-bottom:80px;border-radius:50%">♥</button>
   <span>reel ${i}</span></div>
 </div>`;
+}
+
+/** A reel ad: same layout, plus the ad-redirect call-to-action. */
+function instagramReelAd(i: number): string {
+  return instagramReel(i).replace(
+    `<span>reel ${i}</span>`,
+    `<span>reel ${i}</span><a href="https://www.facebook.com/ads/ig_redirect/?d=reel${i}">Mehr dazu</a>`,
+  );
 }
 
 /** Instagram's next-reel button lives outside the reels, fixed to the right edge. */
@@ -53,6 +87,16 @@ export function linkedinCard(i: number, height = 320): string {
     </div>
   </div>
 </div>`;
+}
+
+/** A promoted LinkedIn post as seen live: "Anzeige" label and a "Sponsored Content" icon. */
+function linkedinAdCard(i: number): string {
+  return linkedinCard(i).replace(
+    `<a href="/in/person-${i}/" style="font-weight:600">Person ${i} • 2nd</a>`,
+    `<a href="/company/brand-${i}/" style="font-weight:600">Brand ${i}</a>
+      <p componentkey="ad-label-${i}"><span>Anzeige</span></p>
+      <svg role="img" aria-label="Sponsored Content anzeigen" width="16" height="16"></svg>`,
+  );
 }
 
 const linkedinNonPost = `
@@ -82,6 +126,18 @@ const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 export async function routeMockFeeds(context: BrowserContext): Promise<void> {
   await context.route('https://www.instagram.com/**', (route) => {
     const { pathname } = new URL(route.request().url());
+    const withAds = new URL(route.request().url()).searchParams.has('ads');
+    if (pathname.startsWith('/reels/') && withAds) {
+      const reels = [instagramReel(1), instagramReelAd(2), instagramReel(3)];
+      return route.fulfill({
+        contentType: 'text/html',
+        body: page(instagramReelNav + reels.join(''), '#000'),
+      });
+    }
+    if (withAds) {
+      const posts = [instagramPost(1), instagramAd(2), instagramAdMention(3), instagramPost(4)];
+      return route.fulfill({ contentType: 'text/html', body: page(posts.join('')) });
+    }
     if (pathname.startsWith('/reels/')) {
       return route.fulfill({
         contentType: 'text/html',
@@ -99,6 +155,26 @@ export async function routeMockFeeds(context: BrowserContext): Promise<void> {
       return route.fulfill({
         contentType: 'text/html',
         body: page(range(4).map(linkedinLegacyPost).join(''), '#f4f2ee'),
+      });
+    }
+    if (new URL(route.request().url()).searchParams.has('ads')) {
+      const mention = linkedinCard(3).replace(
+        /<p data-testid="expandable-text-box">[^<]*<\/p>/,
+        '<p data-testid="expandable-text-box">Keine Anzeige: ehrliche Meinung zu unserem Tool.</p>',
+      );
+      // Second ad style seen live: "Gesponsert • …" in a span with child elements, no icon.
+      const adWithDetails = linkedinCard(4).replace(
+        `<a href="/in/person-4/" style="font-weight:600">Person 4 • 2nd</a>`,
+        `<a href="/company/brand-4/" style="font-weight:600">Brand 4</a>
+      <p><span>Gesponsert • Präsentiert von <b>Brand 4</b><i></i></span></p>`,
+      );
+      return route.fulfill({
+        contentType: 'text/html',
+        body: page(
+          [linkedinCard(1), linkedinAdCard(2), mention, adWithDetails].join(''),
+          '#f4f2ee',
+          'height:100vh;overflow-y:auto;position:relative',
+        ),
       });
     }
     const cards = range(6).map((i) => linkedinCard(i));

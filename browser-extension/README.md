@@ -56,7 +56,14 @@ one of the two at a time.
   _Blur_ (default) is everything above. _Destroy_ removes flagged posts and reels from the
   feed entirely, so you never see them. The choice is saved and applies to open tabs
   immediately.
-- The popup also shows how many items were seen and blocked (or removed) on the current tab.
+- **Block ads** (popup switch, on by default): sponsored posts and reels on Instagram and
+  LinkedIn are blocked as "Ad blocked" (no health score), or removed in Destroy mode,
+  without asking the model. Detected from each site's own ad markers: Instagram's
+  Facebook ad-redirect links and Instagram's feed data, LinkedIn's "Sponsored Content"
+  icon, and short "Anzeige" / "Sponsored" / "Gesponsert • …" labels in several languages
+  (`src/adapters/ads.ts`). Another ad blocker that already hides ads takes precedence.
+- The popup also shows how many items were seen and blocked (or removed) on the current
+  tab, and how many of them were ads.
 
 ## Scripts
 

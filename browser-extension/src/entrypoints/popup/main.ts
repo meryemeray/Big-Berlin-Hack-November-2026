@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 import { type BlockMode, isBlockMode } from '../../core/block-mode';
 import type { GuardRequest, GuardStatus } from '../../core/messages';
-import { blockModeSetting, readBlockMode } from '../../settings';
+import { blockAdsSetting, blockModeSetting, readBlockAds, readBlockMode } from '../../settings';
 import '../../styles/tokens.css';
 import './style.css';
 
@@ -32,6 +32,8 @@ const seenLabelEl = getElement('seen-label');
 const policyEl = getElement('policy');
 const modeHintEl = getElement('mode-hint');
 const modeInputs = [...document.querySelectorAll<HTMLInputElement>('input[name="block-mode"]')];
+const adsToggle = getElement('block-ads') as HTMLInputElement;
+const adsCountEl = getElement('ads-count');
 
 // ---- Blur / destroy switch ------------------------------------------------
 
@@ -58,6 +60,23 @@ try {
   });
 } catch {
   // Storage unavailable (e.g. stale extension state before reload); keep status polling alive.
+}
+
+// ---- Block ads switch ------------------------------------------------------
+
+adsToggle.addEventListener('change', () => {
+  void blockAdsSetting.setValue(adsToggle.checked);
+});
+
+void readBlockAds()
+  .then((on) => (adsToggle.checked = on))
+  .catch(() => (adsToggle.checked = true));
+try {
+  blockAdsSetting.watch((on) => {
+    if (typeof on === 'boolean') adsToggle.checked = on;
+  });
+} catch {
+  // Storage unavailable; the switch still reflects the last read.
 }
 
 // ---- Status of the active tab ---------------------------------------------
@@ -90,6 +109,8 @@ function renderStatus(status: GuardStatus | null): void {
   statusEl.textContent = `Active on ${PLATFORM_NAMES[status.platform]}`;
   statsEl.hidden = false;
   blockedEl.textContent = String(status.blockedCount);
+  adsCountEl.hidden = !status.blockAds || status.adsBlocked === 0;
+  adsCountEl.textContent = `${status.adsBlocked} ${status.adsBlocked === 1 ? 'ad' : 'ads'}`;
   seenEl.textContent = String(status.seenCount);
   seenLabelEl.textContent = status.kind === 'reel' ? 'Reels seen' : 'Posts seen';
   policyEl.textContent =

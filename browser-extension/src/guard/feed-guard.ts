@@ -11,6 +11,7 @@ import {
   type BlockedOverlay,
   createBlockedOverlay,
   type OverlayLayout,
+  type OverlayVariant,
 } from '../overlay/blocked-card';
 import { detectSurfaceTheme } from '../overlay/theme';
 import { collapse, expand } from './compact';
@@ -47,13 +48,24 @@ interface Decision {
   /** Cached verdict from live SLM mode so re-mounted posts stay blocked without re-querying. */
   verdict?: Verdict;
   kind?: PostKind;
+  /** The post is a paid ad; it's blocked for that reason, not by the model. */
+  ad?: boolean;
 }
 
 interface BlockedEntry {
   verdict: Verdict;
   kind: PostKind;
   layout: OverlayLayout;
+  variant?: OverlayVariant;
 }
+
+/** Shown on blocked ads. Not a model verdict, so no flags; the overlay hides the health meter. */
+export const AD_VERDICT: Verdict = Object.freeze({
+  action: 'blur',
+  flags: [],
+  reason: 'Sponsored post. You chose to hide ads.',
+  healthScore: 50,
+}) as Verdict;
 
 function toExtensionSignal(preloaded: PreloadedPost): PostSignal {
   const { signal, media } = preloaded;
@@ -94,6 +106,7 @@ function hasMeaningfulSignal(signal: PostSignal): boolean {
 export class FeedGuard {
   private seenCount = 0;
   private blockedCount = 0;
+  private adsBlocked = 0;
   private engine: 'slm' | 'demo' = 'demo';
   private modelName: string | undefined;
   private configVersion: number | undefined;
@@ -113,6 +126,7 @@ export class FeedGuard {
     private readonly adapter: FeedAdapter,
     private readonly classifier: Classifier,
     private mode: BlockMode,
+    private blockAds = true,
   ) {}
 
   start(ctx: ContentScriptContext): void {
@@ -209,11 +223,39 @@ export class FeedGuard {
     }
   }
 
+  /** Turns ad blocking on or off, live: blocks ads already on the page or brings them back. */
+  setBlockAds(on: boolean): void {
+    if (on === this.blockAds) return;
+    this.blockAds = on;
+    if (on) {
+      this.scheduleScan();
+      return;
+    }
+    const adDecisions = new Set(
+      [...this.decisionsByKey.values()].filter((decision) => decision.ad && decision.block),
+    );
+    for (const post of [...this.blocked]) {
+      const decision = this.decisionsByElement.get(post);
+      if (decision?.ad) {
+        adDecisions.add(decision);
+        this.unblock(post);
+      }
+    }
+    for (const decision of adDecisions) {
+      if (!decision.block) continue;
+      decision.block = false;
+      this.blockedCount--;
+      this.adsBlocked--;
+    }
+  }
+
   status(): GuardStatus {
     return {
       platform: this.adapter.platform,
       kind: this.adapter.pageKind(location),
       mode: this.mode,
+      blockAds: this.blockAds,
+      adsBlocked: this.adsBlocked,
       seenCount: this.seenCount,
       blockedCount: this.blockedCount,
       everyNth: BLOCK_EVERY_NTH,
@@ -228,6 +270,7 @@ export class FeedGuard {
     this.decisionsByElement = new WeakMap();
     this.seenCount = 0;
     this.blockedCount = 0;
+    this.adsBlocked = 0;
   }
 
   private enqueuePreclassify(post: PreloadedPost): void {
@@ -280,8 +323,21 @@ export class FeedGuard {
     }
 
     for (const post of this.adapter.findPosts(document, location)) {
-      if (this.decisionsByElement.has(post)) continue;
+      const known = this.decisionsByElement.get(post);
+      if (known) {
+        // Ad labels and call-to-action links can render after the post was first counted.
+        if (this.blockAds && !known.block && !known.revealed && this.isAdPost(post)) {
+          this.blockAsAd(post, known);
+        }
+        continue;
+      }
       if (post.getBoundingClientRect().height < MIN_POST_HEIGHT) continue;
+
+      // Ads are blocked by rule, before (and instead of) asking the model.
+      if (this.blockAds && this.isAdPost(post)) {
+        this.blockNewAd(post);
+        continue;
+      }
 
       if (this.engine === 'slm') {
         this.inspectWithSlm(post);
@@ -293,6 +349,46 @@ export class FeedGuard {
       post.setAttribute(SEQ_ATTR, String(decision.seq));
       if (decision.block && !decision.revealed) void this.block(post, decision);
     }
+  }
+
+  private isAdPost(post: HTMLElement): boolean {
+    if (this.adapter.isAd(post)) return true;
+    if (this.adapter.platform !== 'instagram') return false;
+    // Instagram's own feed data says which posts are ads, before the label renders.
+    return this.preloadIndex.findForArticle(post)?.signal.isAd === true;
+  }
+
+  /** Counts and blocks an ad seen for the first time, or restores a re-mounted one. */
+  private blockNewAd(post: HTMLElement): void {
+    const key = this.adapter.postKey(post);
+    const known = key ? this.decisionsByKey.get(key) : undefined;
+    if (known) {
+      this.decisionsByElement.set(post, known);
+      post.setAttribute(SEQ_ATTR, String(known.seq));
+      if (known.revealed) return;
+      if (known.block) {
+        this.applyBlockedVisual(post, known, known.verdict ?? AD_VERDICT, known.kind ?? 'post');
+      } else {
+        this.blockAsAd(post, known);
+      }
+      return;
+    }
+    const decision: Decision = { seq: ++this.seenCount, block: false, revealed: false };
+    this.decisionsByElement.set(post, decision);
+    if (key) this.decisionsByKey.set(key, decision);
+    post.setAttribute(SEQ_ATTR, String(decision.seq));
+    this.blockAsAd(post, decision);
+  }
+
+  private blockAsAd(post: HTMLElement, decision: Decision): void {
+    const kind: PostKind = this.adapter.pageKind(location);
+    decision.ad = true;
+    decision.block = true;
+    decision.verdict = AD_VERDICT;
+    decision.kind = kind;
+    this.blockedCount++;
+    this.adsBlocked++;
+    this.applyBlockedVisual(post, decision, AD_VERDICT, kind);
   }
 
   /** Re-uses the decision for a re-mounted post, otherwise counts it as a new one (demo mode). */
@@ -393,7 +489,7 @@ export class FeedGuard {
     post.setAttribute(LAYOUT_ATTR, layout);
     if (layout === 'strip' && this.mode === 'blur') collapse(post);
 
-    this.entries.set(post, { verdict, kind, layout });
+    this.entries.set(post, { verdict, kind, layout, variant: decision.ad ? 'ad' : 'content' });
     this.ensureOverlay(post, decision);
   }
 

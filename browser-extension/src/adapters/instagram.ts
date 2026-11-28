@@ -1,3 +1,4 @@
+import { hasAdLabel } from './ads';
 import { altTexts, outermost, OWN_UI_SELECTOR, textOf } from './dom';
 import type { FeedAdapter } from './types';
 
@@ -94,6 +95,17 @@ function extractPrimaryImageUrl(post: HTMLElement): string | undefined {
   return undefined;
 }
 
+/**
+ * Every Instagram ad (feed and Reels) has its call-to-action ("Shop now", "Jetzt kaufen")
+ * link through Facebook's ad redirect. Language-independent, unlike the label.
+ */
+const AD_LINK = 'a[href*="facebook.com/ads/"], a[href*="/ads/ig_redirect"]';
+
+function isInstagramAd(post: HTMLElement): boolean {
+  // Posts no longer render a <header>, so look for the label anywhere in the post.
+  return post.querySelector(AD_LINK) !== null || hasAdLabel(post);
+}
+
 export const instagramAdapter: FeedAdapter = {
   platform: 'instagram',
 
@@ -119,8 +131,7 @@ export const instagramAdapter: FeedAdapter = {
     const isReel = isReelsPage(location) || post.querySelector(REEL_LINK) !== null;
     const caption = extractFallbackCaption(post);
     const cleanedAlts = altTexts(post).filter((alt) => !PROFILE_ALT_RE.test(alt));
-    const headerSnippet = textOf(post.querySelector('header'), 160);
-    const isAd = /\b(Sponsored|Gesponsert|Ad|Paid partnership)\b/i.test(headerSnippet);
+    const isAd = isInstagramAd(post);
     return {
       platform: 'instagram',
       kind: isReel ? 'reel' : 'post',
@@ -132,4 +143,6 @@ export const instagramAdapter: FeedAdapter = {
       imageUrl: extractPrimaryImageUrl(post),
     };
   },
+
+  isAd: isInstagramAd,
 };

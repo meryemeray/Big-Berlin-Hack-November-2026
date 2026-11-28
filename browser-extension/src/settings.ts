@@ -9,6 +9,16 @@ export const blockModeSetting = storage.defineItem<BlockMode>('local:blockMode',
   fallback: DEFAULT_BLOCK_MODE,
 });
 
+/** Block sponsored posts on Instagram and LinkedIn. On by default. */
+export const blockAdsSetting = storage.defineItem<boolean>('local:blockAds', {
+  fallback: true,
+});
+
+export async function readBlockAds(): Promise<boolean> {
+  const value = await blockAdsSetting.getValue();
+  return typeof value === 'boolean' ? value : true;
+}
+
 /** Reads the mode, falling back to the default if storage holds something unexpected. */
 export async function readBlockMode(): Promise<BlockMode> {
   const value = await blockModeSetting.getValue();

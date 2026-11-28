@@ -30,12 +30,21 @@
         <p id="mode-hint" class="hint"></p>
       </fieldset>
 
+      <label class="toggle">
+        <span class="toggle-text">
+          <span class="toggle-title">Block ads</span>
+          <span class="hint">Sponsored posts on Instagram and LinkedIn.</span>
+        </span>
+        <input id="block-ads" type="checkbox" role="switch" />
+      </label>
+
       <p id="status" class="status">Checking this tab…</p>
 
       <dl id="stats" class="stats" hidden>
         <div>
           <dt id="blocked-label">Blocked</dt>
           <dd id="blocked-count">0</dd>
+          <dd id="ads-count" class="stat-note" hidden></dd>
         </div>
         <div>
           <dt id="seen-label">Posts seen</dt>

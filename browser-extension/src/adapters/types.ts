@@ -18,4 +18,6 @@ export interface FeedAdapter {
    */
   postKey(post: HTMLElement): string | null;
   extractSignal(post: HTMLElement, location: Location): PostSignal;
+  /** True if the post is a paid ad (the site's own "Sponsored" / "Anzeige" marker). */
+  isAd(post: HTMLElement): boolean;
 }
