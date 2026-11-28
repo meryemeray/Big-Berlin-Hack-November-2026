@@ -22,7 +22,7 @@ const TRANSCRIBE_TIMEOUT_MS = 8_000;
 const MAX_PARALLEL_TRANSCRIPTIONS = 2;
 const HEALTH_TIMEOUT_MS = 400;
 const CLASSIFY_TIMEOUT_MS = 12_000;
-const HEALTH_CACHE_MS = 5_000;
+const HEALTH_CACHE_MS = 2_000;
 const MAX_VERDICT_CACHE = 300;
 
 interface CachedHealth {
@@ -31,7 +31,16 @@ interface CachedHealth {
 }
 
 let cachedHealth: CachedHealth | null = null;
+let lastBridgeSignature: string | null = null;
 const verdictCache = new Map<string, { verdict: Verdict; model?: string; latencyMs?: number }>();
+
+function syncBridgeSignature(model: string | undefined, configVersion: number | undefined): void {
+  const sig = `${model ?? ''}@${configVersion ?? 0}`;
+  if (lastBridgeSignature !== null && lastBridgeSignature !== sig) {
+    verdictCache.clear();
+  }
+  lastBridgeSignature = sig;
+}
 
 function signalCacheKey(signal: PostSignal): string {
   return [
@@ -40,6 +49,11 @@ function signalCacheKey(signal: PostSignal): string {
     signal.author ?? '',
     signal.caption,
     signal.altText.join('|'),
+    signal.isSponsored ? '1' : '0',
+    signal.isAd ? '1' : '0',
+    signal.isSuggested ? '1' : '0',
+    signal.adLinkText ?? '',
+    signal.audioTitle ?? '',
     signal.imageUrl ?? '',
     signal.audioUrl ?? '',
   ].join('|');
@@ -74,14 +88,25 @@ async function probeHealth(): Promise<SlmHealthResponse> {
       cachedHealth = { at: now, value };
       return value;
     }
-    const data = (await res.json()) as { activeModel?: unknown; configuredModel?: unknown };
+    const data = (await res.json()) as {
+      activeModel?: unknown;
+      configuredModel?: unknown;
+      configVersion?: unknown;
+    };
     const rawModel = data.activeModel ?? data.configuredModel;
+    const model =
+      typeof rawModel === 'string' && rawModel.trim().length > 0
+        ? rawModel.trim()
+        : 'Qwen3.5-0.8B-LoRA';
+    const configVersion =
+      typeof data.configVersion === 'number' && Number.isFinite(data.configVersion)
+        ? data.configVersion
+        : undefined;
+    syncBridgeSignature(model, configVersion);
     const value: SlmHealthResponse = {
       online: true,
-      model:
-        typeof rawModel === 'string' && rawModel.trim().length > 0
-          ? rawModel.trim()
-          : 'Qwen3.5-0.8B-LoRA',
+      model,
+      ...(configVersion !== undefined ? { configVersion } : {}),
     };
     cachedHealth = { at: now, value };
     return value;
@@ -136,9 +161,14 @@ async function requestTranscript(audioUrl: string): Promise<string> {
 }
 
 async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyResponse> {
+  // Check bridge health/configVersion (cached <= 2s) so Desktop App diet/model switches
+  // immediately invalidate stale cached verdicts without requiring a page reload.
+  const health = await probeHealth();
+  if (!health.online) return { ok: false };
+
   const key = signalCacheKey(signal);
   const cached = verdictCache.get(key);
-  if (cached) return { ok: true, ...cached };
+  if (cached) return { ok: true, ...cached, configVersion: health.configVersion };
 
   const transcript = await transcribe(signal.audioUrl);
   try {
@@ -182,13 +212,23 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
         : undefined;
     const modelRaw = raw.model ?? nested?.modelId;
     const latencyRaw = raw.latencyMs ?? nested?.inferenceMs;
+    const configVersion =
+      typeof raw.configVersion === 'number' && Number.isFinite(raw.configVersion)
+        ? raw.configVersion
+        : health.configVersion;
+    const model = typeof modelRaw === 'string' ? modelRaw : health.model;
+    syncBridgeSignature(model, configVersion);
     const entry = {
       verdict,
-      model: typeof modelRaw === 'string' ? modelRaw : undefined,
+      model,
       latencyMs: typeof latencyRaw === 'number' ? latencyRaw : undefined,
     };
     setCachedVerdict(key, entry);
-    return { ok: true, ...entry };
+    return {
+      ok: true,
+      ...entry,
+      ...(configVersion !== undefined ? { configVersion } : {}),
+    };
   } catch (error) {
     console.warn('[NutriGuard] classifier unreachable; showing the demo verdict:', error);
     cachedHealth = { at: Date.now(), value: { online: false } };

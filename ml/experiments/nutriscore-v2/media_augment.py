@@ -161,13 +161,17 @@ def _env_flag(name: str, default: bool = False) -> bool:
 
 
 def ocr_enabled_from_env() -> bool:
-    """Return True when `ENABLE_OCR` is truthy (`1`, `true`, `yes`, `on`)."""
-    return _env_flag("ENABLE_OCR", False)
+    """Return True when `ENABLE_OCR` or `NUTRIGUARD_ENABLE_OCR` is truthy."""
+    if os.environ.get("ENABLE_OCR") is not None:
+        return _env_flag("ENABLE_OCR", False)
+    return _env_flag("NUTRIGUARD_ENABLE_OCR", False)
 
 
 def stt_enabled_from_env() -> bool:
-    """Return True when `ENABLE_STT` is truthy (`1`, `true`, `yes`, `on`)."""
-    return _env_flag("ENABLE_STT", False)
+    """Return True when `ENABLE_STT` or `NUTRIGUARD_ENABLE_STT` is truthy."""
+    if os.environ.get("ENABLE_STT") is not None:
+        return _env_flag("ENABLE_STT", False)
+    return _env_flag("NUTRIGUARD_ENABLE_STT", False)
 
 
 def _has_unsafe_url_chars(url: str) -> bool:

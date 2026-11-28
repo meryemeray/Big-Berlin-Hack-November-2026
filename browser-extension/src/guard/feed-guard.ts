@@ -29,6 +29,8 @@ const INERT_ATTR = 'data-nutriguard-inert';
 export const MODE_ATTR = 'data-nutriguard-mode';
 /** "strip" or "reel": lets the page stylesheet style blocked posts per layout. */
 export const LAYOUT_ATTR = 'data-nutriguard-layout';
+/** Per-verdict enforcement action (e.g. "skip" removes the post even in default blur mode). */
+export const ACTION_ATTR = 'data-nutriguard-action';
 const POSITIONED_ATTR = 'data-nutriguard-positioned';
 /** Corner radius of the reel pane. Keep in sync with entrypoints/feed.content/style.css. */
 const REEL_RADIUS = 18;
@@ -94,6 +96,7 @@ export class FeedGuard {
   private blockedCount = 0;
   private engine: 'slm' | 'demo' = 'demo';
   private modelName: string | undefined;
+  private configVersion: number | undefined;
   private ready = false;
   private readonly preloadIndex = new PreloadIndex();
   private readonly preloadedVerdicts = new Map<string, Verdict>();
@@ -134,7 +137,9 @@ export class FeedGuard {
           })
         : null;
 
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
     ctx.onInvalidated(() => {
+      if (pollTimer !== null) clearInterval(pollTimer);
       observer.disconnect();
       stopPreload?.();
       for (const post of [...this.blocked]) this.unblock(post);
@@ -142,19 +147,44 @@ export class FeedGuard {
       document.documentElement.removeAttribute(MODE_ATTR);
     });
 
+    const applyHealth = (health: { online: boolean; model?: string; configVersion?: number }) => {
+      const wasReady = this.ready;
+      this.ready = true;
+      if (health.online) {
+        const changed =
+          this.engine !== 'slm' ||
+          this.modelName !== health.model ||
+          (health.configVersion !== undefined && this.configVersion !== health.configVersion);
+        this.engine = 'slm';
+        this.modelName = health.model;
+        this.configVersion = health.configVersion;
+        if (changed) {
+          this.resetForLiveSlm();
+          this.preloadedVerdicts.clear();
+          for (const post of this.preloadIndex.all()) this.enqueuePreclassify(post);
+          this.scan();
+        } else if (!wasReady) {
+          this.scan();
+        }
+        return;
+      }
+      if (!wasReady) {
+        this.scan();
+      }
+    };
+
     if (this.classifier.checkHealth) {
-      void this.classifier
-        .checkHealth()
+      const checkHealth = this.classifier.checkHealth.bind(this.classifier);
+      void checkHealth()
         .catch(() => ({ online: false as const }))
         .then((health) => {
-          this.ready = true;
-          if (health.online) {
-            this.engine = 'slm';
-            this.modelName = health.model;
-            this.resetForLiveSlm();
-            for (const post of this.preloadIndex.all()) this.enqueuePreclassify(post);
-          }
-          this.scan();
+          applyHealth(health);
+          // Re-sync live if Desktop App updates filter diet or switches models.
+          pollTimer = setInterval(() => {
+            void checkHealth()
+              .catch(() => ({ online: false as const }))
+              .then(applyHealth);
+          }, 3_000);
         });
     } else {
       this.ready = true;
@@ -346,6 +376,11 @@ export class FeedGuard {
   ): void {
     this.blocked.add(post);
     post.setAttribute(BLOCKED_ATTR, 'blocked');
+    if (verdict.action === 'skip') {
+      post.setAttribute(ACTION_ATTR, 'skip');
+    } else {
+      post.removeAttribute(ACTION_ATTR);
+    }
     markBlockedContent(post);
     if (getComputedStyle(post).position === 'static') {
       post.setAttribute(POSITIONED_ATTR, '');
@@ -402,6 +437,7 @@ export class FeedGuard {
     this.overlays.delete(post);
     expand(post);
     post.removeAttribute(BLOCKED_ATTR);
+    post.removeAttribute(ACTION_ATTR);
     post.removeAttribute(LAYOUT_ATTR);
     post.querySelectorAll(`[${BLUR_ATTR}], [${MEDIA_ATTR}]`).forEach((el) => {
       el.removeAttribute(BLUR_ATTR);

@@ -17,7 +17,7 @@ import os
 import re
 import sys
 import time
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +68,10 @@ class PostSignalModel(BaseModel):
     metadataSummary: str | None = Field(default="", max_length=2000)
     mediaType: str | None = None
     isSponsored: bool | None = False
+    isAd: bool | None = False
+    isSuggested: bool | None = False
+    adLinkText: str | None = Field(default=None, max_length=500)
+    audioTitle: str | None = Field(default=None, max_length=500)
     extractedAt: str | None = None
     imageUrl: str | None = Field(default=None, max_length=4096)
     audioUrl: str | None = Field(default=None, max_length=4096)
@@ -88,6 +92,20 @@ class PostSignalModel(BaseModel):
             else:
                 media = "text"
 
+        meta_parts: list[str] = []
+        base_meta = (self.metadataSummary or "").strip()
+        if base_meta:
+            meta_parts.append(base_meta)
+        if self.isAd and "paid_ad" not in base_meta:
+            meta_parts.append("paid_ad")
+        if self.isSuggested and "suggested_post" not in base_meta:
+            meta_parts.append("suggested_post")
+        if self.adLinkText and self.adLinkText.strip():
+            meta_parts.append(f"cta={self.adLinkText.strip()[:180]}")
+        if self.audioTitle and self.audioTitle.strip():
+            meta_parts.append(f"audio={self.audioTitle.strip()[:180]}")
+        merged_meta = " | ".join(meta_parts)[:2000]
+
         norm_author = (self.author or "unknown").strip() or "unknown"
         post_dict: dict[str, Any] = {
             "postId": (self.postId or "").strip(),
@@ -96,9 +114,9 @@ class PostSignalModel(BaseModel):
             "author": norm_author,
             "text": merged_text,
             "altText": merged_alt[:4000],
-            "metadataSummary": (self.metadataSummary or "").strip(),
+            "metadataSummary": merged_meta,
             "mediaType": media,
-            "isSponsored": bool(self.isSponsored),
+            "isSponsored": bool(self.isSponsored or self.isAd),
             "extractedAt": self.extractedAt,
         }
         if not post_dict["postId"]:
@@ -125,6 +143,10 @@ class ClassifyRequestModel(BaseModel):
     metadataSummary: str | None = None
     mediaType: str | None = None
     isSponsored: bool | None = None
+    isAd: bool | None = None
+    isSuggested: bool | None = None
+    adLinkText: str | None = Field(default=None, max_length=500)
+    audioTitle: str | None = Field(default=None, max_length=500)
     imageUrl: str | None = Field(default=None, max_length=4096)
     audioUrl: str | None = Field(default=None, max_length=4096)
 
@@ -145,6 +167,12 @@ class ClassifyRequestModel(BaseModel):
             metadataSummary=self.metadataSummary,
             mediaType=self.mediaType,
             isSponsored=self.isSponsored,
+            isAd=self.isAd,
+            isSuggested=self.isSuggested,
+            adLinkText=self.adLinkText,
+            audioTitle=self.audioTitle,
+            imageUrl=self.imageUrl,
+            audioUrl=self.audioUrl,
         )
         return flat.to_canonical_dict()
 
@@ -357,6 +385,42 @@ class BridgeState:
         self.max_cache = max_cache
         self.cache: OrderedDict[str, tuple[dict[str, Any], int]] = OrderedDict()
         self.diet_store = DietStore()
+        self.config_version: int = 1
+        self.live_log: deque[dict[str, Any]] = deque(maxlen=50)
+
+    def bump_config_version(self) -> int:
+        self.config_version += 1
+        return self.config_version
+
+    def record_live_event(
+        self,
+        post_dict: dict[str, Any],
+        verdict: dict[str, Any],
+        perception: dict[str, Any],
+        media_trace: dict[str, Any],
+    ) -> None:
+        self.live_log.append(
+            {
+                "ts": round(time.time(), 3),
+                "platform": post_dict.get("platform", "other"),
+                "mediaType": post_dict.get("mediaType", "text"),
+                "author": str(post_dict.get("author", ""))[:80],
+                "isSponsored": bool(post_dict.get("isSponsored")),
+                "textPreview": str(post_dict.get("text", ""))[:180],
+                "altPreview": str(post_dict.get("altText", ""))[:120],
+                "metaPreview": str(post_dict.get("metadataSummary", ""))[:120],
+                "ocrChars": len(str(media_trace.get("ocrText") or "")),
+                "sttChars": len(str(media_trace.get("sttText") or "")),
+                "grade": perception.get("grade"),
+                "flag": perception.get("flag"),
+                "sev": perception.get("sev"),
+                "sub": perception.get("sub"),
+                "action": verdict.get("action"),
+                "modelId": verdict.get("modelId"),
+                "inferenceMs": verdict.get("inferenceMs"),
+                "cacheHit": verdict.get("cacheHit"),
+            }
+        )
 
     def usable_models(self) -> list[str]:
         """Cached briefly: clients poll /health every few seconds."""
@@ -426,6 +490,8 @@ def health() -> dict[str, Any]:
         "status": "ok",
         "activeModel": state.active_model,
         "configuredModel": state.active_model,
+        "configVersion": state.config_version,
+        "activePreset": state.diet_store.get().get("preset", "balanced"),
         "backend": profile["backend"],
         # Only models that can run on this machine; the full plan is in registeredModels.
         "availableModels": state.usable_models(),
@@ -434,6 +500,17 @@ def health() -> dict[str, Any]:
         "ocrEnabled": ocr_enabled_from_env(),
         "sttEnabled": stt_enabled_from_env(),
         "offline": True,
+    }
+
+
+@app.get("/live-log")
+def live_log() -> dict[str, Any]:
+    """In-memory ring buffer of the last 50 local classifications (never written to disk)."""
+    return {
+        "count": len(state.live_log),
+        "activeModel": state.active_model,
+        "configVersion": state.config_version,
+        "entries": list(state.live_log),
     }
 
 
@@ -447,19 +524,21 @@ def switch_model(req: ModelSwitchModel) -> dict[str, Any]:
     _ = state.get_profile(req.modelId)
     state.active_model = req.modelId
     state.cache.clear()
-    return {"activeModel": state.active_model, "cacheCleared": True}
+    version = state.bump_config_version()
+    return {"activeModel": state.active_model, "cacheCleared": True, "configVersion": version}
 
 
 @app.post("/admin/cache/clear")
 def clear_cache() -> dict[str, Any]:
     state.cache.clear()
     clear_media_caches()
-    return {"cacheCleared": True, "cacheSize": 0}
+    version = state.bump_config_version()
+    return {"cacheCleared": True, "cacheSize": 0, "configVersion": version}
 
 
 @app.get("/admin/diet")
 def get_diet() -> dict[str, Any]:
-    return {"diet": state.diet_store.get()}
+    return {"diet": state.diet_store.get(), "configVersion": state.config_version}
 
 
 @app.put("/admin/diet")
@@ -468,7 +547,8 @@ def put_diet(payload: dict[str, Any]) -> dict[str, Any]:
         saved = state.diet_store.update(payload)
     except DietValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return {"diet": saved}
+    version = state.bump_config_version()
+    return {"diet": saved, "configVersion": version}
 
 
 def _format_classify_response(verdict: dict[str, Any], perception: dict[str, Any]) -> dict[str, Any]:
@@ -482,6 +562,7 @@ def _format_classify_response(verdict: dict[str, Any], perception: dict[str, Any
         "legacyFlags": verdict["legacyFlags"],
         "reason": verdict["reason"],
         "healthScore": verdict["healthScore"],
+        "configVersion": state.config_version,
     }
 
 
@@ -492,7 +573,7 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
     post_dict = req.resolve_post()
     image_url = req.post.imageUrl if req.post is not None else req.imageUrl
     audio_url = req.post.audioUrl if req.post is not None else req.audioUrl
-    post_dict, _media_trace = augment_post_dict(
+    post_dict, media_trace = augment_post_dict(
         post_dict,
         image_url=image_url,
         audio_url=audio_url,
@@ -516,6 +597,7 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
             cache_hit=True,
             diet_override=effective_diet,
         )
+        state.record_live_event(post_dict, verdict, perception, media_trace)
         return _format_classify_response(verdict, perception)
 
     backend = profile["backend"]
@@ -551,11 +633,20 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
         cache_hit=False,
         diet_override=effective_diet,
     )
+    state.record_live_event(post_dict, verdict, perception, media_trace)
     return _format_classify_response(verdict, perception)
 
 
 if __name__ == "__main__":
+    import importlib.util
     import uvicorn
+
+    if (
+        os.environ.get("ENABLE_OCR") is None
+        and os.environ.get("NUTRIGUARD_ENABLE_OCR") is None
+        and importlib.util.find_spec("rapidocr_onnxruntime") is not None
+    ):
+        os.environ["ENABLE_OCR"] = "1"
 
     host = os.environ.get("NUTRIGUARD_BRIDGE_HOST", "127.0.0.1")
     if host not in ("127.0.0.1", "localhost"):

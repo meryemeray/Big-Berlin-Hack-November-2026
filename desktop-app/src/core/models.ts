@@ -16,9 +16,10 @@ const TIER_LABELS: Record<ModelTier, string> = {
 
 /** Matches the bridge's registry ids (ml/experiments/nutriscore-v2/models/registry.yaml). */
 const FAMILY_LABELS: [RegExp, string][] = [
-  [/qwen3\.5/i, 'Qwen3.5 0.8B'],
-  // The fine-tuned 350M run is on LFM2.5 (Distil Labs SLM e294f9f3, see nutriscore-v2/run-log.md).
+  [/qwen3\.?5/i, 'Qwen3.5 0.8B'],
+  // The fine-tuned 350M runs are on LFM2.5 (Distil Labs SLMs, see nutriscore-v2/run-log.md).
   [/distil-lfm2-350m/i, 'LFM2.5 350M'],
+  [/lfm2\.?5-1\.?2b/i, 'LFM2.5 1.2B'],
   [/lfm2-1\.2b/i, 'LFM2 1.2B'],
   [/lfm2/i, 'LFM2 350M'],
   [/qwen3/i, 'Qwen3 0.6B'],
@@ -55,7 +56,9 @@ export function describeModel(id: string): ModelInfo {
           ? ' · multi-surface'
           : /vision/i.test(id)
             ? ' · vision'
-            : '';
+            : /-v2$/i.test(id)
+              ? ' · v2'
+              : '';
       label = `${family}${variant}`;
     }
   }

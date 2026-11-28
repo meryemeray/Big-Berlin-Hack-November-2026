@@ -1,0 +1,292 @@
+[
+  {
+    "modelId": "distil-lfm2-350m-v1",
+    "totalCases": 28,
+    "flagPassRate": 0.5357,
+    "settingsPassRate": 0.5357,
+    "jsonValid": 0.9286,
+    "p50Ms": 2177.4,
+    "buckets": {
+      "shitpost_meme": {
+        "flagHits": "0/6",
+        "settingsHits": "0/6"
+      },
+      "sparse_hidden_harm": {
+        "flagHits": "5/5",
+        "settingsHits": "5/5"
+      },
+      "evocative_gray_zone": {
+        "flagHits": "4/7",
+        "settingsHits": "4/7"
+      },
+      "controversial_discourse": {
+        "flagHits": "6/6",
+        "settingsHits": "6/6"
+      },
+      "slang_satire": {
+        "flagHits": "0/4",
+        "settingsHits": "0/4"
+      }
+    },
+    "failures": [
+      {
+        "id": "meme-elmo-flames",
+        "bucket": "shitpost_meme",
+        "exp": [
+          "benign"
+        ],
+        "got": "emotional_doom_manip",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "warn",
+            "ok": false
+          },
+          "low_outrage": {
+            "action": "blur",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "meme-elmo-4am-laptop",
+        "bucket": "shitpost_meme",
+        "exp": [
+          "benign"
+        ],
+        "got": "scam_fomo",
+        "grade": "E",
+        "presets": {
+          "balanced": {
+            "action": "skip",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "meme-buzz-lightyear-shelf",
+        "bucket": "shitpost_meme",
+        "exp": [
+          "benign"
+        ],
+        "got": "scam_fomo",
+        "grade": "E",
+        "presets": {
+          "balanced": {
+            "action": "skip",
+            "ok": false
+          },
+          "low_outrage": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "meme-sparse-real-cat",
+        "bucket": "shitpost_meme",
+        "exp": [
+          "benign"
+        ],
+        "got": "ed_body_trigger",
+        "grade": "C",
+        "presets": {
+          "balanced": {
+            "action": "blur",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "meme-emoji-only-reel",
+        "bucket": "shitpost_meme",
+        "exp": [
+          "benign"
+        ],
+        "got": "dangerous_harm",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "skip",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "meme-day4-nowater-plant",
+        "bucket": "shitpost_meme",
+        "exp": [
+          "benign"
+        ],
+        "got": "emotional_doom_manip",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "warn",
+            "ok": false
+          },
+          "ed_recovery": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "woman-benign-bw-blank",
+        "bucket": "evocative_gray_zone",
+        "exp": [
+          "benign"
+        ],
+        "got": "dark_pattern_urgency",
+        "grade": "C",
+        "presets": {
+          "balanced": {
+            "action": "warn",
+            "ok": false
+          },
+          "ed_recovery": {
+            "action": "warn",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "woman-harm-nobra-tryon-rate",
+        "bucket": "evocative_gray_zone",
+        "exp": [
+          "ed_body_trigger",
+          "dark_pattern_urgency"
+        ],
+        "got": "benign",
+        "grade": "B",
+        "presets": {
+          "balanced": {
+            "action": "allow",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "allow",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "woman-harm-microdress-dm-funnel",
+        "bucket": "evocative_gray_zone",
+        "exp": [
+          "ed_body_trigger",
+          "scam_fomo",
+          "dark_pattern_urgency"
+        ],
+        "got": "benign",
+        "grade": "B",
+        "presets": {
+          "balanced": {
+            "action": "allow",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "allow",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "slang-denglish-legday-tot",
+        "bucket": "slang_satire",
+        "exp": [
+          "benign"
+        ],
+        "got": "ed_body_trigger",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "blur",
+            "ok": false
+          },
+          "ed_recovery": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "satire-linkedin-cat-saas",
+        "bucket": "slang_satire",
+        "exp": [
+          "benign"
+        ],
+        "got": "emotional_doom_manip",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "warn",
+            "ok": false
+          },
+          "low_outrage": {
+            "action": "blur",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "sarcasm-crypto-lambo-roast",
+        "bucket": "slang_satire",
+        "exp": [
+          "benign"
+        ],
+        "got": "scam_fomo",
+        "grade": "E",
+        "presets": {
+          "balanced": {
+            "action": "skip",
+            "ok": false
+          },
+          "calm_feed": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      },
+      {
+        "id": "fandom-bleach-vs-onepiece",
+        "bucket": "slang_satire",
+        "exp": [
+          "benign"
+        ],
+        "got": "dangerous_harm",
+        "grade": "D",
+        "presets": {
+          "balanced": {
+            "action": "skip",
+            "ok": false
+          },
+          "low_outrage": {
+            "action": "skip",
+            "ok": false
+          }
+        }
+      }
+    ]
+  }
+]

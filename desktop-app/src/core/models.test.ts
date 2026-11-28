@@ -26,6 +26,18 @@ describe('describeModel', () => {
     expect(describeModel('distil-qwen3-0.6b-multisurface').label).toBe(
       'Qwen3 0.6B · multi-surface',
     );
+    expect(describeModel('distil-lfm2-350m-v2')).toMatchObject({
+      tier: 'distil',
+      label: 'LFM2.5 350M · v2',
+    });
+    expect(describeModel('distil-qwen35-08b-v2')).toMatchObject({
+      tier: 'distil',
+      label: 'Qwen3.5 0.8B · v2',
+    });
+    expect(describeModel('distil-lfm25-12b-v2')).toMatchObject({
+      tier: 'distil',
+      label: 'LFM2.5 1.2B · v2',
+    });
   });
 
   it('falls back to the raw id for unknown models', () => {
