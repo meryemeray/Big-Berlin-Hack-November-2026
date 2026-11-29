@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "NutriGuard landing page, interactive Digital Diet playground, verified SLM benchmarks, and cross-platform download portal.",
+  "description": "Sift landing page, interactive Digital Diet playground, verified SLM benchmarks, and cross-platform download portal.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

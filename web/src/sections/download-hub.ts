@@ -26,9 +26,9 @@ const OS_META: Record<
     label: 'macOS',
     icon: 'apple',
     requirements: 'macOS 13 Ventura or later · Apple Silicon & Intel',
-    noteTitle: 'macOS setup & Gatekeeper note (run in 1 command)',
+    noteTitle: 'First-time macOS install note (unsigned preview)',
     noteBody:
-      'Until a signed .dmg is attached for macOS, launch the Sift Desktop App directly from the repo (or run npm run dist:mac to build your own .dmg). For unsigned .app bundles, clear quarantine once with xattr:',
+      'Unsigned builds trigger Gatekeeper on first open: right-click Sift.app → Open, or clear quarantine once in Terminal:',
     noteCommand: 'xattr -cr /Applications/Sift.app',
     runCommand:
       'git clone https://github.com/meryemeray/Big-Berlin-Hack-November-2026.git && cd Big-Berlin-Hack-November-2026/desktop-app && npm install && npm run dev',
@@ -42,7 +42,7 @@ const OS_META: Record<
     requirements: 'Windows 10 / 11 (64-bit) · Direct NSIS .exe installer',
     noteTitle: 'First-time Windows install note (SmartScreen preview)',
     noteBody:
-      'Because this open-source hackathon build is unsigned, Windows SmartScreen may prompt on first launch: click "More info" → "Run anyway". You can also run from source:',
+      'Unsigned previews may show a Windows SmartScreen prompt on first launch: click "More info" → "Run anyway". Or run from source:',
     noteCommand: 'cd desktop-app; npm install; npm run dev',
     runCommand: 'cd desktop-app; npm install; npm run dev',
     buildCommand: 'cd desktop-app; npm install; npm run dist:win',
@@ -52,10 +52,10 @@ const OS_META: Record<
   linux: {
     label: 'Linux',
     icon: 'linux',
-    requirements: 'Ubuntu, Debian, Fedora, Arch · AppImage / source',
-    noteTitle: 'Linux quick setup (run in 1 command)',
+    requirements: 'Ubuntu, Debian, Fedora, Arch · AppImage & .deb',
+    noteTitle: 'First-time Linux install note (AppImage & .deb)',
     noteBody:
-      'Until an .AppImage is attached from a Linux runner, launch Sift Desktop directly from the repo (or package your own AppImage/.deb with npm run dist:linux):',
+      'Make the AppImage executable once and run it (no root required), or install the .deb package with apt:',
     noteCommand: 'chmod +x Sift-*.AppImage && ./Sift-*.AppImage',
     runCommand:
       'git clone https://github.com/meryemeray/Big-Berlin-Hack-November-2026.git && cd Big-Berlin-Hack-November-2026/desktop-app && npm install && npm run dev',
