@@ -17,7 +17,9 @@
       "sells_or_shares_ad_profiles": 0.94,
       "algorithmic_engagement_maximization": 0.96,
       "difficult_chronological_opt_out": 0.88,
-      "minor_body_image_risk": 0.86
+      "minor_body_image_risk": 0.86,
+      "known_for_scams_or_fraud": 0.79,
+      "pervasive_ui_dark_patterns": 0.89
     },
     "quotes": [
       {
@@ -33,7 +35,54 @@
         "severity": "high"
       }
     ],
-    "tavilyStats": { "mappedUrls": 14, "extractedDocs": 4, "newsIncidents": 5 },
+    "darkPatterns": [
+      {
+        "name": "Algorithmic Feed Reset",
+        "category": "attention",
+        "severity": "high",
+        "howItWorks": "Switching to the chronological Following feed resets back to the engagement-ranked Home feed on every reload."
+      },
+      {
+        "name": "Multi-Step AI Opt-Out Friction",
+        "category": "consent",
+        "severity": "high",
+        "howItWorks": "Opting out of Meta AI training requires finding a buried Privacy Center form and justifying an objection rather than a 1-click toggle."
+      },
+      {
+        "name": "Native-Looking Lightly Vetted Ads",
+        "category": "monetization",
+        "severity": "high",
+        "howItWorks": "Sponsored Reels mimic organic creator videos with tiny labels, frequently pushing countdown flash-sales and dropshipping traps."
+      }
+    ],
+    "scamIntel": {
+      "riskLevel": "high",
+      "reviewSummary": "Consumer reviews and BBB/Trustpilot reports repeatedly flag fake sponsored shop ads (non-delivery or counterfeit goods), DM crypto-flip bots, and compromised-account giveaway lures.",
+      "commonScamVectors": [
+        "Sponsored dropshipping & non-delivery flash-sale ads",
+        "DM crypto arbitrage & Telegram VIP signal bots",
+        "Compromised-friend account takeover & phishing giveaways"
+      ],
+      "citedSignals": [
+        {
+          "source": "FTC Social Media Fraud Data",
+          "summary": "Instagram consistently ranks among the top platforms reported for online shopping and investment scam losses originating from social ads.",
+          "sourceUrl": "https://www.ftc.gov/news-events/data-visualizations/data-spotlight"
+        },
+        {
+          "source": "Trustpilot Consumer Reports",
+          "summary": "Recurring 1-star user reviews cite unvetted scam store ads, fake verification support DMs, and slow fraud takedown.",
+          "sourceUrl": "https://www.trustpilot.com/review/www.instagram.com"
+        }
+      ]
+    },
+    "exitFriction": {
+      "deleteAccountClicks": "7+ steps (buried in Accounts Center; 30-day delay)",
+      "aiOptOutFriction": "Regional objection form (EU/UK only)",
+      "adVettingLevel": "weak"
+    },
+    "recommendedDefense": "Enable Block Ads in the Sift popup and keep Scam/FOMO set to Remove; never move to Telegram or WhatsApp from sponsored Reels.",
+    "tavilyStats": { "mappedUrls": 14, "extractedDocs": 4, "newsIncidents": 5, "reviewSignals": 5 },
     "observedBreakdown": {
       "totalEvents": 84210,
       "gradeDistribution": { "A": 26105, "B": 18526, "C": 16842, "D": 13474, "E": 9263 },
@@ -43,7 +92,7 @@
         { "flag": "scam_fomo", "share": 0.09 }
       ]
     },
-    "scannedAt": "2026-11-28T15:00:00Z",
+    "scannedAt": "2026-11-29T09:00:00Z",
     "source": "local_seed"
   },
   {
@@ -64,7 +113,9 @@
       "sells_or_shares_ad_profiles": 0.78,
       "algorithmic_engagement_maximization": 0.81,
       "difficult_chronological_opt_out": 0.67,
-      "minor_body_image_risk": 0.12
+      "minor_body_image_risk": 0.12,
+      "known_for_scams_or_fraud": 0.64,
+      "pervasive_ui_dark_patterns": 0.71
     },
     "quotes": [
       {
@@ -74,7 +125,54 @@
         "severity": "medium"
       }
     ],
-    "tavilyStats": { "mappedUrls": 12, "extractedDocs": 4, "newsIncidents": 3 },
+    "darkPatterns": [
+      {
+        "name": "Premium Trial Auto-Renew & Cancel Maze",
+        "category": "cancellation",
+        "severity": "high",
+        "howItWorks": "Free Premium trials require upfront billing and route cancellation through multiple retention screens and confirmshaming prompts."
+      },
+      {
+        "name": "Default Opt-In AI Training Toggle",
+        "category": "consent",
+        "severity": "medium",
+        "howItWorks": "Generative AI training on profile and post data is enabled by default in eligible regions unless manually toggled off in Settings."
+      },
+      {
+        "name": "Engagement-Bait Notification Loops",
+        "category": "retention",
+        "severity": "medium",
+        "howItWorks": "Vague 'someone viewed your profile' alerts and viral hustle/burnout posts drive FOMO-driven check-ins and Premium upsells."
+      }
+    ],
+    "scamIntel": {
+      "riskLevel": "moderate",
+      "reviewSummary": "User reviews and security advisories highlight fake recruiter remote-job scams, task/check-deposit fraud, and overpriced AI hustle-course funnels pitched in feeds and InMail.",
+      "commonScamVectors": [
+        "Fake remote-job / recruiter phishing & upfront equipment-check scams",
+        "AI-agency / 'comment GUIDE' lead-magnet hustle courses",
+        "Pig-butchering crypto pitches initiated via professional InMail"
+      ],
+      "citedSignals": [
+        {
+          "source": "Trustpilot User Reviews",
+          "summary": "Users frequently report unexpected Premium auto-renew charges, fake recruiter outreach, and automated account restrictions.",
+          "sourceUrl": "https://www.trustpilot.com/review/www.linkedin.com"
+        },
+        {
+          "source": "FTC Job Scam Alerts",
+          "summary": "Employment scams posing as verified recruiters on professional networks remain a fast-growing fraud category.",
+          "sourceUrl": "https://consumer.ftc.gov/articles/job-scams"
+        }
+      ]
+    },
+    "exitFriction": {
+      "deleteAccountClicks": "5 steps (Settings -> Account Preferences)",
+      "aiOptOutFriction": "Settings toggle (enabled by default in eligible regions)",
+      "adVettingLevel": "mixed"
+    },
+    "recommendedDefense": "Use Sift's Balanced or Calm Feed preset to blur hustle-guilt bait and remove DM/course FOMO funnels; verify recruiters on official company domains.",
+    "tavilyStats": { "mappedUrls": 12, "extractedDocs": 4, "newsIncidents": 3, "reviewSignals": 5 },
     "observedBreakdown": {
       "totalEvents": 49120,
       "gradeDistribution": { "A": 18665, "B": 13262, "C": 8842, "D": 5403, "E": 2948 },
@@ -84,7 +182,187 @@
         { "flag": "political_outrage_bait", "share": 0.06 }
       ]
     },
-    "scannedAt": "2026-11-28T15:00:00Z",
+    "scannedAt": "2026-11-29T09:00:00Z",
+    "source": "local_seed"
+  },
+  {
+    "domain": "tiktok.com",
+    "displayName": "TikTok",
+    "policyGrade": "D",
+    "observedGrade": "E",
+    "effectiveGrade": "E",
+    "pillars": {
+      "dataPrivacy": 24,
+      "aiTrainingTransparency": 31,
+      "darkPatternResistance": 26,
+      "algorithmicWellbeing": 19,
+      "userControlAndExit": 33
+    },
+    "decisionChecks": {
+      "trains_ai_on_user_data": 0.89,
+      "sells_or_shares_ad_profiles": 0.95,
+      "algorithmic_engagement_maximization": 0.97,
+      "difficult_chronological_opt_out": 0.91,
+      "minor_body_image_risk": 0.93,
+      "known_for_scams_or_fraud": 0.84,
+      "pervasive_ui_dark_patterns": 0.95
+    },
+    "quotes": [
+      {
+        "pillar": "algorithmic_addiction",
+        "quote": "For You recommendations continuously adapt from watch duration, replays, and interaction velocity to maximize uninterrupted session time.",
+        "sourceUrl": "https://www.tiktok.com/legal/page/eea/privacy-policy",
+        "severity": "high"
+      }
+    ],
+    "darkPatterns": [
+      {
+        "name": "Zero-Friction Infinite Autoplay",
+        "category": "attention",
+        "severity": "high",
+        "howItWorks": "Full-screen vertical videos autoplay immediately with variable-reward pacing and no natural stopping cues."
+      },
+      {
+        "name": "TikTok Shop Flash Urgency & Counterfeit Bait",
+        "category": "monetization",
+        "severity": "high",
+        "howItWorks": "Live-stream overlays stack fake stock counters, ticking coupons, and unverified miracle-product claims."
+      },
+      {
+        "name": "Youth Rabbit-Hole Escalation",
+        "category": "retention",
+        "severity": "high",
+        "howItWorks": "Brief pauses on diet, looksmaxxing, or outrage clips rapidly cluster similar high-arousal videos into the feed."
+      }
+    ],
+    "scamIntel": {
+      "riskLevel": "high",
+      "reviewSummary": "Consumer reviews and EU DSA investigations flag widespread TikTok Shop counterfeit/no-delivery sellers, fake crypto livestreams, and aggressive slimming/miracle-cure ads.",
+      "commonScamVectors": [
+        "Counterfeit or never-shipped TikTok Shop flash-sale listings",
+        "Deepfake celebrity crypto-giveaway livestreams",
+        "Unproven miracle-supplement & extreme-weight-loss affiliate clips"
+      ],
+      "citedSignals": [
+        {
+          "source": "European Commission DSA Proceedings",
+          "summary": "Formal EU Digital Services Act probes cite addictive design, rabbit-hole effects, and insufficient ad transparency.",
+          "sourceUrl": "https://digital-strategy.ec.europa.eu/en/policies/list-designated-vlops-and-vloses"
+        },
+        {
+          "source": "Trustpilot Consumer Reports",
+          "summary": "High volume of user complaints over scam shop orders, refund friction, and counterfeit beauty/supplement products.",
+          "sourceUrl": "https://www.trustpilot.com/review/tiktok.com"
+        }
+      ]
+    },
+    "exitFriction": {
+      "deleteAccountClicks": "6+ steps (mobile app required; 30-day deactivation lock)",
+      "aiOptOutFriction": "Limited regional non-personalized feed toggle",
+      "adVettingLevel": "weak"
+    },
+    "recommendedDefense": "Enforce strict Nutri-Score C floor + ED Recovery or Anti-Scam preset and avoid clicking in-app flash-sale countdown links.",
+    "tavilyStats": { "mappedUrls": 16, "extractedDocs": 5, "newsIncidents": 9, "reviewSignals": 5 },
+    "observedBreakdown": {
+      "totalEvents": 112640,
+      "gradeDistribution": { "A": 21402, "B": 18022, "C": 22528, "D": 25907, "E": 24781 },
+      "topFlags": [
+        { "flag": "ed_body_trigger", "share": 0.18 },
+        { "flag": "dark_pattern_urgency", "share": 0.15 },
+        { "flag": "dangerous_harm", "share": 0.07 }
+      ]
+    },
+    "scannedAt": "2026-11-29T09:00:00Z",
+    "source": "local_seed"
+  },
+  {
+    "domain": "temu.com",
+    "displayName": "Temu",
+    "policyGrade": "D",
+    "observedGrade": "E",
+    "effectiveGrade": "E",
+    "pillars": {
+      "dataPrivacy": 22,
+      "aiTrainingTransparency": 35,
+      "darkPatternResistance": 14,
+      "algorithmicWellbeing": 28,
+      "userControlAndExit": 39
+    },
+    "decisionChecks": {
+      "trains_ai_on_user_data": 0.76,
+      "sells_or_shares_ad_profiles": 0.93,
+      "algorithmic_engagement_maximization": 0.94,
+      "difficult_chronological_opt_out": 0.88,
+      "minor_body_image_risk": 0.24,
+      "known_for_scams_or_fraud": 0.87,
+      "pervasive_ui_dark_patterns": 0.97
+    },
+    "quotes": [
+      {
+        "pillar": "dark_patterns",
+        "quote": "Promotional wheel spins, referral rewards, and minimum-spend thresholds are dynamically adjusted and subject to time-limited eligibility conditions.",
+        "sourceUrl": "https://www.temu.com/terms-of-use.html",
+        "severity": "high"
+      }
+    ],
+    "darkPatterns": [
+      {
+        "name": "Gamified Spin-Wheel & Moving Goalposts",
+        "category": "monetization",
+        "severity": "high",
+        "howItWorks": "Forced coupon wheels promise 'free' gifts that continuously move the minimum spend or referral threshold right before checkout."
+      },
+      {
+        "name": "Perpetual Fake Countdown & Stock Scarcity",
+        "category": "monetization",
+        "severity": "high",
+        "howItWorks": "Resetting 10-minute timers and 'almost sold out / 94 people viewing' badges pressure impulse checkout on every product page."
+      },
+      {
+        "name": "Confirmshaming Exit Popups",
+        "category": "retention",
+        "severity": "high",
+        "howItWorks": "Leaving checkout triggers multi-modal popups asking users to confirm giving up '€100 in expiring credits'."
+      }
+    ],
+    "scamIntel": {
+      "riskLevel": "critical",
+      "reviewSummary": "BEUC consumer-group complaints, EU DSA probes, and Trustpilot/Reddit reviews overwhelmingly cite deceptive 'free gift' referral traps, misleading product photos, and non-compliant/unsafe cheap goods.",
+      "commonScamVectors": [
+        "Impossible 'free gift' spin-wheel & referral-chain traps",
+        "Bait-and-switch product photos vs. low-grade/unsafe items",
+        "Fake countdown & drip-pricing minimum-order lock-ins"
+      ],
+      "citedSignals": [
+        {
+          "source": "BEUC / EU Consumer Complaints",
+          "summary": "17 European consumer organizations filed formal DSA complaints against Temu over manipulative dark patterns and unsafe products.",
+          "sourceUrl": "https://www.beuc.eu/press-releases/consumer-groups-file-complaint-against-temu-breaking-eu-law"
+        },
+        {
+          "source": "Trustpilot User Reviews",
+          "summary": "Thousands of consumer reports highlight deceptive promo timers, referral traps, and misleading product listings.",
+          "sourceUrl": "https://www.trustpilot.com/review/temu.com"
+        }
+      ]
+    },
+    "exitFriction": {
+      "deleteAccountClicks": "6 steps (account deletion hidden under Account Security; 7-day lock)",
+      "aiOptOutFriction": "Limited tracking opt-out; heavy cross-app ad attribution",
+      "adVettingLevel": "weak"
+    },
+    "recommendedDefense": "Treat all countdown timers and spin-wheel coupons as artificial urgency; keep Sift's Urgency Dark Pattern filter active on social ads linking to Temu.",
+    "tavilyStats": { "mappedUrls": 11, "extractedDocs": 4, "newsIncidents": 8, "reviewSignals": 5 },
+    "observedBreakdown": {
+      "totalEvents": 31450,
+      "gradeDistribution": { "A": 4088, "B": 4718, "C": 7548, "D": 8492, "E": 6604 },
+      "topFlags": [
+        { "flag": "dark_pattern_urgency", "share": 0.34 },
+        { "flag": "scam_fomo", "share": 0.16 },
+        { "flag": "dangerous_harm", "share": 0.05 }
+      ]
+    },
+    "scannedAt": "2026-11-29T09:00:00Z",
     "source": "local_seed"
   },
   {
@@ -105,7 +383,9 @@
       "sells_or_shares_ad_profiles": 0.02,
       "algorithmic_engagement_maximization": 0.03,
       "difficult_chronological_opt_out": 0.02,
-      "minor_body_image_risk": 0.02
+      "minor_body_image_risk": 0.02,
+      "known_for_scams_or_fraud": 0.03,
+      "pervasive_ui_dark_patterns": 0.04
     },
     "quotes": [
       {
@@ -115,13 +395,39 @@
         "severity": "low"
       }
     ],
-    "tavilyStats": { "mappedUrls": 9, "extractedDocs": 3, "newsIncidents": 0 },
+    "darkPatterns": [
+      {
+        "name": "Seasonal Donation Banners (Mild)",
+        "category": "monetization",
+        "severity": "low",
+        "howItWorks": "Periodic fundraising banners ask for voluntary donations, but remain dismissible in one click with zero paywall or tracking."
+      }
+    ],
+    "scamIntel": {
+      "riskLevel": "low",
+      "reviewSummary": "Non-profit reference model with zero third-party ad network, no behavioral profiling, and negligible scam reputation across consumer review platforms.",
+      "commonScamVectors": [],
+      "citedSignals": [
+        {
+          "source": "Wikimedia Foundation Transparency Report",
+          "summary": "Publishes biannual transparency reports with zero ad-broker data sharing and open community moderation.",
+          "sourceUrl": "https://transparency.wikimedia.org/"
+        }
+      ]
+    },
+    "exitFriction": {
+      "deleteAccountClicks": "No account required to read; full open data dumps",
+      "aiOptOutFriction": "Public CC-BY-SA encyclopedia; no private-profile scraping",
+      "adVettingLevel": "none"
+    },
+    "recommendedDefense": "Clean baseline — no extra Sift filtering required.",
+    "tavilyStats": { "mappedUrls": 9, "extractedDocs": 3, "newsIncidents": 0, "reviewSignals": 2 },
     "observedBreakdown": {
       "totalEvents": 18400,
       "gradeDistribution": { "A": 17664, "B": 552, "C": 147, "D": 28, "E": 9 },
       "topFlags": []
     },
-    "scannedAt": "2026-11-28T15:00:00Z",
+    "scannedAt": "2026-11-29T09:00:00Z",
     "source": "local_seed"
   }
 ]

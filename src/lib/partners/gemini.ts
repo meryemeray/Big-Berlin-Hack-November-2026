@@ -6,7 +6,14 @@
  *      verbatim ToS evidence quotes + optional multimodal UI dark-pattern screenshot audit.
  */
 
-import type { NutriGrade, PolicyQuote } from "../../../shared/contracts.ts";
+import type {
+  DarkPatternCategory,
+  NutriGrade,
+  PlatformDarkPattern,
+  PlatformScamIntel,
+  PolicyQuote,
+  ScamRiskLevel,
+} from "../../../shared/contracts.ts";
 import { validatePublicDomain } from "../../../shared/security.ts";
 
 const GEMINI_TIMEOUT_MS = 25_000;
@@ -19,6 +26,14 @@ const VALID_PILLARS = new Set<PolicyQuote["pillar"]>([
   "user_agency",
 ]);
 const VALID_SEVERITIES = new Set<PolicyQuote["severity"]>(["low", "medium", "high"]);
+const VALID_DARK_PATTERN_CATEGORIES = new Set<DarkPatternCategory>([
+  "retention",
+  "consent",
+  "monetization",
+  "cancellation",
+  "attention",
+]);
+const VALID_SCAM_RISKS = new Set<ScamRiskLevel>(["low", "moderate", "high", "critical"]);
 
 function isSafeHttpsUrl(raw: unknown): raw is string {
   if (typeof raw !== "string") return false;
@@ -48,6 +63,9 @@ export interface GeminiDecisionResult {
 export interface GeminiCitationsResult {
   quotes: PolicyQuote[];
   visualFindings: string[];
+  darkPatterns: PlatformDarkPattern[];
+  scamIntel?: PlatformScamIntel;
+  recommendedDefense?: string;
 }
 
 export interface GeminiOptions {
@@ -64,26 +82,61 @@ const PILLAR_QUESTIONS = [
     key: "dataPrivacy",
     instructions:
       "Score the platform's data privacy practices from 0 (severe data brokerage/tracking) to 4 (minimal collection, no data sale).",
+    criteria: [
+      "Severe data brokerage, surveillance tracking, or major privacy fines",
+      "Heavy behavioral profiling and broad third-party ad sharing",
+      "Mixed privacy controls with default tracking",
+      "Strong privacy defaults with limited data collection",
+      "Minimal collection, no behavioral ads, no data sale",
+    ],
   },
   {
     key: "aiTrainingTransparency",
     instructions:
       "Score transparency and opt-out fairness for AI model training on user content from 0 (opaque forced opt-in) to 4 (explicit opt-in or no training).",
+    criteria: [
+      "Opaque forced AI training on user content with no opt-out",
+      "Default AI training with buried regional objection forms",
+      "Default AI training with a manual settings opt-out toggle",
+      "Clear opt-in disclosure and straightforward consent controls",
+      "No private-profile AI training or strictly explicit opt-in",
+    ],
   },
   {
     key: "darkPatternResistance",
     instructions:
       "Score freedom from dark patterns (fake urgency, confirmshaming, roach-motel cancellation, hidden renewals) from 0 (pervasive) to 4 (clean).",
+    criteria: [
+      "Pervasive gamified traps, fake timers, confirmshaming, or cancel mazes",
+      "Frequent manipulative upsells, buried opt-outs, or disguised ads",
+      "Occasional retention friction or default-on nudges",
+      "Mostly clean UI with minor promotional prompts",
+      "Clean, transparent interface with zero dark patterns",
+    ],
   },
   {
     key: "algorithmicWellbeing",
     instructions:
       "Score mental-health and youth safety protections against addictive/outrage engagement feeds from 0 (engagement-maximizing) to 4 (user-controlled/chronological).",
+    criteria: [
+      "Aggressive engagement-maximizing infinite autoplay with documented youth harm",
+      "Engagement-ranked feed that resets chronological views and amplifies outrage",
+      "Mixed algorithmic ranking with partial wellbeing controls",
+      "User-controlled feeds with transparent moderation tools",
+      "Chronological or non-addictive reference design with zero outrage loops",
+    ],
   },
   {
     key: "userControlAndExit",
     instructions:
       "Score ease of data export, consent withdrawal, and account deletion from 0 (obstructed) to 4 (one-click self-serve).",
+    criteria: [
+      "Obstructed deletion or impossible exit without support tickets",
+      "Buried multi-step deletion with long lock-in delays",
+      "Self-serve deletion and export behind several settings layers",
+      "Clear self-serve data export and straightforward account deletion",
+      "No account required or instant one-click export and portable exit",
+    ],
   },
 ] as const;
 
@@ -107,6 +160,14 @@ const BINARY_CHECKS = [
   {
     key: "minor_body_image_risk",
     instructions: "Do public incidents or policies indicate elevated mental-health or body-image exposure risks for young users?",
+  },
+  {
+    key: "known_for_scams_or_fraud",
+    instructions: "Do user reviews, consumer complaints, or reports indicate the platform is widely known for scams, fake ads, or fraud?",
+  },
+  {
+    key: "pervasive_ui_dark_patterns",
+    instructions: "Does the platform rely heavily on UI dark patterns such as buried opt-outs, fake urgency, roach-motel cancellation, or compulsive autoplay loops?",
   },
 ] as const;
 
@@ -140,6 +201,21 @@ export async function runGeminiDecisionAudit(
   const fetchFn = opts.fetchImpl ?? fetch;
   const model = opts.decisionModel ?? process.env.GEMINI_DECISION_MODEL ?? "gemini-decision-1";
 
+  const questions: Record<string, Record<string, unknown>> = {};
+  for (const q of PILLAR_QUESTIONS) {
+    questions[q.key] = {
+      type: "score",
+      instructions: q.instructions,
+      criteria: [...q.criteria],
+    };
+  }
+  for (const q of BINARY_CHECKS) {
+    questions[q.key] = {
+      type: "noul",
+      instructions: q.instructions,
+    };
+  }
+
   const payload = {
     model,
     input: [
@@ -148,19 +224,7 @@ export async function runGeminiDecisionAudit(
         text: `PLATFORM DOMAIN: ${domain}\n\nEVIDENCE CORPUS:\n${corpusMarkdown.slice(0, 80_000)}`,
       },
     ],
-    decisions: [
-      ...PILLAR_QUESTIONS.map((q) => ({
-        key: q.key,
-        type: "score",
-        levels: 5,
-        instructions: q.instructions,
-      })),
-      ...BINARY_CHECKS.map((q) => ({
-        key: q.key,
-        type: "noul",
-        instructions: q.instructions,
-      })),
-    ],
+    questions,
   };
 
   // Send GEMINI_API_KEY via header (never `?key=` in the URL) so proxy/HTTP logs cannot leak it,
@@ -178,8 +242,16 @@ export async function runGeminiDecisionAudit(
   if (!res.ok) {
     throw new Error(`Gemini Decisions API failed with HTTP ${res.status}`);
   }
-  const data = (await res.json()) as { results?: Array<Record<string, unknown>> };
+  const data = (await res.json()) as {
+    answers?: Record<string, Record<string, unknown>>;
+    results?: Array<Record<string, unknown>>;
+  };
   const byKey = new Map<string, Record<string, unknown>>();
+  if (data.answers && typeof data.answers === "object") {
+    for (const [k, v] of Object.entries(data.answers)) {
+      if (v && typeof v === "object") byKey.set(k, v);
+    }
+  }
   for (const item of data.results ?? []) {
     if (typeof item.key === "string") byKey.set(item.key, item);
   }
@@ -187,11 +259,11 @@ export async function runGeminiDecisionAudit(
   const readPillarScore = (key: string): number => {
     const entry = byKey.get(key);
     if (!entry) return 50;
-    if (typeof entry.expected_score === "number") {
-      return Math.max(0, Math.min(100, Math.round((entry.expected_score / 4) * 100)));
-    }
     if (typeof entry.score === "number") {
       return Math.max(0, Math.min(100, Math.round((entry.score / 4) * 100)));
+    }
+    if (typeof entry.expected_score === "number") {
+      return Math.max(0, Math.min(100, Math.round((entry.expected_score / 4) * 100)));
     }
     return 50;
   };
@@ -207,8 +279,13 @@ export async function runGeminiDecisionAudit(
   const decisionChecks: Record<string, number> = {};
   for (const chk of BINARY_CHECKS) {
     const entry = byKey.get(chk.key);
-    const prob = typeof entry?.probability === "number" ? entry.probability : 0.5;
-    decisionChecks[chk.key] = Math.round(Math.max(0.01, Math.min(0.99, prob)) * 100) / 100;
+    const rawProb =
+      typeof entry?.noul === "number"
+        ? entry.noul
+        : typeof entry?.probability === "number"
+          ? entry.probability
+          : 0.5;
+    decisionChecks[chk.key] = Math.round(Math.max(0.01, Math.min(0.99, rawProb)) * 100) / 100;
   }
 
   const avg =
@@ -229,7 +306,7 @@ export async function runGeminiDecisionAudit(
 const CITATIONS_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["quotes", "visualFindings"],
+  required: ["quotes", "visualFindings", "darkPatterns", "scamIntel", "recommendedDefense"],
   properties: {
     quotes: {
       type: "array",
@@ -259,6 +336,53 @@ const CITATIONS_JSON_SCHEMA = {
       type: "array",
       items: { type: "string" },
     },
+    darkPatterns: {
+      type: "array",
+      maxItems: 5,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "category", "severity", "howItWorks"],
+        properties: {
+          name: { type: "string" },
+          category: {
+            type: "string",
+            enum: ["retention", "consent", "monetization", "cancellation", "attention"],
+          },
+          severity: { type: "string", enum: ["low", "medium", "high"] },
+          howItWorks: { type: "string" },
+        },
+      },
+    },
+    scamIntel: {
+      type: "object",
+      additionalProperties: false,
+      required: ["riskLevel", "reviewSummary", "commonScamVectors", "citedSignals"],
+      properties: {
+        riskLevel: { type: "string", enum: ["low", "moderate", "high", "critical"] },
+        reviewSummary: { type: "string" },
+        commonScamVectors: {
+          type: "array",
+          maxItems: 4,
+          items: { type: "string" },
+        },
+        citedSignals: {
+          type: "array",
+          maxItems: 3,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["source", "summary", "sourceUrl"],
+            properties: {
+              source: { type: "string" },
+              summary: { type: "string" },
+              sourceUrl: { type: "string" },
+            },
+          },
+        },
+      },
+    },
+    recommendedDefense: { type: "string" },
   },
 };
 
@@ -280,9 +404,12 @@ export async function runGeminiPolicyCitations(
     {
       type: "text",
       text:
-        `Extract up to 5 concise verbatim or tightly grounded policy receipts for ${domain} ` +
-        `from the evidence below. Do not invent quotes or URLs not present in the corpus. ` +
-        `If an optional UI screenshot is attached, also list concrete visual dark patterns in visualFindings.\n\n` +
+        `Analyze ${domain} from the legal policy, regulatory news, and user-review evidence below. ` +
+        `Extract (1) up to 5 grounded policy quotes with exact URLs from the corpus, ` +
+        `(2) up to 4 recurring platform-level dark patterns (retention/consent/monetization/cancellation/attention), ` +
+        `(3) scamIntel summarizing whether user reviews report scams/fake ads and the most common scam vectors with grounded https:// URLs, and ` +
+        `(4) a 1-sentence recommendedDefense tip for a Sift user. Do not invent quotes or URLs. ` +
+        `If a UI screenshot is attached, also list concrete visual dark patterns in visualFindings.\n\n` +
         corpusMarkdown.slice(0, 70_000),
     },
   ];
@@ -325,19 +452,26 @@ export async function runGeminiPolicyCitations(
   const data = (await res.json()) as {
     output_text?: string;
     outputs?: Array<{ type?: string; text?: string }>;
+    steps?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }>;
   };
+
+  const stepOutputText = (data.steps ?? [])
+    .filter((s) => s.type === "model_output" && Array.isArray(s.content))
+    .flatMap((s) => s.content ?? [])
+    .find((c) => typeof c.text === "string")?.text;
 
   const rawText =
     data.output_text ??
     (data.outputs ?? []).find((o) => typeof o.text === "string")?.text ??
-    '{"quotes":[],"visualFindings":[]}';
+    stepOutputText ??
+    '{"quotes":[],"visualFindings":[],"darkPatterns":[]}';
 
   let parsed: Partial<GeminiCitationsResult> = {};
   try {
     const cleaned = rawText.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
     parsed = JSON.parse(cleaned) as Partial<GeminiCitationsResult>;
   } catch {
-    return { quotes: [], visualFindings: [] };
+    return { quotes: [], visualFindings: [], darkPatterns: [] };
   }
 
   // Validate every model-emitted citation URL is `https://` so LLM output can never inject
@@ -356,5 +490,60 @@ export async function runGeminiPolicyCitations(
   const visualFindings = Array.isArray(parsed.visualFindings)
     ? parsed.visualFindings.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
     : [];
-  return { quotes, visualFindings };
+  const darkPatterns: PlatformDarkPattern[] = Array.isArray(parsed.darkPatterns)
+    ? parsed.darkPatterns.filter(
+        (dp): dp is PlatformDarkPattern =>
+          Boolean(dp && typeof dp === "object") &&
+          typeof dp.name === "string" &&
+          dp.name.trim().length > 0 &&
+          VALID_DARK_PATTERN_CATEGORIES.has(dp.category) &&
+          VALID_SEVERITIES.has(dp.severity) &&
+          typeof dp.howItWorks === "string" &&
+          dp.howItWorks.trim().length > 0
+      )
+    : [];
+
+  let scamIntel: PlatformScamIntel | undefined;
+  const rawScam = parsed.scamIntel;
+  if (
+    rawScam &&
+    typeof rawScam === "object" &&
+    VALID_SCAM_RISKS.has(rawScam.riskLevel) &&
+    typeof rawScam.reviewSummary === "string" &&
+    rawScam.reviewSummary.trim().length > 0
+  ) {
+    const commonScamVectors = Array.isArray(rawScam.commonScamVectors)
+      ? rawScam.commonScamVectors.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+      : [];
+    const citedSignals = Array.isArray(rawScam.citedSignals)
+      ? rawScam.citedSignals.filter(
+          (s): s is PlatformScamIntel["citedSignals"][number] =>
+            Boolean(s && typeof s === "object") &&
+            typeof s.source === "string" &&
+            s.source.trim().length > 0 &&
+            typeof s.summary === "string" &&
+            s.summary.trim().length > 0 &&
+            isSafeHttpsUrl(s.sourceUrl)
+        )
+      : [];
+    scamIntel = {
+      riskLevel: rawScam.riskLevel,
+      reviewSummary: rawScam.reviewSummary.trim(),
+      commonScamVectors,
+      citedSignals,
+    };
+  }
+
+  const recommendedDefense =
+    typeof parsed.recommendedDefense === "string" && parsed.recommendedDefense.trim().length > 0
+      ? parsed.recommendedDefense.trim()
+      : undefined;
+
+  return {
+    quotes,
+    visualFindings,
+    darkPatterns,
+    ...(scamIntel ? { scamIntel } : {}),
+    ...(recommendedDefense ? { recommendedDefense } : {}),
+  };
 }

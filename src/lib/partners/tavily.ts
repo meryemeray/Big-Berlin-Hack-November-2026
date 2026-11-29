@@ -1,8 +1,9 @@
 /**
- * Tavily 3-Stage Forensic Policy & Dark-Pattern Discovery Client
+ * Tavily 4-Stage Forensic Policy, Dark-Pattern & Review Intel Discovery Client
  *   Stage 1: map()    -> discover buried ToS, Privacy, AI training & deletion URLs
  *   Stage 2: extract() -> batched clean Markdown extraction (also shields backend from SSRF)
  *   Stage 3: search() -> news search for GDPR fines, FTC actions, & dark-pattern incidents
+ *   Stage 4: search() -> crowd-sourced review & scam-reputation intel (Trustpilot, Reddit, BBB)
  */
 
 import { validatePublicDomain } from "../../../shared/security.ts";
@@ -12,11 +13,13 @@ export interface TavilyEvidenceBundle {
   mappedUrls: string[];
   extractedDocs: Array<{ url: string; content: string }>;
   newsIncidents: Array<{ title: string; url: string; content: string }>;
+  reviewSignals: Array<{ title: string; url: string; content: string }>;
   combinedMarkdown: string;
   stats: {
     mappedUrls: number;
     extractedDocs: number;
     newsIncidents: number;
+    reviewSignals: number;
   };
 }
 
@@ -116,8 +119,8 @@ export async function runTavilyForensicPipeline(
 
   const targetUrls = pickTopLegalUrls(mappedUrls, domain, 5);
 
-  // Stage 2 & 3 in parallel: Batched Extract + Regulatory/Dark-Pattern News Search
-  const [extractRes, newsRes] = await Promise.all([
+  // Stage 2, 3 & 4 in parallel: Batched Extract + Regulatory News + Crowd-Sourced Scam/Review Intel
+  const [extractRes, newsRes, reviewRes] = await Promise.all([
     postJson("/extract", {
       urls: targetUrls,
       extract_depth: "basic",
@@ -128,6 +131,12 @@ export async function runTavilyForensicPipeline(
       query: `${domain} dark patterns OR GDPR fine OR privacy lawsuit OR FTC`,
       topic: "news",
       search_depth: "advanced",
+      max_results: 5,
+    }),
+    postJson("/search", {
+      query: `${domain} scam OR fraud OR "fake ads" OR "hard to cancel" OR "dark patterns" trustpilot OR reddit OR reviews`,
+      topic: "general",
+      search_depth: "basic",
       max_results: 5,
     }),
   ]);
@@ -153,12 +162,26 @@ export async function runTavilyForensicPipeline(
         .filter((n) => n.title && n.url)
     : [];
 
+  const reviewSignals = Array.isArray(reviewRes.results)
+    ? reviewRes.results
+        .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === "object"))
+        .map((r) => ({
+          title: String(r.title ?? ""),
+          url: String(r.url ?? ""),
+          content: String(r.content ?? "").trim(),
+        }))
+        .filter((n) => n.title && n.url)
+    : [];
+
   const sections: string[] = [];
   for (const doc of extractedDocs) {
     sections.push(`### POLICY SOURCE: ${doc.url}\n${doc.content}`);
   }
   for (const news of newsIncidents) {
     sections.push(`### NEWS INCIDENT: ${news.title} (${news.url})\n${news.content}`);
+  }
+  for (const rev of reviewSignals) {
+    sections.push(`### USER REVIEW / SCAM INTEL: ${rev.title} (${rev.url})\n${rev.content}`);
   }
   const combinedMarkdown = sections.join("\n\n").slice(0, maxChars);
 
@@ -167,11 +190,13 @@ export async function runTavilyForensicPipeline(
     mappedUrls,
     extractedDocs,
     newsIncidents,
+    reviewSignals,
     combinedMarkdown,
     stats: {
       mappedUrls: mappedUrls.length,
       extractedDocs: extractedDocs.length,
       newsIncidents: newsIncidents.length,
+      reviewSignals: reviewSignals.length,
     },
   };
 }

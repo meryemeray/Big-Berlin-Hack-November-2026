@@ -305,6 +305,316 @@ h1 {
   color: var(--ng-muted);
 }
 
+/* ---- Expandable Top Platform Nutrition Facts ---- */
+
+.nf-drawer {
+  border-radius: var(--ng-radius-md);
+  border: 1px solid var(--ng-border);
+  background: var(--ng-surface);
+  overflow: hidden;
+  transition: border-color 180ms ease;
+}
+
+.nf-drawer[hidden] {
+  display: none;
+}
+
+.nf-drawer[open] {
+  border: 1.5px solid var(--ng-text);
+}
+
+.nf-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 11px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.nf-summary::-webkit-details-marker {
+  display: none;
+}
+
+.nf-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nf-summary-left {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.nf-summary-title {
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+.nf-summary-gap {
+  font-size: 10.5px;
+  color: var(--ng-muted);
+}
+
+.nf-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--ng-track);
+  flex: none;
+}
+
+.nf-grade-cell {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  opacity: 0.32;
+}
+
+.nf-grade-cell[data-active='true'] {
+  opacity: 1;
+  transform: scale(1.08);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+.nf-grade-cell[data-grade='A'] {
+  background: #038141;
+}
+
+.nf-grade-cell[data-grade='B'] {
+  background: #85bb2f;
+  color: #111;
+}
+
+.nf-grade-cell[data-grade='C'] {
+  background: #fecb02;
+  color: #111;
+}
+
+.nf-grade-cell[data-grade='D'] {
+  background: #ee8100;
+}
+
+.nf-grade-cell[data-grade='E'] {
+  background: #e63e11;
+}
+
+.nf-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.nf-risk-tag {
+  padding: 2px 7px;
+  border-radius: var(--ng-radius-pill);
+  background: var(--ng-chip-bg);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ng-text-soft);
+}
+
+.nf-risk-tag[data-risk='critical'],
+.nf-risk-tag[data-risk='high'] {
+  color: var(--ng-health-poor);
+}
+
+.nf-risk-tag[data-risk='moderate'] {
+  color: var(--ng-health-fair);
+}
+
+.nf-risk-tag[data-risk='low'] {
+  color: var(--ng-health-good);
+}
+
+.nf-toggle-hint {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ng-muted);
+}
+
+.nf-drawer[open] .nf-when-closed {
+  display: none;
+}
+
+.nf-drawer:not([open]) .nf-when-open {
+  display: none;
+}
+
+.nf-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 11px 11px;
+  border-top: 3px solid var(--ng-text);
+}
+
+.nf-card-eyebrow {
+  font-size: 9px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ng-muted);
+}
+
+.nf-meters {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--ng-text);
+}
+
+.nf-meter-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nf-meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.nf-meter-label {
+  font-weight: 600;
+}
+
+.nf-meter-val {
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.nf-meter-val[data-level='high'] {
+  color: var(--ng-health-poor);
+}
+
+.nf-meter-val[data-level='mid'] {
+  color: var(--ng-health-fair);
+}
+
+.nf-meter-val[data-level='low'] {
+  color: var(--ng-health-good);
+}
+
+.nf-track {
+  height: 5px;
+  border-radius: var(--ng-radius-pill);
+  background: var(--ng-track);
+  overflow: hidden;
+}
+
+.nf-fill {
+  height: 100%;
+  border-radius: inherit;
+}
+
+.nf-fill[data-level='high'] {
+  background: var(--ng-health-poor);
+}
+
+.nf-fill[data-level='mid'] {
+  background: var(--ng-health-fair);
+}
+
+.nf-fill[data-level='low'] {
+  background: var(--ng-health-good);
+}
+
+.nf-facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--ng-border);
+}
+
+.nf-fact-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+}
+
+.nf-fact-row dt {
+  color: var(--ng-muted);
+}
+
+.nf-fact-row dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.nf-allergens,
+.nf-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nf-subheading {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ng-muted);
+}
+
+.nf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.nf-chip {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--ng-border);
+  background: var(--ng-chip-bg);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ng-text);
+}
+
+.nf-copy {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ng-text-soft);
+}
+
+.nf-list {
+  margin: 2px 0 0;
+  padding-left: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+  line-height: 1.36;
+  color: var(--ng-text);
+}
+
 footer {
   padding-top: 2px;
   font-size: 11px;
