@@ -54,7 +54,6 @@ export function createTopbar(onToggleTheme: () => void): TopbarController {
         h('a', { class: 'nav-link', href: '#how-it-works' }, 'How it works'),
         h('a', { class: 'nav-link', href: '#playground' }, 'Live demo'),
         h('a', { class: 'nav-link', href: '#benchmarks' }, 'Benchmarks'),
-        h('a', { class: 'nav-link', href: '#macro-index' }, 'Platform Index'),
         h('a', { class: 'nav-link', href: '#download' }, 'Download'),
       ),
       h(

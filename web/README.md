@@ -1,6 +1,6 @@
 # Sift Web — Landing Page & Download Portal
 
-Static, zero-runtime-dependency landing site, interactive Digital Diet playground, verified SLM benchmark viewer, Macro Platform Index preview, and cross-platform download portal (macOS, Windows, Linux + Chrome/Firefox extension + 219 MB GGUF).
+Static, zero-runtime-dependency landing site, interactive Digital Diet playground, verified SLM benchmark viewer, and cross-platform download portal (macOS, Windows, Linux + Chrome/Firefox extension + 219 MB GGUF).
 
 ## Deploy on Vercel (10 seconds)
 
