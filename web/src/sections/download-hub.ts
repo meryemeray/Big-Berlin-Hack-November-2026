@@ -16,46 +16,56 @@ const OS_META: Record<
     noteTitle: string;
     noteBody: string;
     noteCommand: string;
+    runCommand: string;
     buildCommand: string;
     pullCommand: string;
+    bridgeCommand: string;
   }
 > = {
   macos: {
     label: 'macOS',
     icon: 'apple',
     requirements: 'macOS 13 Ventura or later · Apple Silicon & Intel',
-    noteTitle: 'First-time macOS install note (unsigned hackathon preview)',
+    noteTitle: 'macOS setup & Gatekeeper note (run in 1 command)',
     noteBody:
-      'Unsigned builds trigger Gatekeeper on first open. Right-click Sift.app → Open, or clear quarantine once in Terminal:',
+      'Until a signed .dmg is attached for macOS, launch the Sift Desktop App directly from the repo (or run npm run dist:mac to build your own .dmg). For unsigned .app bundles, clear quarantine once with xattr:',
     noteCommand: 'xattr -cr /Applications/Sift.app',
+    runCommand:
+      'git clone https://github.com/meryemeray/Big-Berlin-Hack-November-2026.git && cd Big-Berlin-Hack-November-2026/desktop-app && npm install && npm run dev',
     buildCommand: 'cd desktop-app && npm install && npm run dist:mac',
     pullCommand: './scripts/pull-model.sh',
+    bridgeCommand: 'ENABLE_OCR=1 python3 ml/experiments/nutriscore-v2/serve_local.py',
   },
   windows: {
     label: 'Windows',
     icon: 'windows',
-    requirements: 'Windows 10 / 11 (64-bit) · NSIS installer',
+    requirements: 'Windows 10 / 11 (64-bit) · Direct NSIS .exe installer',
     noteTitle: 'First-time Windows install note (SmartScreen preview)',
     noteBody:
-      'Because this open-source preview is unsigned, Windows SmartScreen may ask before running. Click "More info" → "Run anyway", or build locally from source:',
-    noteCommand: 'cd desktop-app && npm install && npm run dist:win',
-    buildCommand: 'cd desktop-app && npm install && npm run dist:win',
+      'Because this open-source hackathon build is unsigned, Windows SmartScreen may prompt on first launch: click "More info" → "Run anyway". You can also run from source:',
+    noteCommand: 'cd desktop-app; npm install; npm run dev',
+    runCommand: 'cd desktop-app; npm install; npm run dev',
+    buildCommand: 'cd desktop-app; npm install; npm run dist:win',
     pullCommand: 'powershell -ExecutionPolicy Bypass -File scripts/pull-model.ps1',
+    bridgeCommand: '$env:ENABLE_OCR="1"; python ml/experiments/nutriscore-v2/serve_local.py',
   },
   linux: {
     label: 'Linux',
     icon: 'linux',
-    requirements: 'Ubuntu, Debian, Fedora, Arch · AppImage & .deb',
-    noteTitle: 'Linux AppImage & Debian quick install',
+    requirements: 'Ubuntu, Debian, Fedora, Arch · AppImage / source',
+    noteTitle: 'Linux quick setup (run in 1 command)',
     noteBody:
-      'Make the AppImage executable once and run it—no root required. On Ubuntu/Debian you can also install the .deb package directly:',
+      'Until an .AppImage is attached from a Linux runner, launch Sift Desktop directly from the repo (or package your own AppImage/.deb with npm run dist:linux):',
     noteCommand: 'chmod +x Sift-*.AppImage && ./Sift-*.AppImage',
+    runCommand:
+      'git clone https://github.com/meryemeray/Big-Berlin-Hack-November-2026.git && cd Big-Berlin-Hack-November-2026/desktop-app && npm install && npm run dev',
     buildCommand: 'cd desktop-app && npm install && npm run dist:linux',
     pullCommand: './scripts/pull-model.sh',
+    bridgeCommand: 'ENABLE_OCR=1 python3 ml/experiments/nutriscore-v2/serve_local.py',
   },
 };
 
-function createCopySnippet(command: string): HTMLElement {
+function createCopySnippet(command: string, label?: string): HTMLElement {
   const btnLabel = h('span', {}, 'Copy');
   const copyBtn = h('button', { type: 'button', class: 'copy-btn' }, icon('copy'), btnLabel);
   copyBtn.addEventListener('click', () => {
@@ -67,7 +77,9 @@ function createCopySnippet(command: string): HTMLElement {
     });
   });
 
-  return h('div', { class: 'code-copy' }, h('code', {}, command), copyBtn);
+  const bar = h('div', { class: 'code-copy' }, h('code', {}, command), copyBtn);
+  if (!label) return bar;
+  return h('div', { class: 'snippet-group' }, h('span', { class: 'snippet-label' }, label), bar);
 }
 
 function createArtifactRow(artifact: ResolvedArtifact, fallbackOsLabel: string): HTMLElement {
@@ -75,8 +87,8 @@ function createArtifactRow(artifact: ResolvedArtifact, fallbackOsLabel: string):
   const buttonText = artifact.live
     ? `Download ${artifact.format}`
     : isSourceTree
-      ? `Extension source (${artifact.format})`
-      : `Releases (${artifact.format})`;
+      ? 'View Source & Setup'
+      : `Build Guide (${artifact.format})`;
 
   return h(
     'div',
@@ -89,8 +101,8 @@ function createArtifactRow(artifact: ResolvedArtifact, fallbackOsLabel: string):
         { class: 'artifact-name' },
         artifact.label,
         artifact.live
-          ? h('span', { class: 'badge-soft badge-live' }, artifact.sizeLabel)
-          : h('span', { class: 'badge-soft' }, artifact.format),
+          ? h('span', { class: 'badge-soft badge-live' }, `Latest · ${artifact.sizeLabel}`)
+          : h('span', { class: 'badge-soft' }, artifact.sizeLabel),
       ),
       h(
         'div',
@@ -101,7 +113,7 @@ function createArtifactRow(artifact: ResolvedArtifact, fallbackOsLabel: string):
     h(
       'a',
       {
-        class: `btn btn-sm${artifact.recommended ? ' btn-primary' : ''}`,
+        class: `btn btn-sm${artifact.recommended && artifact.live ? ' btn-primary' : ''}`,
         href: artifact.url,
         target: '_blank',
         rel: 'noopener noreferrer',
@@ -148,10 +160,68 @@ export function createDownloadHub(
     return { os, btn };
   });
 
+  const versionStripSlot = h('div', {});
   const detectedBadge = h('span', { class: 'detected-pill' }, icon('check'), 'Detected for this device');
   const osReqText = h('p', { class: 'panel-sub' }, '');
   const desktopArtifactsSlot = h('div', { class: 'artifact-list' });
   const desktopNoteSlot = h('div', {});
+
+  function renderVersionStrip(): void {
+    versionStripSlot.replaceChildren(
+      h(
+        'div',
+        { class: 'card release-version-strip', 'data-glass': true },
+        h(
+          'div',
+          { class: 'release-version-pills' },
+          h(
+            'a',
+            {
+              class: 'micro-pill',
+              href: catalog.appReleaseUrl,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+            },
+            h('span', { class: 'eyebrow-dot', 'aria-hidden': 'true' }),
+            'Latest App & Extension: ',
+            h('strong', { class: 'mono' }, catalog.appVersion),
+          ),
+          h(
+            'a',
+            {
+              class: 'micro-pill',
+              href: catalog.modelReleaseUrl,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+            },
+            'Default Model: ',
+            h('strong', { class: 'mono' }, `${catalog.modelVersion} (${catalog.modelSizeLabel})`),
+          ),
+          h(
+            'a',
+            {
+              class: 'micro-pill',
+              href: catalog.proModelUrl,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+            },
+            'Optional Pro Tier: ',
+            h('strong', { class: 'mono' }, `${catalog.proModelVersion} (${catalog.proModelSizeLabel})`),
+          ),
+        ),
+        h(
+          'a',
+          {
+            class: 'ext-source-link',
+            href: GITHUB_RELEASES_URL,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+          },
+          'Browse all GitHub Releases →',
+        ),
+      ),
+    );
+  }
 
   function renderDesktopCard(): void {
     const meta = OS_META[selectedOs];
@@ -169,19 +239,20 @@ export function createDownloadHub(
 
     const details = h(
       'details',
-      { class: 'install-note' },
+      { class: 'install-note', open: !hasLiveBinary },
       h('summary', {}, meta.noteTitle, icon('chevronDown')),
       h(
         'div',
         { class: 'install-note-body' },
         h('p', { class: 'install-note-copy' }, meta.noteBody),
-        createCopySnippet(meta.noteCommand),
+        !hasLiveBinary
+          ? createCopySnippet(meta.runCommand, `Launch Sift Desktop on ${meta.label}:`)
+          : createCopySnippet(meta.noteCommand, 'Or run from source:'),
         !hasLiveBinary
           ? h(
               'div',
               { class: 'install-build-block' },
-              h('span', {}, `Or package your own ${meta.label} installer locally:`),
-              createCopySnippet(meta.buildCommand),
+              createCopySnippet(meta.buildCommand, `Package your own ${meta.label} installer:`),
             )
           : false,
       ),
@@ -232,13 +303,13 @@ export function createDownloadHub(
     const steps =
       selectedBrowser === 'chrome'
         ? [
-            'Download & unzip the MV3 extension bundle (or run npm run build in browser-extension/).',
-            'Open chrome://extensions and switch on Developer mode in the top-right corner.',
-            'Click Load unpacked and select dist/chrome-mv3 — it connects automatically to your local app on 127.0.0.1:8787.',
+            'Click Download MV3 .zip above and unzip the folder (or run npm run build in browser-extension/).',
+            'Open chrome://extensions and switch Developer mode ON in the top-right corner.',
+            'Click Load unpacked and select the unzipped folder — Sift connects automatically to 127.0.0.1:8787.',
           ]
         : [
-            'Build the Firefox target with npm run build:firefox inside browser-extension/ (or use a signed .xpi release).',
-            'Open about:debugging#/runtime/this-firefox and click Load Temporary Add-on (or drag-and-drop a signed .xpi).',
+            'Click Download .zip above and unzip it (or run npm run build:firefox in browser-extension/).',
+            'Open about:debugging#/runtime/this-firefox and click Load Temporary Add-on, then pick manifest.json.',
             'Open Instagram or LinkedIn — your desktop Digital Diet rules sync automatically over localhost.',
           ];
 
@@ -258,7 +329,7 @@ export function createDownloadHub(
     );
   }
 
-  // ---- Step 3: 219 MB Local Model Banner ----------------------------------
+  // ---- Step 3: 219 MB Local Model + Local Bridge Banner -------------------
   const modelBannerSlot = h('div', {});
 
   function renderModelBanner(): void {
@@ -274,19 +345,20 @@ export function createDownloadHub(
             'div',
             { class: 'download-step-tag' },
             h('span', { class: 'eyebrow-dot', 'aria-hidden': 'true' }),
-            `Step 3 · Fine-Tuned Model (${catalog.modelSizeLabel} · Live on GitHub Releases)`,
+            `Step 3 · Local AI Model (${catalog.modelVersion} · ${catalog.modelSizeLabel}) & Offline Bridge`,
           ),
           h(
             'h3',
             { class: 'step-title' },
-            'Distil Labs LFM2.5-350M v7 downloads once inside the app',
+            'Pull the v0.7 GGUF once & start the 127.0.0.1:8787 bridge',
           ),
           h(
             'p',
             { class: 'step-desc' },
-            'To keep desktop installers lightweight, Sift downloads the 219 MB Q4_K_M GGUF once into your local user folder (SHA-256 verified against GitHub Releases only) and pairs with the local bridge on 127.0.0.1:8787 to run completely offline.',
+            'Install Ollama (ollama.com), then run the two commands below (or click 1-Click Download inside the Sift Desktop App). Once the bridge is up, both the Chrome/Firefox extension and http://127.0.0.1:8787/demo-feed run 100% offline — even with Wi-Fi switched off.',
           ),
-          createCopySnippet(meta.pullCommand),
+          createCopySnippet(meta.pullCommand, `1. Pull & register ${catalog.modelVersion} (${catalog.modelSizeLabel}, SHA-256 verified):`),
+          createCopySnippet(meta.bridgeCommand, '2. Start local AI + RapidOCR bridge (127.0.0.1:8787):'),
         ),
         h(
           'div',
@@ -300,27 +372,62 @@ export function createDownloadHub(
               rel: 'noopener noreferrer',
             },
             icon('download'),
-            `Download GGUF (${catalog.modelSizeLabel})`,
+            `Default v0.7 (${catalog.modelSizeLabel})`,
           ),
           h(
             'a',
             {
               class: 'btn',
-              href: GITHUB_RELEASES_URL,
+              href: catalog.proModelUrl,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+            },
+            icon('download'),
+            `Pro 1.2B v0.7 (${catalog.proModelSizeLabel})`,
+          ),
+          h(
+            'a',
+            {
+              class: 'btn',
+              href: catalog.appReleaseUrl,
               target: '_blank',
               rel: 'noopener noreferrer',
             },
             icon('external'),
-            'All Releases',
+            `Release Notes (${catalog.appVersion})`,
           ),
         ),
       ),
     );
   }
 
+  renderVersionStrip();
   renderDesktopCard();
   renderExtensionCard();
   renderModelBanner();
+
+  const quickstartSteps = [
+    {
+      num: '1',
+      title: 'Pull model & start bridge',
+      desc: 'Run pull-model + serve_local.py so 127.0.0.1:8787 scores posts offline.',
+    },
+    {
+      num: '2',
+      title: 'Load the browser extension',
+      desc: 'Unzip the MV3 .zip and load it in chrome://extensions or Firefox.',
+    },
+    {
+      num: '3',
+      title: 'Tune filters in Sift Desktop',
+      desc: 'Pick presets, Nutri-Score A–E floor, custom topics, or 2FA Privacy Lock.',
+    },
+    {
+      num: '4',
+      title: 'Scroll protected & offline',
+      desc: 'Open Instagram, LinkedIn, or 127.0.0.1:8787/demo-feed (works with Wi-Fi OFF).',
+    },
+  ];
 
   const el = h(
     'section',
@@ -336,12 +443,13 @@ export function createDownloadHub(
         h(
           'p',
           { class: 'section-lead' },
-          'Pair the lightweight desktop companion with the browser extension. Modern browsers intentionally block desktop installers from silently injecting extensions, so adding the extension takes one explicit click—and automatically pairs over 127.0.0.1.',
+          'Every Sift setup has three small pieces that stay 100% on your machine: the Desktop App for your Digital Diet & 2FA lock, the Chrome/Firefox Extension for your feed overlay, and the 219 MB v0.7 local model bridge on 127.0.0.1:8787.',
         ),
       ),
       h(
         'div',
         { class: 'download-hub' },
+        versionStripSlot,
         h(
           'div',
           { class: 'download-two-col' },
@@ -394,6 +502,23 @@ export function createDownloadHub(
           ),
         ),
         modelBannerSlot,
+        h(
+          'div',
+          { class: 'quickstart-strip' },
+          quickstartSteps.map((step) =>
+            h(
+              'div',
+              { class: 'quickstart-card' },
+              h('span', { class: 'ext-step-num' }, step.num),
+              h(
+                'div',
+                {},
+                h('div', { class: 'quickstart-title' }, step.title),
+                h('div', { class: 'quickstart-desc' }, step.desc),
+              ),
+            ),
+          ),
+        ),
         h(
           'div',
           { class: 'roadmap-strip' },
@@ -456,6 +581,7 @@ export function createDownloadHub(
     },
     updateCatalog: (next) => {
       catalog = next;
+      renderVersionStrip();
       renderDesktopCard();
       renderExtensionCard();
       renderModelBanner();

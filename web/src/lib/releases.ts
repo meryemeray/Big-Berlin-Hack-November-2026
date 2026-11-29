@@ -3,11 +3,22 @@ import type { PlatformOs } from './platform.ts';
 export const GITHUB_REPO = 'meryemeray/Big-Berlin-Hack-November-2026';
 export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO}`;
 export const GITHUB_RELEASES_URL = `${GITHUB_REPO_URL}/releases`;
-export const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=10`;
+export const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=15`;
+
+export const APP_RELEASE_TAG = 'v0.7.0-sift';
+export const APP_RELEASE_URL = `${GITHUB_REPO_URL}/releases/tag/${APP_RELEASE_TAG}`;
+export const WIN_INSTALLER_NAME = 'Sift-Setup-0.7.0-win-x64.exe';
+export const CHROME_EXTENSION_ZIP = 'sift-extension-0.7.0-chrome.zip';
+export const FIREFOX_EXTENSION_ZIP = 'sift-extension-0.7.0-firefox.zip';
 
 export const MODEL_RELEASE_TAG = 'v0.7-lfm25-350m';
+export const MODEL_RELEASE_URL = `${GITHUB_REPO_URL}/releases/tag/${MODEL_RELEASE_TAG}`;
 export const MODEL_GGUF_NAME = 'nutriguard-lfm25-350m-v7-q4_k_m.gguf';
 export const MODEL_GGUF_URL = `${GITHUB_REPO_URL}/releases/download/${MODEL_RELEASE_TAG}/${MODEL_GGUF_NAME}`;
+
+export const PRO_MODEL_RELEASE_TAG = 'v0.7-lfm25-12b';
+export const PRO_MODEL_GGUF_NAME = 'nutriguard-lfm25-12b-v7-q4_k_m.gguf';
+export const PRO_MODEL_GGUF_URL = `${GITHUB_REPO_URL}/releases/download/${PRO_MODEL_RELEASE_TAG}/${PRO_MODEL_GGUF_NAME}`;
 
 const ALLOWED_RELEASE_HOSTS = new Set([
   'github.com',
@@ -44,9 +55,14 @@ export interface ResolvedArtifact {
 
 export interface ReleaseCatalog {
   appVersion: string;
+  appReleaseUrl: string;
   modelVersion: string;
+  modelReleaseUrl: string;
   modelUrl: string;
   modelSizeLabel: string;
+  proModelVersion: string;
+  proModelUrl: string;
+  proModelSizeLabel: string;
   desktop: Record<PlatformOs, ResolvedArtifact[]>;
   extensionChrome: ResolvedArtifact;
   extensionFirefox: ResolvedArtifact;
@@ -85,30 +101,35 @@ export function formatBytes(bytes: number): string {
 
 export function createFallbackCatalog(): ReleaseCatalog {
   return {
-    appVersion: 'v0.1.0',
+    appVersion: APP_RELEASE_TAG,
+    appReleaseUrl: APP_RELEASE_URL,
     modelVersion: MODEL_RELEASE_TAG,
+    modelReleaseUrl: MODEL_RELEASE_URL,
     modelUrl: MODEL_GGUF_URL,
     modelSizeLabel: '219 MB',
+    proModelVersion: PRO_MODEL_RELEASE_TAG,
+    proModelUrl: PRO_MODEL_GGUF_URL,
+    proModelSizeLabel: '697 MB',
     source: 'fallback',
     desktop: {
       macos: [
         {
           id: 'mac-dmg',
           label: 'Sift for macOS',
-          subtitle: 'Disk image · macOS 13 Ventura or later (Apple Silicon / Intel)',
+          subtitle: 'Run locally in 2 commands · macOS 13 Ventura+ (Apple Silicon / Intel)',
           format: '.dmg',
-          url: GITHUB_RELEASES_URL,
-          sizeLabel: 'Build via dist:mac',
+          url: `${GITHUB_REPO_URL}/tree/main/desktop-app`,
+          sizeLabel: 'Run from source',
           live: false,
           recommended: true,
         },
         {
           id: 'mac-zip',
           label: 'macOS Portable Archive',
-          subtitle: 'Drag straight into /Applications',
+          subtitle: 'Build locally via npm run dist:mac inside desktop-app/',
           format: '.zip',
-          url: GITHUB_RELEASES_URL,
-          sizeLabel: 'GitHub Releases',
+          url: APP_RELEASE_URL,
+          sizeLabel: 'Build locally',
           live: false,
         },
       ],
@@ -118,9 +139,9 @@ export function createFallbackCatalog(): ReleaseCatalog {
           label: 'Sift Setup for Windows',
           subtitle: 'Windows 10 & 11 (64-bit) · NSIS installer',
           format: '.exe',
-          url: GITHUB_RELEASES_URL,
-          sizeLabel: 'Build via dist:win',
-          live: false,
+          url: `${GITHUB_REPO_URL}/releases/download/${APP_RELEASE_TAG}/${WIN_INSTALLER_NAME}`,
+          sizeLabel: 'Direct download',
+          live: true,
           recommended: true,
         },
       ],
@@ -128,20 +149,20 @@ export function createFallbackCatalog(): ReleaseCatalog {
         {
           id: 'linux-appimage',
           label: 'Sift Universal AppImage',
-          subtitle: 'Ubuntu, Fedora, Arch & derivatives · no install needed',
+          subtitle: 'Run locally in 2 commands · Ubuntu, Debian, Fedora, Arch',
           format: '.AppImage',
-          url: GITHUB_RELEASES_URL,
-          sizeLabel: 'Build via dist:linux',
+          url: `${GITHUB_REPO_URL}/tree/main/desktop-app`,
+          sizeLabel: 'Run from source',
           live: false,
           recommended: true,
         },
         {
           id: 'linux-deb',
           label: 'Debian / Ubuntu Package',
-          subtitle: 'Installs cleanly via apt or dpkg',
+          subtitle: 'Build locally via npm run dist:linux inside desktop-app/',
           format: '.deb',
-          url: GITHUB_RELEASES_URL,
-          sizeLabel: 'GitHub Releases',
+          url: APP_RELEASE_URL,
+          sizeLabel: 'Build locally',
           live: false,
         },
       ],
@@ -149,39 +170,46 @@ export function createFallbackCatalog(): ReleaseCatalog {
     extensionChrome: {
       id: 'ext-chrome',
       label: 'Chrome, Brave, Arc & Edge Extension',
-      subtitle: 'Manifest V3 · minimal permissions (storage + 127.0.0.1)',
+      subtitle: 'Manifest V3 · works on macOS, Windows & Linux · minimal permissions',
       format: 'MV3 .zip',
-      url: `${GITHUB_REPO_URL}/tree/main/browser-extension`,
-      sizeLabel: 'Load unpacked',
-      live: false,
+      url: `${GITHUB_REPO_URL}/releases/download/${APP_RELEASE_TAG}/${CHROME_EXTENSION_ZIP}`,
+      sizeLabel: '50 KB',
+      live: true,
       recommended: true,
     },
     extensionFirefox: {
       id: 'ext-firefox',
-      label: 'Firefox Extension Build',
-      subtitle: 'WXT Firefox target · self-signable via AMO',
-      format: '.xpi / .zip',
-      url: `${GITHUB_REPO_URL}/tree/main/browser-extension`,
-      sizeLabel: 'build:firefox',
-      live: false,
+      label: 'Firefox Extension Bundle',
+      subtitle: 'WXT Firefox build · works on macOS, Windows & Linux',
+      format: '.zip',
+      url: `${GITHUB_REPO_URL}/releases/download/${APP_RELEASE_TAG}/${FIREFOX_EXTENSION_ZIP}`,
+      sizeLabel: '50 KB',
+      live: true,
     },
   };
 }
 
 export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): ReleaseCatalog {
   const catalog = createFallbackCatalog();
-  const published = releases.filter((r) => !r.draft && Array.isArray(r.assets));
+  const published = releases
+    .filter((r) => !r.draft && !r.prerelease && Array.isArray(r.assets))
+    .sort((a, b) => {
+      const ta = a.published_at ? Date.parse(a.published_at) : 0;
+      const tb = b.published_at ? Date.parse(b.published_at) : 0;
+      return tb - ta;
+    });
   if (published.length === 0) return catalog;
 
-  const allAssets: Array<{ tag: string; asset: RawReleaseAsset }> = [];
+  const allAssets: Array<{ tag: string; htmlUrl: string; asset: RawReleaseAsset }> = [];
   for (const rel of published) {
+    const safeHtmlUrl = isSafeGitHubUrl(rel.html_url) ? rel.html_url : GITHUB_RELEASES_URL;
     for (const asset of rel.assets ?? []) {
       if (
         typeof asset?.name === 'string' &&
         typeof asset?.browser_download_url === 'string' &&
         isSafeGitHubUrl(asset.browser_download_url)
       ) {
-        allAssets.push({ tag: rel.tag_name, asset });
+        allAssets.push({ tag: rel.tag_name, htmlUrl: safeHtmlUrl, asset });
       }
     }
   }
@@ -190,9 +218,10 @@ export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): R
     allAssets.find(({ asset }) => matcher(asset.name.toLowerCase()));
 
   let appVersionResolved = false;
-  const setAppVersionOnce = (tag: string) => {
+  const setAppVersionOnce = (tag: string, htmlUrl: string) => {
     if (!appVersionResolved && tag) {
       catalog.appVersion = tag;
+      catalog.appReleaseUrl = htmlUrl;
       appVersionResolved = true;
     }
   };
@@ -202,25 +231,40 @@ export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): R
     findAsset((n) => n.endsWith('.gguf'));
   if (gguf) {
     catalog.modelVersion = gguf.tag;
+    catalog.modelReleaseUrl = gguf.htmlUrl;
     catalog.modelUrl = gguf.asset.browser_download_url;
     catalog.modelSizeLabel = formatBytes(gguf.asset.size);
   }
 
+  const proGguf = findAsset((n) => n.endsWith('.gguf') && n.includes('12b'));
+  if (proGguf) {
+    catalog.proModelVersion = proGguf.tag;
+    catalog.proModelUrl = proGguf.asset.browser_download_url;
+    catalog.proModelSizeLabel = formatBytes(proGguf.asset.size);
+  }
+
   const macDmg = findAsset((n) => n.endsWith('.dmg'));
   if (macDmg) {
-    setAppVersionOnce(macDmg.tag);
+    setAppVersionOnce(macDmg.tag, macDmg.htmlUrl);
     catalog.desktop.macos[0] = {
       ...catalog.desktop.macos[0],
+      subtitle: 'Disk image · macOS 13 Ventura or later (Apple Silicon / Intel)',
       url: macDmg.asset.browser_download_url,
       sizeLabel: formatBytes(macDmg.asset.size),
       live: true,
     };
   }
 
-  const macZip = findAsset((n) => n.endsWith('.zip') && (n.includes('mac') || n.includes('darwin') || n.includes('arm64')));
+  const macZip = findAsset(
+    (n) =>
+      n.endsWith('.zip') &&
+      !n.includes('extension') &&
+      (n.includes('mac') || n.includes('darwin') || n.includes('arm64')),
+  );
   if (macZip) {
     catalog.desktop.macos[1] = {
       ...catalog.desktop.macos[1],
+      subtitle: 'Drag straight into /Applications',
       url: macZip.asset.browser_download_url,
       sizeLabel: formatBytes(macZip.asset.size),
       live: true,
@@ -229,20 +273,28 @@ export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): R
 
   const winExe = findAsset((n) => n.endsWith('.exe'));
   if (winExe) {
-    setAppVersionOnce(winExe.tag);
+    setAppVersionOnce(winExe.tag, winExe.htmlUrl);
     catalog.desktop.windows[0] = {
       ...catalog.desktop.windows[0],
       url: winExe.asset.browser_download_url,
       sizeLabel: formatBytes(winExe.asset.size),
       live: true,
     };
+  } else {
+    catalog.desktop.windows[0] = {
+      ...catalog.desktop.windows[0],
+      url: `${GITHUB_REPO_URL}/tree/main/desktop-app`,
+      sizeLabel: 'Build locally',
+      live: false,
+    };
   }
 
   const linuxAppImage = findAsset((n) => n.endsWith('.appimage'));
   if (linuxAppImage) {
-    setAppVersionOnce(linuxAppImage.tag);
+    setAppVersionOnce(linuxAppImage.tag, linuxAppImage.htmlUrl);
     catalog.desktop.linux[0] = {
       ...catalog.desktop.linux[0],
+      subtitle: 'Ubuntu, Fedora, Arch & derivatives · no install needed',
       url: linuxAppImage.asset.browser_download_url,
       sizeLabel: formatBytes(linuxAppImage.asset.size),
       live: true,
@@ -253,6 +305,7 @@ export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): R
   if (linuxDeb) {
     catalog.desktop.linux[1] = {
       ...catalog.desktop.linux[1],
+      subtitle: 'Installs cleanly via apt or dpkg',
       url: linuxDeb.asset.browser_download_url,
       sizeLabel: formatBytes(linuxDeb.asset.size),
       live: true,
@@ -260,19 +313,27 @@ export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): R
   }
 
   const chromeZip = findAsset(
-    (n) => n.endsWith('.zip') && (n.includes('chrome') || n.includes('extension')),
+    (n) => n.endsWith('.zip') && !n.includes('sources') && (n.includes('chrome') || n.includes('extension')),
   );
   if (chromeZip) {
+    setAppVersionOnce(chromeZip.tag, chromeZip.htmlUrl);
     catalog.extensionChrome = {
       ...catalog.extensionChrome,
       url: chromeZip.asset.browser_download_url,
       sizeLabel: formatBytes(chromeZip.asset.size),
       live: true,
     };
+  } else {
+    catalog.extensionChrome = {
+      ...catalog.extensionChrome,
+      url: `${GITHUB_REPO_URL}/tree/main/browser-extension`,
+      sizeLabel: 'Load unpacked',
+      live: false,
+    };
   }
 
   const firefoxBundle = findAsset(
-    (n) => n.endsWith('.xpi') || (n.endsWith('.zip') && n.includes('firefox')),
+    (n) => n.endsWith('.xpi') || (n.endsWith('.zip') && !n.includes('sources') && n.includes('firefox')),
   );
   if (firefoxBundle) {
     catalog.extensionFirefox = {
@@ -281,13 +342,20 @@ export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): R
       sizeLabel: formatBytes(firefoxBundle.asset.size),
       live: true,
     };
+  } else {
+    catalog.extensionFirefox = {
+      ...catalog.extensionFirefox,
+      url: `${GITHUB_REPO_URL}/tree/main/browser-extension`,
+      sizeLabel: 'build:firefox',
+      live: false,
+    };
   }
 
   catalog.source = 'github-live';
   return catalog;
 }
 
-const CACHE_KEY = 'nutriguard:releases:v1';
+const CACHE_KEY = 'sift:releases:v2';
 const CACHE_TTL_MS = 5 * 60_000;
 
 export async function fetchReleaseCatalog(fetchImpl: typeof fetch = fetch): Promise<ReleaseCatalog> {

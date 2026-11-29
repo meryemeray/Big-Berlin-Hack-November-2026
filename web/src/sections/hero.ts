@@ -119,18 +119,17 @@ export function createHero(
 
   function applyCatalog(next: ReleaseCatalog): void {
     const primaryArtifact = next.desktop[platform.os][0];
+    // Always route the hero CTA to the step-by-step #download hub (pre-selecting the visitor's OS)
+    // so first-time users see the installer, browser extension zip, and 2-line local bridge guide together.
+    primaryCta.setAttribute('href', '#download');
+    primaryCta.removeAttribute('target');
+    primaryCta.removeAttribute('rel');
     if (primaryArtifact?.live) {
-      primaryCta.setAttribute('href', primaryArtifact.url);
-      primaryCta.setAttribute('target', '_blank');
-      primaryCta.setAttribute('rel', 'noopener noreferrer');
-      primaryCtaLabel.textContent = `Download for ${platform.label} (${primaryArtifact.format})`;
-      metaVersion.textContent = `${next.appVersion} · ${primaryArtifact.sizeLabel} · Free & open source`;
+      primaryCtaLabel.textContent = `Get Sift for ${platform.label} (${primaryArtifact.format})`;
+      metaVersion.textContent = `${next.appVersion} · ${primaryArtifact.sizeLabel} installer + ${next.modelVersion} (${next.modelSizeLabel}) · Free & MIT`;
     } else {
-      primaryCta.setAttribute('href', '#download');
-      primaryCta.removeAttribute('target');
-      primaryCta.removeAttribute('rel');
-      primaryCtaLabel.textContent = `Download for ${platform.label}`;
-      metaVersion.textContent = `macOS · Windows · Linux + Chrome & Firefox · ${next.modelSizeLabel} local model`;
+      primaryCtaLabel.textContent = `Get Sift for ${platform.label}`;
+      metaVersion.textContent = `${next.appVersion} · Chrome/Firefox .zip + ${next.modelVersion} (${next.modelSizeLabel}) · Free & MIT`;
     }
   }
 
