@@ -20,7 +20,7 @@ At runtime, the download hub checks the public GitHub Releases API for `meryemer
 - Windows `.exe`
 - Linux `.AppImage` & `.deb`
 - Chrome/Firefox extension `.zip` / `.xpi`
-- The live `219 MB` fine-tuned `nutriguard-lfm25-350m-v2-q4_k_m.gguf` (`v0.2-lfm25-350m`: satire, slang & sensitive-Reels hardened)
+- The live `219 MB` fine-tuned `nutriguard-lfm25-350m-v7-q4_k_m.gguf` (`v0.7-lfm25-350m`: real-feed champion)
 
 Any platform binary not yet attached to a GitHub Release gracefully falls back to the Releases page and copyable local build command (zero dead links).
 
