@@ -33,7 +33,9 @@ export async function captureVideoFrame(video: HTMLVideoElement): Promise<FrameC
   try {
     return { image: await drawToJpeg(video), via: 'canvas' };
   } catch (error) {
-    if (!(error instanceof DOMException && error.name === 'SecurityError')) {
+    // By name, not `instanceof DOMException`: in Firefox the error comes from the page's
+    // compartment, not the content script's, and would fail the instanceof check.
+    if ((error as { name?: unknown } | null)?.name !== 'SecurityError') {
       return { error: 'not-ready' };
     }
   }
