@@ -4,7 +4,7 @@ import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ModelDownloadProgress, Result } from '../core/api.ts';
-import { FINE_TUNED_MODEL_ID } from '../core/models.ts';
+import { FINE_TUNED_MODEL_ID, ollamaModelFor } from '../core/models.ts';
 
 export const FINE_TUNED_OLLAMA_MODEL = 'nutriguard-lfm2-350m-v7';
 export const FINE_TUNED_GGUF_FILENAME = 'nutriguard-lfm25-350m-v7-q4_k_m.gguf';
@@ -26,7 +26,21 @@ const MAX_REDIRECTS = 5;
 const MAX_GGUF_BYTES = 512 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 const OLLAMA_CREATE_TIMEOUT_MS = 5 * 60_000;
+const OLLAMA_RM_TIMEOUT_MS = 60_000;
 const MAX_ERROR_LEN = 320;
+
+/** Local GGUF / Modelfile artifacts saved in userData/models for known releases. */
+const LOCAL_MODEL_FILES: Readonly<Record<string, readonly string[]>> = {
+  'distil-lfm2-350m-v7': [FINE_TUNED_GGUF_FILENAME, 'Modelfile'],
+  'distil-lfm2-350m-v2': ['nutriguard-lfm25-350m-v2-q4_k_m.gguf'],
+  'distil-lfm2-350m-v1': ['nutriguard-lfm25-350m-v1-q4_k_m.gguf'],
+  'distil-lfm25-12b-v7': ['nutriguard-lfm25-12b-v7-q4_k_m.gguf'],
+};
+
+export interface UninstalledModel {
+  modelId: string;
+  ollamaModel: string;
+}
 
 /** Matches ml/experiments/nutriscore-v2/Modelfile.distil for LFM2.5 chat format. */
 export const FINE_TUNED_MODELFILE = [
@@ -68,7 +82,11 @@ export interface ModelDownloaderDeps {
 function resolveOllamaBinary(): string {
   const candidates =
     process.platform === 'darwin'
-      ? ['/opt/homebrew/bin/ollama', '/usr/local/bin/ollama', '/Applications/Ollama.app/Contents/Resources/ollama']
+      ? [
+          '/opt/homebrew/bin/ollama',
+          '/usr/local/bin/ollama',
+          '/Applications/Ollama.app/Contents/Resources/ollama',
+        ]
       : process.platform === 'win32'
         ? [join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Ollama', 'ollama.exe')]
         : ['/usr/local/bin/ollama', '/usr/bin/ollama'];
@@ -154,6 +172,42 @@ export class ModelDownloader {
     return run;
   }
 
+  /**
+   * Uninstalls an allowlisted Ollama model via `ollama rm` (shell: false) and deletes any
+   * downloaded GGUF weights for that release inside userData/models.
+   */
+  async uninstall(modelId: string): Promise<Result<UninstalledModel>> {
+    const ollamaModel = ollamaModelFor(modelId);
+    if (!ollamaModel) {
+      return { ok: false, error: 'This built-in model cannot be uninstalled.' };
+    }
+    if (this.inFlight) {
+      return { ok: false, error: 'Wait for the model download to finish first.' };
+    }
+
+    try {
+      await mkdir(this.modelsDir, { recursive: true });
+      await this.execFileImpl(this.ollamaBin, ['rm', ollamaModel], {
+        cwd: this.modelsDir,
+        timeout: OLLAMA_RM_TIMEOUT_MS,
+        windowsHide: true,
+      });
+    } catch (error) {
+      if (!isOllamaNotFoundError(error)) {
+        return { ok: false, error: formatOllamaRemoveError(error) };
+      }
+    }
+
+    const files = Object.hasOwn(LOCAL_MODEL_FILES, modelId)
+      ? (LOCAL_MODEL_FILES[modelId] ?? [])
+      : [];
+    for (const filename of files) {
+      await rm(join(this.modelsDir, filename), { force: true }).catch(() => undefined);
+    }
+
+    return { ok: true, data: { modelId, ollamaModel } };
+  }
+
   private async runInstall(
     onProgress?: (progress: ModelDownloadProgress) => void,
   ): Promise<Result<InstalledModel>> {
@@ -188,11 +242,15 @@ export class ModelDownloader {
     try {
       await writeFile(modelfilePath, FINE_TUNED_MODELFILE, { encoding: 'utf8', mode: 0o600 });
       emit({ phase: 'importing', message: 'Importing into Ollama…' });
-      await this.execFileImpl(this.ollamaBin, ['create', FINE_TUNED_OLLAMA_MODEL, '-f', modelfilePath], {
-        cwd: this.modelsDir,
-        timeout: OLLAMA_CREATE_TIMEOUT_MS,
-        windowsHide: true,
-      });
+      await this.execFileImpl(
+        this.ollamaBin,
+        ['create', FINE_TUNED_OLLAMA_MODEL, '-f', modelfilePath],
+        {
+          cwd: this.modelsDir,
+          timeout: OLLAMA_CREATE_TIMEOUT_MS,
+          windowsHide: true,
+        },
+      );
     } catch (error) {
       return { ok: false, error: formatOllamaError(error) };
     }
@@ -356,6 +414,24 @@ function formatDownloadError(error: unknown): string {
     return clip(error.message);
   }
   return 'Could not download the fine-tuned model.';
+}
+
+function isOllamaNotFoundError(error: unknown): boolean {
+  const err = error as NodeJS.ErrnoException & { stderr?: string };
+  if (err?.code === 'ENOENT') return false;
+  const text = `${err?.stderr ?? ''} ${error instanceof Error ? error.message : ''}`.toLowerCase();
+  return text.includes('not found') || text.includes('no such model');
+}
+
+function formatOllamaRemoveError(error: unknown): string {
+  const err = error as NodeJS.ErrnoException & { stderr?: string };
+  if (err?.code === 'ENOENT') {
+    return 'Ollama is not installed or not on PATH. Install Ollama from ollama.com, then try again.';
+  }
+  const detail = err?.stderr?.trim() || (error instanceof Error ? error.message : '');
+  return detail
+    ? `Could not uninstall model from Ollama: ${clip(detail)}`
+    : 'Could not uninstall model from Ollama.';
 }
 
 function formatOllamaError(error: unknown): string {

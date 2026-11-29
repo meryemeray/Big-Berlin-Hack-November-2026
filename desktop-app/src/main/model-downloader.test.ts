@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -166,5 +166,61 @@ describe('ModelDownloader', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toContain('404');
     expect(execFileMock).not.toHaveBeenCalled();
+  });
+
+  it('uninstalls an allowlisted Ollama model and deletes local GGUF + Modelfile', async () => {
+    await writeFile(join(dir, FINE_TUNED_GGUF_FILENAME), new Uint8Array([1, 2, 3]));
+    await writeFile(join(dir, 'Modelfile'), FINE_TUNED_MODELFILE);
+    const execFileMock = vi.fn(async () => ({ stdout: 'deleted\n', stderr: '' }));
+    const downloader = new ModelDownloader({ modelsDir: dir, execFileImpl: execFileMock });
+
+    const result = await downloader.uninstall(FINE_TUNED_MODEL_ID);
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        modelId: FINE_TUNED_MODEL_ID,
+        ollamaModel: FINE_TUNED_OLLAMA_MODEL,
+      },
+    });
+    expect(execFileMock).toHaveBeenCalledWith(
+      'ollama',
+      ['rm', FINE_TUNED_OLLAMA_MODEL],
+      expect.objectContaining({ cwd: dir, windowsHide: true }),
+    );
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('refuses to uninstall built-in or unknown models without calling Ollama', async () => {
+    const execFileMock = vi.fn();
+    const downloader = new ModelDownloader({ modelsDir: dir, execFileImpl: execFileMock });
+
+    for (const badId of ['heuristic-dev', 'unknown-model', '../evil; rm -rf /']) {
+      const result = await downloader.uninstall(badId);
+      expect(result.ok).toBe(false);
+    }
+    expect(execFileMock).not.toHaveBeenCalled();
+  });
+
+  it('still deletes local GGUF weights when Ollama reports the model is already gone', async () => {
+    await writeFile(join(dir, FINE_TUNED_GGUF_FILENAME), new Uint8Array([9, 9]));
+    const notFound = Object.assign(new Error('exit 1'), {
+      stderr: "Error: model 'nutriguard-lfm2-350m-v7' not found",
+    });
+    const execFileMock = vi.fn().mockRejectedValueOnce(notFound);
+    const downloader = new ModelDownloader({ modelsDir: dir, execFileImpl: execFileMock });
+
+    const result = await downloader.uninstall(FINE_TUNED_MODEL_ID);
+    expect(result.ok).toBe(true);
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('reports a helpful message when Ollama is missing during uninstall (ENOENT)', async () => {
+    const enoent = Object.assign(new Error('spawn ollama ENOENT'), { code: 'ENOENT' });
+    const execFileMock = vi.fn().mockRejectedValueOnce(enoent);
+    const downloader = new ModelDownloader({ modelsDir: dir, execFileImpl: execFileMock });
+
+    const result = await downloader.uninstall(FINE_TUNED_MODEL_ID);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('Ollama is not installed');
   });
 });

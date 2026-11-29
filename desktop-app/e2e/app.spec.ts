@@ -214,8 +214,16 @@ test.describe('local model', () => {
       const row = page.locator('.model-row', { hasText: older });
       await expect(row.getByRole('radio')).toBeDisabled();
       await expect(row).toContainText('Older version');
+      // Older installed models can still be uninstalled to reclaim disk space.
+      await expect(row.getByRole('button', { name: /Uninstall/ })).toBeEnabled();
     }
-    await expect(page.getByRole('radio', { name: /heuristic-dev/ })).toBeEnabled();
+    const builtInRow = page.locator('.model-row', { hasText: 'heuristic-dev' });
+    await expect(builtInRow.getByRole('radio')).toBeEnabled();
+    await expect(builtInRow.getByRole('button', { name: /Uninstall/ })).toHaveCount(0);
+    // Two-click confirmation before uninstalling a downloaded model.
+    const latestRow = page.locator('.model-row', { hasText: 'distil-lfm2-350m-v7' });
+    await latestRow.getByRole('button', { name: /Uninstall/ }).click();
+    await expect(latestRow.getByRole('button', { name: /Confirm uninstall/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /Download Fine-Tuned/ })).toBeHidden();
     await app.close();
   });

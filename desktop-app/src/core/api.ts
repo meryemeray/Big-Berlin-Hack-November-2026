@@ -11,6 +11,7 @@ export const IPC = {
   modelClearCache: 'model:clear-cache',
   modelTest: 'model:test',
   modelDownload: 'model:download',
+  modelUninstall: 'model:uninstall',
   /** main → renderer: progress updates while downloading / importing the fine-tuned model. */
   modelDownloadProgress: 'model:download-progress',
   /** main → renderer: the Help menu item was chosen. */
@@ -117,6 +118,8 @@ export interface NutriGuardApi {
     test(text: string): Promise<Result<TestVerdict>>;
     /** Downloads the fine-tuned LFM2.5-350M GGUF, imports it into Ollama, and activates it. */
     downloadFineTuned(): Promise<Result<ModelStatus>>;
+    /** Removes a downloaded Ollama model and any local GGUF weights from userData/models. */
+    uninstall(modelId: string): Promise<Result<ModelStatus>>;
     onDownloadProgress(listener: (progress: ModelDownloadProgress) => void): void;
   };
   /** The local app lock. Secrets never come back: only the status. */

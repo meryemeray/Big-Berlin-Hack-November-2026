@@ -31,6 +31,40 @@ export const FINE_TUNED_MODEL_ID = 'distil-lfm2-350m-v7';
 /** Model ids the bridge accepts in POST /admin/model. */
 export const MODEL_ID_PATTERN = /^[\w.:-]{1,128}$/;
 
+/**
+ * Static allowlist mapping downloadable/Ollama registry model ids to their exact Ollama tag.
+ * Why: uninstalling a model invokes `ollama rm <tag>` with `shell: false`; deriving the tag
+ * exclusively from this hardcoded map ensures no arbitrary renderer string ever reaches Ollama.
+ */
+export const OLLAMA_MODELS: Readonly<Record<string, string>> = {
+  'base-lfm2-350m': 'hf.co/LiquidAI/LFM2-350M-GGUF:Q4_K_M',
+  'base-qwen3-0.6b': 'qwen3:0.6b',
+  'distil-lfm2-350m-v1': 'nutriguard-lfm2-350m-v1',
+  'distil-lfm2-350m-v2': 'nutriguard-lfm2-350m-v2',
+  'distil-lfm2-350m-v3': 'nutriguard-lfm2-350m-v3',
+  'distil-lfm2-350m-v4': 'nutriguard-lfm2-350m-v4',
+  'distil-lfm2-350m-v5': 'nutriguard-lfm2-350m-v5',
+  'distil-lfm2-350m-v6': 'nutriguard-lfm2-350m-v6',
+  'distil-lfm2-350m-v7': 'nutriguard-lfm2-350m-v7',
+  'distil-lfm2-350m-v8': 'nutriguard-lfm2-350m-v8',
+  'distil-qwen35-08b-v2': 'nutriguard-qwen35-08b-v2',
+  'distil-lfm25-12b-v2': 'nutriguard-lfm25-12b-v2',
+  'distil-lfm25-12b-v6': 'nutriguard-lfm25-12b-v6',
+  'distil-lfm25-12b-v7': 'nutriguard-lfm25-12b-v7',
+  'distil-lfm25-12b-v8': 'nutriguard-lfm25-12b-v8',
+  'distil-qwen3-0.6b-v1': 'nutriguard-qwen3-0.6b-v1',
+  'distil-lfm2-1.2b-diet': 'nutriguard-lfm2-1.2b-diet',
+  'distil-qwen3-0.6b-multisurface': 'nutriguard-qwen3-0.6b-multisurface',
+};
+
+export function ollamaModelFor(id: string): string | null {
+  return Object.hasOwn(OLLAMA_MODELS, id) ? (OLLAMA_MODELS[id] ?? null) : null;
+}
+
+export function isUninstallableModel(id: string): boolean {
+  return ollamaModelFor(id) !== null;
+}
+
 export function isFineTunedModel(id: string): boolean {
   return describeModel(id).tier === 'distil';
 }

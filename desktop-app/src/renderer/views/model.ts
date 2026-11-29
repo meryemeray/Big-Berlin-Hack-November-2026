@@ -12,6 +12,7 @@ import {
   FINE_TUNED_MODEL_ID,
   isFineTunedModel,
   isOlderFineTunedModel,
+  isUninstallableModel,
 } from '../../core/models.ts';
 import { sectionHead } from '../components.ts';
 import { h, uid } from '../dom.ts';
@@ -121,6 +122,9 @@ export function createModelView(
   const modelError = h('p', { class: 'field-error', role: 'alert' });
   let renderedModels = '';
   let isDownloading = false;
+  let uninstallingId: string | null = null;
+  let confirmUninstallId: string | null = null;
+  let confirmTimer: ReturnType<typeof setTimeout> | null = null;
 
   const downloadDesc = h(
     'div',
@@ -370,14 +374,14 @@ export function createModelView(
       !status.availableModels.includes(FINE_TUNED_MODEL_ID) &&
       (!isFineTunedModel(status.activeModel) || isOlderFineTunedModel(status.activeModel));
     downloadGroup.hidden = !isDownloading && !needsDownload;
-    downloadBtn.disabled = isDownloading;
+    downloadBtn.disabled = isDownloading || uninstallingId !== null;
   }
 
   function renderModels(state: ModelState): void {
     const status: ModelStatus | null = state?.ok ? state.data : null;
     updateDownloadVisibility(status);
     const key = status
-      ? `${status.kind}:${status.availableModels.join('|')}>${status.activeModel}`
+      ? `${status.kind}:${status.availableModels.join('|')}>${status.activeModel}:${isDownloading ? 'dl' : ''}:${uninstallingId ?? ''}:${confirmUninstallId ?? ''}`
       : 'none';
     modelDesc.textContent =
       status?.kind === 'slm'
@@ -400,33 +404,112 @@ export function createModelView(
         const replaced = hasLatest && isOlderFineTunedModel(id);
         const input = h('input', { type: 'radio', name: modelName, value: id });
         input.checked = id === status.activeModel;
-        input.disabled = !status.canSwitch || replaced;
+        input.disabled = !status.canSwitch || replaced || uninstallingId !== null;
         input.addEventListener('change', () => {
           if (input.checked) void selectModel(id);
         });
+
+        const canUninstall = status.kind === 'registry' && isUninstallableModel(id);
+        let uninstallBtn: HTMLButtonElement | null = null;
+        if (canUninstall) {
+          const isBusy = uninstallingId === id;
+          const isConfirming = confirmUninstallId === id;
+          uninstallBtn = h(
+            'button',
+            {
+              class: 'button model-uninstall',
+              type: 'button',
+              'data-confirm': isConfirming ? 'true' : null,
+              'aria-label': isConfirming
+                ? `Confirm uninstall ${info.label}`
+                : `Uninstall ${info.label}`,
+            },
+            icon('trash'),
+            isBusy ? 'Removing…' : isConfirming ? 'Confirm' : 'Uninstall',
+          );
+          uninstallBtn.disabled = isDownloading || uninstallingId !== null;
+          uninstallBtn.addEventListener('click', () => void requestUninstall(id));
+        }
+
         return h(
-          'label',
+          'div',
           { class: 'row model-row' },
-          input,
           h(
-            'div',
-            { class: 'row-text' },
-            h('div', { class: 'row-title' }, info.label),
-            h('div', { class: 'row-desc mono' }, id),
+            'label',
+            { class: 'model-pick' },
+            input,
+            h(
+              'div',
+              { class: 'row-text' },
+              h('div', { class: 'row-title' }, info.label),
+              h('div', { class: 'row-desc mono' }, id),
+            ),
+            replaced
+              ? h('span', { class: 'tag' }, 'Older version')
+              : h('span', { class: `tag tag-${info.tier}` }, info.tierLabel),
           ),
-          replaced
-            ? h('span', { class: 'tag' }, 'Older version')
-            : h('span', { class: `tag tag-${info.tier}` }, info.tierLabel),
+          uninstallBtn,
         );
       }),
     );
   }
 
+  function clearUninstallConfirm(): void {
+    confirmUninstallId = null;
+    if (confirmTimer) {
+      clearTimeout(confirmTimer);
+      confirmTimer = null;
+    }
+  }
+
+  async function requestUninstall(id: string): Promise<void> {
+    if (uninstallingId || isDownloading) return;
+    modelError.textContent = '';
+    if (confirmUninstallId !== id) {
+      clearUninstallConfirm();
+      confirmUninstallId = id;
+      confirmTimer = setTimeout(() => {
+        clearUninstallConfirm();
+        renderedModels = '';
+        renderModels(monitor.state);
+      }, 5000);
+      renderedModels = '';
+      renderModels(monitor.state);
+      return;
+    }
+
+    clearUninstallConfirm();
+    if (isFineTunedModel(id) && ensureStrictModelSwitch && !(await ensureStrictModelSwitch())) {
+      renderedModels = '';
+      renderModels(monitor.state);
+      return;
+    }
+
+    uninstallingId = id;
+    renderedModels = '';
+    renderModels(monitor.state);
+    try {
+      const result = await monitor.run(() => window.nutriguard.model.uninstall(id));
+      if (result?.ok) {
+        await settings.reload();
+      } else {
+        modelError.textContent = result?.error ?? 'Couldn’t uninstall the model.';
+      }
+    } catch {
+      modelError.textContent = 'Couldn’t uninstall the model.';
+    } finally {
+      uninstallingId = null;
+      renderedModels = '';
+      void monitor.refresh();
+    }
+  }
+
   async function downloadFineTuned(): Promise<void> {
-    if (isDownloading) return;
+    if (isDownloading || uninstallingId !== null) return;
     isDownloading = true;
+    clearUninstallConfirm();
     downloadError.textContent = '';
-    downloadBtn.disabled = true;
+    renderModels(monitor.state);
     applyDownloadProgress({
       phase: 'downloading',
       message: 'Downloading…',
@@ -448,7 +531,7 @@ export function createModelView(
       downloadProgress.hidden = true;
     } finally {
       isDownloading = false;
-      updateDownloadVisibility(monitor.state?.ok ? monitor.state.data : null);
+      renderModels(monitor.state);
     }
   }
 

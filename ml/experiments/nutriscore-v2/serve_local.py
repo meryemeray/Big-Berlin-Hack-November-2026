@@ -824,6 +824,8 @@ def switch_model(
 def clear_cache(unlock_token: UnlockToken = None) -> dict[str, Any]:
     _refuse_if(diet_change_refusal(unlock_token))
     state.cache_clear()
+    # Also drop the 10 s Ollama availability cache so uninstalled models disappear immediately.
+    state.invalidate_usable_cache()
     clear_media_caches()
     version = state.bump_config_version()
     return {"cacheCleared": True, "cacheSize": 0, "configVersion": version}

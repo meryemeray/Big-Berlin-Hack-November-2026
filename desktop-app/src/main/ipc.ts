@@ -8,7 +8,12 @@ import {
   type Result,
 } from '../core/api.ts';
 import { LOCKED_ERROR, STRICT_MODE_ERROR } from '../core/lock.ts';
-import { FINE_TUNED_MODEL_ID, isFineTunedModel, MODEL_ID_PATTERN } from '../core/models.ts';
+import {
+  FINE_TUNED_MODEL_ID,
+  isFineTunedModel,
+  isUninstallableModel,
+  MODEL_ID_PATTERN,
+} from '../core/models.ts';
 import { mergeSettings } from '../core/settings.ts';
 import { isLooser } from '../core/strict-mode.ts';
 import type { AppLock } from './app-lock.ts';
@@ -151,5 +156,48 @@ export function registerIpc({ store, bridge, downloader, lock, keeper, isAppUrl 
     }
     emit({ phase: 'ready', message: 'Imported into Ollama. Start the bridge to activate.' });
     return switched;
+  });
+
+  handle(IPC.modelUninstall, async (_event, modelId): Promise<Result<ModelStatus>> => {
+    if (typeof modelId !== 'string' || !isUninstallableModel(modelId)) {
+      return { ok: false, error: 'This model cannot be uninstalled.' };
+    }
+    // Strict-mode boundary: removing a fine-tuned model can downgrade filtering to heuristic rules,
+    // so it requires the same fresh 2FA step-up code as switching away from a fine-tuned model.
+    if (lock.strictMode && isFineTunedModel(modelId) && !lock.hasStepUp()) {
+      return { ok: false, error: STRICT_MODE_ERROR };
+    }
+
+    const removed = await downloader.uninstall(modelId);
+    if (!removed.ok) return removed;
+
+    const { model } = await store.get();
+    const token = lock.bridgeToken();
+    const before = await bridge.status(model.bridgeUrl);
+
+    // If the removed model was active or saved, fall back to another installed fine-tuned model
+    // or the built-in fast rules so filtering never gets stuck on a deleted Ollama tag.
+    if (before.ok) {
+      const remaining = before.data.availableModels.filter((id) => id !== modelId);
+      const needsSwitch = model.modelId === modelId || before.data.activeModel === modelId;
+      if (needsSwitch) {
+        const fallback =
+          remaining.find((id) => id === FINE_TUNED_MODEL_ID) ??
+          remaining.find((id) => isFineTunedModel(id)) ??
+          (remaining.includes('heuristic-dev') ? 'heuristic-dev' : (remaining[0] ?? null));
+        if (fallback) {
+          await bridge.selectModel(model.bridgeUrl, fallback, token);
+          if (lock.isOpen()) await store.update({ model: { modelId: fallback } });
+        } else if (lock.isOpen()) {
+          await store.update({ model: { modelId: null } });
+        }
+      }
+      // Clearing cache also refreshes the bridge's Ollama installed-models cache immediately.
+      await bridge.clearCache(model.bridgeUrl, token);
+    } else if (model.modelId === modelId && lock.isOpen()) {
+      await store.update({ model: { modelId: null } });
+    }
+
+    return keeper.check();
   });
 }

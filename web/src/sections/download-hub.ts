@@ -18,8 +18,6 @@ const OS_META: Record<
     noteCommand: string;
     runCommand: string;
     buildCommand: string;
-    pullCommand: string;
-    bridgeCommand: string;
   }
 > = {
   macos: {
@@ -33,8 +31,6 @@ const OS_META: Record<
     runCommand:
       'git clone https://github.com/meryemeray/Big-Berlin-Hack-November-2026.git && cd Big-Berlin-Hack-November-2026/desktop-app && npm install && npm run dev',
     buildCommand: 'cd desktop-app && npm install && npm run dist:mac',
-    pullCommand: './scripts/pull-model.sh',
-    bridgeCommand: 'ENABLE_OCR=1 python3 ml/experiments/nutriscore-v2/serve_local.py',
   },
   windows: {
     label: 'Windows',
@@ -46,8 +42,6 @@ const OS_META: Record<
     noteCommand: 'cd desktop-app; npm install; npm run dev',
     runCommand: 'cd desktop-app; npm install; npm run dev',
     buildCommand: 'cd desktop-app; npm install; npm run dist:win',
-    pullCommand: 'powershell -ExecutionPolicy Bypass -File scripts/pull-model.ps1',
-    bridgeCommand: '$env:ENABLE_OCR="1"; python ml/experiments/nutriscore-v2/serve_local.py',
   },
   linux: {
     label: 'Linux',
@@ -60,8 +54,6 @@ const OS_META: Record<
     runCommand:
       'git clone https://github.com/meryemeray/Big-Berlin-Hack-November-2026.git && cd Big-Berlin-Hack-November-2026/desktop-app && npm install && npm run dev',
     buildCommand: 'cd desktop-app && npm install && npm run dist:linux',
-    pullCommand: './scripts/pull-model.sh',
-    bridgeCommand: 'ENABLE_OCR=1 python3 ml/experiments/nutriscore-v2/serve_local.py',
   },
 };
 
@@ -155,7 +147,6 @@ export function createDownloadHub(
     btn.addEventListener('click', () => {
       selectedOs = os;
       renderDesktopCard();
-      renderModelBanner();
     });
     return { os, btn };
   });
@@ -187,26 +178,9 @@ export function createDownloadHub(
             h('strong', { class: 'mono' }, catalog.appVersion),
           ),
           h(
-            'a',
-            {
-              class: 'micro-pill',
-              href: catalog.modelReleaseUrl,
-              target: '_blank',
-              rel: 'noopener noreferrer',
-            },
-            'Default Model: ',
-            h('strong', { class: 'mono' }, `${catalog.modelVersion} (${catalog.modelSizeLabel})`),
-          ),
-          h(
-            'a',
-            {
-              class: 'micro-pill',
-              href: catalog.proModelUrl,
-              target: '_blank',
-              rel: 'noopener noreferrer',
-            },
-            'Optional Pro Tier: ',
-            h('strong', { class: 'mono' }, `${catalog.proModelVersion} (${catalog.proModelSizeLabel})`),
+            'span',
+            { class: 'micro-pill' },
+            'Local AI model downloads in 1 click inside Sift Desktop',
           ),
         ),
         h(
@@ -329,88 +303,15 @@ export function createDownloadHub(
     );
   }
 
-  // ---- Step 3: 219 MB Local Model + Local Bridge Banner -------------------
-  const modelBannerSlot = h('div', {});
-
-  function renderModelBanner(): void {
-    const meta = OS_META[selectedOs];
-    modelBannerSlot.replaceChildren(
-      h(
-        'div',
-        { class: 'card model-banner', 'data-glass': true },
-        h(
-          'div',
-          { class: 'model-banner-copy' },
-          h(
-            'div',
-            { class: 'download-step-tag' },
-            h('span', { class: 'eyebrow-dot', 'aria-hidden': 'true' }),
-            `Step 3 · Local AI Model (${catalog.modelVersion} · ${catalog.modelSizeLabel}) & Offline Bridge`,
-          ),
-          h(
-            'h3',
-            { class: 'step-title' },
-            'Pull the v0.7 GGUF once & start the 127.0.0.1:8787 bridge',
-          ),
-          h(
-            'p',
-            { class: 'step-desc' },
-            'Install Ollama (ollama.com), then run the two commands below (or click 1-Click Download inside the Sift Desktop App). Once the bridge is up, both the Chrome/Firefox extension and http://127.0.0.1:8787/demo-feed run 100% offline — even with Wi-Fi switched off.',
-          ),
-          createCopySnippet(meta.pullCommand, `1. Pull & register ${catalog.modelVersion} (${catalog.modelSizeLabel}, SHA-256 verified):`),
-          createCopySnippet(meta.bridgeCommand, '2. Start local AI + RapidOCR bridge (127.0.0.1:8787):'),
-        ),
-        h(
-          'div',
-          { class: 'model-banner-actions' },
-          h(
-            'a',
-            {
-              class: 'btn btn-primary',
-              href: catalog.modelUrl,
-              target: '_blank',
-              rel: 'noopener noreferrer',
-            },
-            icon('download'),
-            `Default v0.7 (${catalog.modelSizeLabel})`,
-          ),
-          h(
-            'a',
-            {
-              class: 'btn',
-              href: catalog.proModelUrl,
-              target: '_blank',
-              rel: 'noopener noreferrer',
-            },
-            icon('download'),
-            `Pro 1.2B v0.7 (${catalog.proModelSizeLabel})`,
-          ),
-          h(
-            'a',
-            {
-              class: 'btn',
-              href: catalog.appReleaseUrl,
-              target: '_blank',
-              rel: 'noopener noreferrer',
-            },
-            icon('external'),
-            `Release Notes (${catalog.appVersion})`,
-          ),
-        ),
-      ),
-    );
-  }
-
   renderVersionStrip();
   renderDesktopCard();
   renderExtensionCard();
-  renderModelBanner();
 
   const quickstartSteps = [
     {
       num: '1',
-      title: 'Pull model & start bridge',
-      desc: 'Run pull-model + serve_local.py so 127.0.0.1:8787 scores posts offline.',
+      title: 'Install Sift Desktop',
+      desc: 'Open the macOS, Windows, or Linux app — download or remove local AI models right inside the app.',
     },
     {
       num: '2',
@@ -419,13 +320,13 @@ export function createDownloadHub(
     },
     {
       num: '3',
-      title: 'Tune filters in Sift Desktop',
+      title: 'Tune your Digital Diet',
       desc: 'Pick presets, Nutri-Score A–E floor, custom topics, or 2FA Privacy Lock.',
     },
     {
       num: '4',
       title: 'Scroll protected & offline',
-      desc: 'Open Instagram, LinkedIn, or 127.0.0.1:8787/demo-feed (works with Wi-Fi OFF).',
+      desc: 'Open Instagram or LinkedIn — scores posts 100% locally, even with Wi-Fi OFF.',
     },
   ];
 
@@ -443,7 +344,7 @@ export function createDownloadHub(
         h(
           'p',
           { class: 'section-lead' },
-          'Every Sift setup has three small pieces that stay 100% on your machine: the Desktop App for your Digital Diet & 2FA lock, the Chrome/Firefox Extension for your feed overlay, and the 219 MB v0.7 local model bridge on 127.0.0.1:8787.',
+          'Download Sift Desktop and pair it with the Chrome/Firefox browser extension. Your local on-device AI model downloads in one click inside the desktop app — zero separate model files to juggle here.',
         ),
       ),
       h(
@@ -501,7 +402,6 @@ export function createDownloadHub(
             ),
           ),
         ),
-        modelBannerSlot,
         h(
           'div',
           { class: 'quickstart-strip' },
@@ -577,14 +477,12 @@ export function createDownloadHub(
     selectOs: (os) => {
       selectedOs = os;
       renderDesktopCard();
-      renderModelBanner();
     },
     updateCatalog: (next) => {
       catalog = next;
       renderVersionStrip();
       renderDesktopCard();
       renderExtensionCard();
-      renderModelBanner();
     },
   };
 }

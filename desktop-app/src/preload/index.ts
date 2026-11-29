@@ -19,6 +19,7 @@ const api: NutriGuardApi = {
     clearCache: () => ipcRenderer.invoke(IPC.modelClearCache),
     test: (text) => ipcRenderer.invoke(IPC.modelTest, text),
     downloadFineTuned: () => ipcRenderer.invoke(IPC.modelDownload),
+    uninstall: (modelId) => ipcRenderer.invoke(IPC.modelUninstall, modelId),
     onDownloadProgress: (listener) => {
       ipcRenderer.on(IPC.modelDownloadProgress, (_event, progress: ModelDownloadProgress) =>
         listener(progress),
