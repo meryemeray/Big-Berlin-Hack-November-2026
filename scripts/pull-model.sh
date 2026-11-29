@@ -7,10 +7,10 @@
 set -euo pipefail
 
 REPO="${NUTRIGUARD_GH_REPO:-meryemeray/Big-Berlin-Hack-November-2026}"
-TAG="${NUTRIGUARD_MODEL_TAG:-${NUTRIGUARD_RELEASE_TAG:-v0.2-lfm25-350m}}"
-GGUF_ASSET="${NUTRIGUARD_GGUF_ASSET:-nutriguard-lfm25-350m-v2-q4_k_m.gguf}"
-LORA_ASSET="${NUTRIGUARD_LORA_ASSET:-nutriguard-lfm25-350m-v2-lora.tar}"
-OLLAMA_MODEL_NAME="${NUTRIGUARD_OLLAMA_MODEL:-nutriguard-lfm2-350m-v2}"
+TAG="${NUTRIGUARD_MODEL_TAG:-${NUTRIGUARD_RELEASE_TAG:-v0.7-lfm25-350m}}"
+GGUF_ASSET="${NUTRIGUARD_GGUF_ASSET:-nutriguard-lfm25-350m-v7-q4_k_m.gguf}"
+LORA_ASSET="${NUTRIGUARD_LORA_ASSET:-nutriguard-lfm25-350m-v7-lora.tar}"
+OLLAMA_MODEL_NAME="${NUTRIGUARD_OLLAMA_MODEL:-nutriguard-lfm2-350m-v7}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -44,4 +44,4 @@ else
 fi
 
 echo "[NutriGuard] Done! Model ${TAG} is ready locally."
-echo "[NutriGuard] Start canonical bridge: NUTRIGUARD_MODEL=distil-lfm2-350m-v2 python ml/experiments/nutriscore-v2/serve_local.py"
+echo "[NutriGuard] Start canonical bridge: NUTRIGUARD_MODEL=distil-lfm2-350m-v7 python ml/experiments/nutriscore-v2/serve_local.py"

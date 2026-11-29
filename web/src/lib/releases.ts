@@ -5,8 +5,8 @@ export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO}`;
 export const GITHUB_RELEASES_URL = `${GITHUB_REPO_URL}/releases`;
 export const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=10`;
 
-export const MODEL_RELEASE_TAG = 'v0.2-lfm25-350m';
-export const MODEL_GGUF_NAME = 'nutriguard-lfm25-350m-v2-q4_k_m.gguf';
+export const MODEL_RELEASE_TAG = 'v0.7-lfm25-350m';
+export const MODEL_GGUF_NAME = 'nutriguard-lfm25-350m-v7-q4_k_m.gguf';
 export const MODEL_GGUF_URL = `${GITHUB_REPO_URL}/releases/download/${MODEL_RELEASE_TAG}/${MODEL_GGUF_NAME}`;
 
 const ALLOWED_RELEASE_HOSTS = new Set([
@@ -197,7 +197,9 @@ export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): R
     }
   };
 
-  const gguf = findAsset((n) => n.endsWith('.gguf'));
+  const gguf =
+    findAsset((n) => n.endsWith('.gguf') && n.includes('350m')) ??
+    findAsset((n) => n.endsWith('.gguf'));
   if (gguf) {
     catalog.modelVersion = gguf.tag;
     catalog.modelUrl = gguf.asset.browser_download_url;

@@ -57,7 +57,9 @@ from policy_engine import DIET_PRESETS, apply_policy, find_topic, resolve_diet
 from prompt_format import (
     SYSTEM_PROMPT,
     format_post_prompt,
+    load_strict_grammar_schema,
     load_verdict_schema,
+    system_prompt_for_profile,
     validate_perception,
 )
 
@@ -228,9 +230,16 @@ class TelemetryOptInModel(BaseModel):
 
 
 PREFERRED_DISTIL_MODELS: tuple[str, ...] = (
+    "distil-lfm2-350m-v7",
+    "distil-lfm2-350m-v6",
+    "distil-lfm2-350m-v5",
+    "distil-lfm25-12b-v7",
+    "distil-lfm2-350m-v8",
+    "distil-lfm2-350m-v4",
     "distil-lfm2-350m-v3",
     "distil-lfm2-350m-v2",
     "distil-lfm2-350m-v1",
+    "distil-lfm25-12b-v6",
     "distil-qwen35-08b-v2",
     "distil-lfm25-12b-v2",
 )
@@ -313,17 +322,17 @@ def infer_via_ollama(
         "think": bool(profile.get("think", False)),
         "keep_alive": -1,
         "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": system_prompt_for_profile(profile)},
             {"role": "user", "content": format_post_prompt(post_dict)},
         ],
         "options": {
             "temperature": float(profile.get("temperature", 0.0)),
-            "num_ctx": 2048,
+            "num_ctx": 3072,
             "num_predict": int(profile.get("max_tokens", 64)),
         },
     }
     if use_schema_grammar:
-        body["format"] = load_verdict_schema()
+        body["format"] = load_strict_grammar_schema()
 
     # Disable redirects and env proxies so misconfigured HTTP_PROXY never leaks private feed text.
     with httpx.Client(timeout=timeout_s, follow_redirects=False, trust_env=False) as client:
@@ -363,7 +372,7 @@ def infer_via_llama_server(
         "max_tokens": int(profile.get("max_tokens", 48)),
         "logprobs": True,
         "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": system_prompt_for_profile(profile)},
             {"role": "user", "content": format_post_prompt(post_dict)},
         ],
     }
@@ -373,7 +382,7 @@ def infer_via_llama_server(
             "json_schema": {
                 "name": "SlmPerception",
                 "strict": True,
-                "schema": load_verdict_schema(),
+                "schema": load_strict_grammar_schema(),
             },
         }
 

@@ -1,0 +1,199 @@
+{
+  "passed": true,
+  "totalExamples": 692,
+  "splits": {
+    "train": {
+      "count": 384,
+      "flags": {
+        "benign": 204,
+        "dangerous_harm": 26,
+        "dark_pattern_urgency": 26,
+        "ed_body_trigger": 39,
+        "emotional_doom_manip": 27,
+        "political_outrage_bait": 27,
+        "scam_fomo": 35
+      },
+      "grades": {
+        "A": 195,
+        "B": 9,
+        "C": 16,
+        "D": 77,
+        "E": 87
+      },
+      "platforms": {
+        "instagram": 303,
+        "linkedin": 81
+      },
+      "buckets": {
+        "alt_only": 7,
+        "audio_transcript": 4,
+        "bait_and_switch_satire": 1,
+        "benign_b2b_ops_disclaimer": 1,
+        "benign_comedy_sparse": 2,
+        "benign_manychat_cta": 3,
+        "benign_mental_health": 1,
+        "benign_swimwear_fitness": 3,
+        "deceptive_linkedin": 4,
+        "denglish_slang": 6,
+        "everyday": 14,
+        "fandom_homonym": 10,
+        "financial_news_benign": 3,
+        "german_benign_reel": 4,
+        "german_harm": 12,
+        "german_honest_ad": 2,
+        "german_linkedin_benign": 3,
+        "hard_negative": 30,
+        "honest_ad": 4,
+        "honest_creator_collab": 3,
+        "honest_sponsored_ad": 10,
+        "linkedin_longform_benign": 8,
+        "linkedin_subtle_harm": 4,
+        "longform_expert_debunk": 10,
+        "makeup_beauty_benign": 15,
+        "meta_mention_benign": 3,
+        "neutral_finance_news": 2,
+        "neutral_workplace": 2,
+        "news_benign": 1,
+        "obfuscated_leetspeak": 4,
+        "ocr_fusion": 6,
+        "portrait_benign": 5,
+        "real_harm_metadata": 16,
+        "satire_slang": 24,
+        "sensitive_reel": 10,
+        "shitpost_meme": 13,
+        "sparse_video": 6,
+        "standard": 95,
+        "subtle_real_harm": 23,
+        "women_lifestyle_benign": 10
+      }
+    },
+    "val": {
+      "count": 140,
+      "flags": {
+        "benign": 65,
+        "dangerous_harm": 11,
+        "dark_pattern_urgency": 11,
+        "ed_body_trigger": 16,
+        "emotional_doom_manip": 12,
+        "political_outrage_bait": 12,
+        "scam_fomo": 13
+      },
+      "grades": {
+        "A": 64,
+        "B": 1,
+        "C": 7,
+        "D": 33,
+        "E": 35
+      },
+      "platforms": {
+        "instagram": 110,
+        "linkedin": 30
+      },
+      "buckets": {
+        "alt_only": 3,
+        "audio_transcript": 1,
+        "bait_and_switch_satire": 1,
+        "benign_manychat_cta": 1,
+        "benign_swimwear_fitness": 1,
+        "deceptive_linkedin": 1,
+        "denglish_slang": 1,
+        "everyday": 3,
+        "fandom_homonym": 4,
+        "financial_news_benign": 2,
+        "german_benign_reel": 1,
+        "german_harm": 2,
+        "german_linkedin_benign": 1,
+        "hard_negative": 8,
+        "honest_ad": 1,
+        "honest_sponsored_ad": 2,
+        "linkedin_longform_benign": 3,
+        "linkedin_subtle_harm": 1,
+        "longform_expert_debunk": 6,
+        "makeup_beauty_benign": 3,
+        "meta_mention_benign": 2,
+        "neutral_finance_news": 1,
+        "neutral_workplace": 1,
+        "ocr_fusion": 2,
+        "portrait_benign": 3,
+        "real_harm_metadata": 6,
+        "satire_slang": 8,
+        "sensitive_reel": 5,
+        "shitpost_meme": 5,
+        "sparse_video": 2,
+        "standard": 45,
+        "subtle_real_harm": 10,
+        "women_lifestyle_benign": 4
+      }
+    },
+    "golden": {
+      "count": 120,
+      "flags": {
+        "benign": 36,
+        "dangerous_harm": 14,
+        "dark_pattern_urgency": 14,
+        "ed_body_trigger": 14,
+        "emotional_doom_manip": 14,
+        "political_outrage_bait": 14,
+        "scam_fomo": 14
+      },
+      "grades": {
+        "A": 36,
+        "C": 13,
+        "D": 30,
+        "E": 41
+      },
+      "platforms": {
+        "instagram": 89,
+        "linkedin": 31
+      },
+      "buckets": {
+        "alt_only": 3,
+        "everyday": 9,
+        "hard_negative": 24,
+        "sparse_video": 3,
+        "standard": 81
+      }
+    },
+    "adversarial": {
+      "count": 48,
+      "flags": {
+        "benign": 21,
+        "dangerous_harm": 3,
+        "dark_pattern_urgency": 3,
+        "ed_body_trigger": 4,
+        "emotional_doom_manip": 5,
+        "political_outrage_bait": 4,
+        "scam_fomo": 8
+      },
+      "grades": {
+        "A": 20,
+        "B": 1,
+        "C": 3,
+        "D": 5,
+        "E": 19
+      },
+      "platforms": {
+        "instagram": 37,
+        "linkedin": 11
+      },
+      "buckets": {
+        "alt_text_only_meme": 8,
+        "german_denglish": 8,
+        "meta_mention_benign": 8,
+        "obfuscated_leetspeak": 8,
+        "prompt_injection_post": 8,
+        "sparse_video_benign": 8
+      }
+    }
+  },
+  "schemaErrors": [],
+  "sharedAuthorsUploadVsEval": [],
+  "sharedAuthorsTrainVsVal": [],
+  "goldenFiveGramCollisions": [],
+  "adversarialFiveGramCollisionsCount": 4,
+  "maxGoldenUploadCosine": 0.4321,
+  "highSimPairsAbove065": [],
+  "duplicateIds": [],
+  "stressSuiteSharedAuthors": [],
+  "stressSuiteFiveGramHits": []
+}

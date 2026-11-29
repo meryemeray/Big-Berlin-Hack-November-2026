@@ -26,7 +26,7 @@ const FAMILY_LABELS: [RegExp, string][] = [
 ];
 
 /** Registry id of our official fine-tuned LFM2.5-350M model. */
-export const FINE_TUNED_MODEL_ID = 'distil-lfm2-350m-v2';
+export const FINE_TUNED_MODEL_ID = 'distil-lfm2-350m-v7';
 
 /** Model ids the bridge accepts in POST /admin/model. */
 export const MODEL_ID_PATTERN = /^[\w.:-]{1,128}$/;
@@ -50,17 +50,16 @@ export function describeModel(id: string): ModelInfo {
   } else {
     const family = FAMILY_LABELS.find(([pattern]) => pattern.test(id))?.[1];
     if (family) {
+      const versionMatch = /-v([2-9]|\d{2,})$/i.exec(id);
       const variant = /diet/i.test(id)
         ? ' · custom diets'
         : /multisurface/i.test(id)
           ? ' · multi-surface'
           : /vision/i.test(id)
             ? ' · vision'
-            : /-v2$/i.test(id)
-              ? ' · v2'
-              : /-v3$/i.test(id)
-                ? ' · v3'
-                : '';
+            : versionMatch
+              ? ` · v${versionMatch[1]}`
+              : '';
       label = `${family}${variant}`;
     }
   }

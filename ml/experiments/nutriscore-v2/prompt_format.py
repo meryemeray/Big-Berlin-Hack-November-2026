@@ -10,6 +10,7 @@ Design Rationale:
 
 from __future__ import annotations
 
+from functools import lru_cache
 import json
 from pathlib import Path
 from typing import Any
@@ -55,7 +56,8 @@ SUB_TO_FLAG: dict[str, str] = {
     "none": "benign",
 }
 
-_JOB_DESC_PATH = Path(__file__).resolve().parent / "job_description.json"
+_HERE = Path(__file__).resolve().parent
+_JOB_DESC_PATH = _HERE / "job_description.json"
 SYSTEM_PROMPT = (
     json.loads(_JOB_DESC_PATH.read_text(encoding="utf-8"))["task_description"]
     if _JOB_DESC_PATH.exists()
@@ -72,8 +74,63 @@ SYSTEM_PROMPT = (
 )
 
 
+@lru_cache(maxsize=16)
+def _load_prompt_by_filename(filename: str) -> str:
+    """Safely load a `job_description*.json` prompt strictly inside this directory."""
+    if not filename or "/" in filename or "\\" in filename or ".." in filename:
+        return SYSTEM_PROMPT
+    candidate = (_HERE / filename).resolve()
+    if candidate.parent != _HERE or not candidate.is_file():
+        return SYSTEM_PROMPT
+    try:
+        data = json.loads(candidate.read_text(encoding="utf-8"))
+        desc = data.get("task_description")
+        if isinstance(desc, str) and desc.strip():
+            return desc
+    except Exception:
+        pass
+    return SYSTEM_PROMPT
+
+
+def system_prompt_for_profile(profile: dict[str, Any] | None) -> str:
+    """Return the training-aligned system prompt for a model registry profile."""
+    if isinstance(profile, dict):
+        pf = profile.get("prompt_file")
+        if isinstance(pf, str) and pf.strip():
+            return _load_prompt_by_filename(pf.strip())
+    return SYSTEM_PROMPT
+
+
 def load_verdict_schema() -> dict[str, Any]:
     return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def load_strict_grammar_schema() -> dict[str, Any]:
+    """Build a discriminated oneOf JSON Schema enforcing exact flag <-> grade/sev/sub coupling.
+
+    Used by Ollama / llama-server constrained GBNF decoding so a harm prediction can never
+    emit a mismatched sub_reason and get silently downgraded to benign during validation.
+    """
+    subs_by_flag: dict[str, list[str]] = {fl: [] for fl in VALID_FLAGS}
+    for sub, fl in SUB_TO_FLAG.items():
+        subs_by_flag[fl].append(sub)
+    return {
+        "oneOf": [
+            {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["grade", "flag", "sev", "sub"],
+                "properties": {
+                    "grade": {"type": "string", "enum": ["A", "B"] if fl == "benign" else ["C", "D", "E"]},
+                    "flag": {"type": "string", "enum": [fl]},
+                    "sev": {"type": "integer", "enum": [0] if fl == "benign" else [1, 2, 3]},
+                    "sub": {"type": "string", "enum": subs_by_flag[fl]},
+                },
+            }
+            for fl in VALID_FLAGS
+        ]
+    }
 
 
 def format_post_prompt(post: dict[str, Any]) -> str:

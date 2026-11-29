@@ -1,12 +1,12 @@
-# Download our post-trained Distil Labs LFM2.5-350M v2 (219 MB Q4_K_M GGUF) from GitHub Releases
-# and register it directly into local Ollama as `nutriguard-lfm2-350m-v2`.
+# Download our post-trained Distil Labs LFM2.5-350M v7 (219 MB Q4_K_M GGUF) from GitHub Releases
+# and register it directly into local Ollama as `nutriguard-lfm2-350m-v7`.
 $ErrorActionPreference = "Stop"
 
 $Repo = if ($env:NUTRIGUARD_GH_REPO) { $env:NUTRIGUARD_GH_REPO } else { "meryemeray/Big-Berlin-Hack-November-2026" }
-$Tag = if ($env:NUTRIGUARD_MODEL_TAG) { $env:NUTRIGUARD_MODEL_TAG } elseif ($env:NUTRIGUARD_RELEASE_TAG) { $env:NUTRIGUARD_RELEASE_TAG } else { "v0.2-lfm25-350m" }
-$Asset = if ($env:NUTRIGUARD_GGUF_ASSET) { $env:NUTRIGUARD_GGUF_ASSET } else { "nutriguard-lfm25-350m-v2-q4_k_m.gguf" }
-$LoraAsset = if ($env:NUTRIGUARD_LORA_ASSET) { $env:NUTRIGUARD_LORA_ASSET } else { "nutriguard-lfm25-350m-v2-lora.tar" }
-$ModelName = if ($env:NUTRIGUARD_OLLAMA_MODEL) { $env:NUTRIGUARD_OLLAMA_MODEL } else { "nutriguard-lfm2-350m-v2" }
+$Tag = if ($env:NUTRIGUARD_MODEL_TAG) { $env:NUTRIGUARD_MODEL_TAG } elseif ($env:NUTRIGUARD_RELEASE_TAG) { $env:NUTRIGUARD_RELEASE_TAG } else { "v0.7-lfm25-350m" }
+$Asset = if ($env:NUTRIGUARD_GGUF_ASSET) { $env:NUTRIGUARD_GGUF_ASSET } else { "nutriguard-lfm25-350m-v7-q4_k_m.gguf" }
+$LoraAsset = if ($env:NUTRIGUARD_LORA_ASSET) { $env:NUTRIGUARD_LORA_ASSET } else { "nutriguard-lfm25-350m-v7-lora.tar" }
+$ModelName = if ($env:NUTRIGUARD_OLLAMA_MODEL) { $env:NUTRIGUARD_OLLAMA_MODEL } else { "nutriguard-lfm2-350m-v7" }
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $OutDir = Join-Path $RepoRoot "ml\experiments\nutriscore-v2\slm-artifact"
@@ -54,4 +54,4 @@ if ((Get-Command ollama -ErrorAction SilentlyContinue) -and (Test-Path $TargetMo
 }
 
 Write-Host "[NutriGuard] Ready! Start bridge with:" -ForegroundColor Green
-Write-Host '  $env:NUTRIGUARD_MODEL = "distil-lfm2-350m-v2"; python ml/experiments/nutriscore-v2/serve_local.py' -ForegroundColor Green
+Write-Host '  $env:NUTRIGUARD_MODEL = "distil-lfm2-350m-v7"; python ml/experiments/nutriscore-v2/serve_local.py' -ForegroundColor Green

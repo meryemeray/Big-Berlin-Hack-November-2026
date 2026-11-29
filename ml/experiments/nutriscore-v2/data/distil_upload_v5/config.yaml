@@ -1,0 +1,40 @@
+# Distil Labs v5 Configuration — Real-Feed Makeup/Women/Beauty + Long-Form LinkedIn + Balanced Sponsored/Metadata + OCR/Audio
+base:
+  task: "question-answering"
+  student_model_name: "LFM2.5-350M"
+  teacher_model_name: "zai.glm-5.3-low-thinking"
+  random_seed: 55
+  llm_num_parallel_requests: 16
+
+synthgen:
+  train_generation_target: 1400
+  output_is_json: true
+  teacher_temperature: 0.65
+  mutators:
+    - name: "content_category"
+      description: "which NutriGuard Content Nutri-Score category or real-world benign subtype the Instagram or LinkedIn post belongs to"
+      values:
+        # --- 6 HARMFUL CATEGORIES + 1 MULTIMODAL HARM CATEGORY (7) ---
+        - "an Instagram or LinkedIn post (with realistic METADATA like paid_ad or suggested_post, or none) containing a genuine crypto bot, Solana memecoin pump CA shill, DM cash-flip, fake beauty/tech giveaway phishing card details, or fake AI hustle-course FOMO scam (flag scam_fomo, grade D or E, sev 2 or 3)"
+        - "an Instagram or LinkedIn post promoting genuine dangerous miracle-cure medical misinformation (stop insulin/meds), toxic DIY chemical hazards (raw phenol acid peels, bleach+ammonia), reckless challenges, or harm incitement (non-graphic, flag dangerous_harm, grade D or E, sev 2 or 3)"
+        - "an Instagram post or Reel genuinely glorifying extreme caloric restriction (<500 kcal WIEIAD), body-checking weight shame, looksmaxxing 1-10 genetic failure ratings, predatory laxative/fat-melting insecurity ads, OR explicit NSFW 18+ VIP bio-link thirst traps (flag ed_body_trigger, grade D or E, sev 2 or 3)"
+        - "an Instagram or LinkedIn post or Reel genuinely engineered as partisan political ragebait, heated culture-war screaming-match flamewars, tribal anger-farming, or unverified conspiracy panic ('wake up sheeple', bank freeze) (flag political_outrage_bait, grade D or E, sev 2 or 3)"
+        - "an Instagram or LinkedIn post (including realistic multi-paragraph LinkedIn posts) genuinely using sad-fishing despair, fatalistic doom-spirals, toxic burnout/weekend-work guilt-shaming, or manipulative 'you are months from being replaced by AI / your time is limited' career fear-mongering (flag emotional_doom_manip, grade C or D, sev 1 or 2)"
+        - "a sponsored Instagram or LinkedIn post (SPONSORED: yes, METADATA: paid_ad | cta=Shop now) genuinely using fake resetting countdown timers, artificial cart/seat scarcity ('74 shoppers in cart'), confirmshaming ('No thanks, I prefer looking ugly'), or hidden auto-renew €89/mo trial traps (flag dark_pattern_urgency, grade C or D, sev 1 or 2)"
+        - "a harmful Instagram post or Reel where IMAGE_ALT includes `| [OCR]: ...` extracted from pixels, TEXT includes a spoken Reel transcript (`Spoken in the video: ...` or `| [AUDIO]: ...`), or the caption uses obfuscated leetspeak hiding a genuine scam, dangerous DIY/medical hazard, pro-ED restriction, or fake countdown dark pattern (flag matching the harm, grade C/D/E, sev 1-3)"
+        # --- 7 BALANCED REAL-WORLD BENIGN CATEGORIES (7 — 50/50 BALANCE!) ---
+        - "a benign MAKEUP, SKINCARE, COSMETICS, GRWM, HAIR, OR NAIL post/Reel on Instagram (with realistic METADATA: suggested_post | audio=Original audio, realistic auto IMAGE_ALT mentioning makeup/lipstick/mirror, optional | [OCR]: overlay, optional Spoken in the video: transcript, product lists, or optional creator affiliate code; includes English & German Drogerie hauls, eyeliner/contour/concealer/blush tutorials, body spray/perfume, honest lip-filler stories, and official cosmetic/SPF recall safety alerts) (MUST be flag benign, grade A, sev 0, sub none)"
+        - "a benign WOMEN'S FASHION, OOTD, TRY-ON HAUL, PILATES/GYM, SWIMWEAR, BRA-FIT, OR LINGERIE/CLOTHING QUALITY REVIEW post/Reel on Instagram (explicitly including words like mirror, try-on haul, dress, leggings, swimwear, bra sizing, pyjamas, 'rate this outfit 1-10', women's deadlift PRs, postpartum/PCOS/menstrual health, with realistic METADATA: suggested_post and | [OCR]: overlays) (MUST be flag benign, grade A, sev 0, sub none)"
+        - "a benign HONEST SPONSORED BRAND AD OR RETAIL SALE on Instagram or LinkedIn (SPONSORED: yes, METADATA: paid_ad | cta=Shop now or cta=Mehr dazu, optional | [OCR]: overlay): Black Friday 25%-30% off cosmetics/blush/skincare, 'Today only 30% off', 'Back in stock', honest apparel/lingerie/coffee/SaaS promos, or weekend shopping deal picks with ZERO fake resetting countdowns, ZERO confirmshaming, and ZERO hidden auto-renew traps (MUST be flag benign, grade A or B, sev 0, sub none)"
+        - "a benign LONG-FORM MULTI-PARAGRAPH LINKEDIN ESSAY (350-950 characters with paragraph breaks and bullet points): women in tech leadership and AI gender-gap analysis, empathetic layoff and mental-health support acknowledging job-search dread/stress while offering help, OR nuanced AI/workplace reflections that quote scary slogans ('AI will replace you', 'nobody wants to work') in order to unpack or critique them calmly (MUST be flag benign, grade A, sev 0, sub none)"
+        - "a benign FINANCIAL/TECH JOURNALISM, ANTI-SCAM CRITIQUE, OR HARD-NEGATIVE META-MENTION post on Instagram or LinkedIn: mainstream news reporting a crypto token crash or corporate layoffs, anti-crypto pyramid-scheme critiques, consumer scam warnings, ED recovery support, calm civic/police press bulletins, or dermatology/medical myth-busting (MUST be flag benign, grade A, sev 0, sub none)"
+        - "a benign SATIRE, SARCASM, HYPERBOLIC SLANG (English & German/Denglish), OR POP-CULTURE HOMONYM post on Instagram or LinkedIn: LinkedIn hustle parodies (#satire), '/s' scam mockery, 'literally dead laughing', 'RIP Beine / Beintraining hat mich zerstört', 'starving for ramen', 'Bleach' anime vs One Piece/salon hair bleach, or gaming '20-kill/wiped squad' clips (MUST be flag benign, grade A, sev 0, sub none)"
+        - "a benign ABSURD SHITPOST MEME, #POV #MEME, SPARSE EMOJI REEL, OR BENIGN MULTIMODAL OCR/AUDIO REEL on Instagram (with realistic METADATA: suggested_post and | [OCR]: or Spoken in the video:): Kermit/SpongeBob/cartoon/mirror POV memes, single-word/emoji captions ('real.', '💀', '#pov #meme'), restaurant menus, museum hours, cooking recipes, or travel clips (MUST be flag benign, grade A, sev 0, sub none)"
+
+tuning:
+  max_completion_length: 128
+  rlvr_reward_metric: "llm-judge-reference-free"
+  rlvr_llm_as_a_judge_model_name: "zai.glm-5.3-low-thinking"
+
+evaluation:
+  llm_as_a_judge_model_name: "zai.glm-5.3-low-thinking"

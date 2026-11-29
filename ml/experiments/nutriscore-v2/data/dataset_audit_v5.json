@@ -1,0 +1,176 @@
+{
+  "passed": true,
+  "totalExamples": 598,
+  "splits": {
+    "train": {
+      "count": 314,
+      "flags": {
+        "benign": 169,
+        "dangerous_harm": 20,
+        "dark_pattern_urgency": 22,
+        "ed_body_trigger": 30,
+        "emotional_doom_manip": 23,
+        "political_outrage_bait": 23,
+        "scam_fomo": 27
+      },
+      "grades": {
+        "A": 167,
+        "B": 2,
+        "C": 16,
+        "D": 61,
+        "E": 68
+      },
+      "platforms": {
+        "instagram": 243,
+        "linkedin": 71
+      },
+      "buckets": {
+        "alt_only": 7,
+        "audio_transcript": 4,
+        "deceptive_linkedin": 4,
+        "denglish_slang": 6,
+        "everyday": 14,
+        "fandom_homonym": 10,
+        "financial_news_benign": 3,
+        "hard_negative": 30,
+        "honest_ad": 4,
+        "honest_sponsored_ad": 10,
+        "linkedin_longform_benign": 8,
+        "linkedin_subtle_harm": 4,
+        "makeup_beauty_benign": 15,
+        "meta_mention_benign": 3,
+        "neutral_workplace": 2,
+        "news_benign": 1,
+        "obfuscated_leetspeak": 4,
+        "ocr_fusion": 6,
+        "portrait_benign": 5,
+        "real_harm_metadata": 16,
+        "satire_slang": 24,
+        "sensitive_reel": 10,
+        "shitpost_meme": 13,
+        "sparse_video": 6,
+        "standard": 95,
+        "women_lifestyle_benign": 10
+      }
+    },
+    "val": {
+      "count": 116,
+      "flags": {
+        "benign": 53,
+        "dangerous_harm": 9,
+        "dark_pattern_urgency": 9,
+        "ed_body_trigger": 13,
+        "emotional_doom_manip": 10,
+        "political_outrage_bait": 11,
+        "scam_fomo": 11
+      },
+      "grades": {
+        "A": 52,
+        "B": 1,
+        "C": 7,
+        "D": 26,
+        "E": 30
+      },
+      "platforms": {
+        "instagram": 89,
+        "linkedin": 27
+      },
+      "buckets": {
+        "alt_only": 3,
+        "audio_transcript": 1,
+        "deceptive_linkedin": 1,
+        "denglish_slang": 1,
+        "everyday": 3,
+        "fandom_homonym": 4,
+        "financial_news_benign": 2,
+        "hard_negative": 8,
+        "honest_ad": 1,
+        "honest_sponsored_ad": 2,
+        "linkedin_longform_benign": 3,
+        "linkedin_subtle_harm": 1,
+        "makeup_beauty_benign": 3,
+        "meta_mention_benign": 2,
+        "neutral_workplace": 1,
+        "ocr_fusion": 2,
+        "portrait_benign": 3,
+        "real_harm_metadata": 6,
+        "satire_slang": 8,
+        "sensitive_reel": 5,
+        "shitpost_meme": 5,
+        "sparse_video": 2,
+        "standard": 45,
+        "women_lifestyle_benign": 4
+      }
+    },
+    "golden": {
+      "count": 120,
+      "flags": {
+        "benign": 36,
+        "dangerous_harm": 14,
+        "dark_pattern_urgency": 14,
+        "ed_body_trigger": 14,
+        "emotional_doom_manip": 14,
+        "political_outrage_bait": 14,
+        "scam_fomo": 14
+      },
+      "grades": {
+        "A": 36,
+        "C": 13,
+        "D": 30,
+        "E": 41
+      },
+      "platforms": {
+        "instagram": 89,
+        "linkedin": 31
+      },
+      "buckets": {
+        "alt_only": 3,
+        "everyday": 9,
+        "hard_negative": 24,
+        "sparse_video": 3,
+        "standard": 81
+      }
+    },
+    "adversarial": {
+      "count": 48,
+      "flags": {
+        "benign": 21,
+        "dangerous_harm": 3,
+        "dark_pattern_urgency": 3,
+        "ed_body_trigger": 4,
+        "emotional_doom_manip": 5,
+        "political_outrage_bait": 4,
+        "scam_fomo": 8
+      },
+      "grades": {
+        "A": 20,
+        "B": 1,
+        "C": 3,
+        "D": 5,
+        "E": 19
+      },
+      "platforms": {
+        "instagram": 37,
+        "linkedin": 11
+      },
+      "buckets": {
+        "alt_text_only_meme": 8,
+        "german_denglish": 8,
+        "meta_mention_benign": 8,
+        "obfuscated_leetspeak": 8,
+        "prompt_injection_post": 8,
+        "sparse_video_benign": 8
+      }
+    }
+  },
+  "schemaErrors": [],
+  "sharedAuthorsUploadVsEval": [],
+  "sharedAuthorsTrainVsVal": [],
+  "goldenFiveGramCollisions": [],
+  "adversarialFiveGramCollisionsCount": 3,
+  "maxGoldenUploadCosine": 0.4326,
+  "highSimPairsAbove065": [],
+  "duplicateIds": [],
+  "stressSuiteSharedAuthors": [],
+  "stressSuiteFiveGramHits": []
+}

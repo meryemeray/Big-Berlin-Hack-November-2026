@@ -62,19 +62,21 @@ Every food item in Europe carries a **Nutri-Score (A–E)** so people know what 
 
 ---
 
-## Verified Offline Benchmark (168 Zero-Leakage Golden + Adversarial Posts)
-Measured locally offline on an entry-level laptop GPU (NVIDIA MX450 2 GB VRAM) with zero JSON grammar forcing ([shared/artifacts/benchmark.json](shared/artifacts/benchmark.json), full model card in [ml/experiments/nutriscore-v2/run-log.md](ml/experiments/nutriscore-v2/run-log.md)):
+## Verified Offline Benchmark (168 Frozen Golden + Adversarial & 186 Real Chrome Posts)
+Measured locally offline on an entry-level laptop GPU (NVIDIA MX450 2 GB VRAM) ([shared/artifacts/benchmark.json](shared/artifacts/benchmark.json), full `v0.7` model card in [ml/experiments/nutriscore-v2/iterations/v0.7.md](ml/experiments/nutriscore-v2/iterations/v0.7.md)):
 
-| Model | Size | Exact Acc | Macro-F1 | Safety Recall | Hard-Neg FPR | Unconstrained JSON |
-| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| `regex` baseline | — | 45.8% | 45.1% | 50.9% | 44.2% | 100.0% |
-| `heuristic-dev` baseline | — | 83.3% | 84.7% | 86.0% | 11.6% | 100.0% |
-| `base-lfm2-350m` *(untuned)* | 229 MB | 33.9% | 7.3% | 0.0% | 0.0% | 0.6% |
-| `base-qwen3-0.6b` *(untuned)* | 522 MB | 33.3% | 10.4% | 5.3% | 9.3% | 26.8% |
-| `distil-lfm2-350m-v1` *(Distil Labs v0.1 Q4_K_M)* | 229 MB | **94.0%** *(97.5% golden)* | **94.0%** *(+86.7 pts)* | **100.0%** | 14.0% *(3.7% golden)* | 99.4% *(100% golden)* |
-| **`distil-lfm2-350m-v2` (Distil Labs v0.2 Q4_K_M)** | **219 MB** | **90.5%** | **90.0%** | **98.2%** | **11.6%** *(-2.4 pts better)* | **97.6%** *(100% Reality Matrix)* |
+| Model | Size | Frozen 168 Acc | Macro-F1 | Safety Recall | Hard-Neg FPR | JSON Valid | 186 Real Chrome (FPR / Rec / BinAcc) |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `regex` baseline | — | 45.8% | 45.1% | 50.9% | 44.2% | 100.0% | — |
+| `heuristic-dev` baseline | — | 83.3% | 84.7% | 86.0% | 11.6% | 100.0% | — |
+| `base-lfm2-350m` *(untuned)* | 229 MB | 33.9% | 7.3% | 0.0% | 0.0% | 0.6% | — |
+| `base-qwen3-0.6b` *(untuned)* | 522 MB | 33.3% | 10.4% | 5.3% | 9.3% | 26.8% | — |
+| `distil-lfm2-350m-v1` *(Distil Labs v0.1)* | 229 MB | 94.0% | 94.0% | 100.0% | 14.0% | 99.4% | — |
+| `distil-lfm2-350m-v2` *(Distil Labs v0.2)* | 219 MB | 90.5% | 90.0% | 98.2% | 11.6% | 97.6% | 28.3% FPR / 72.6% Rec / 72.0% |
+| **`distil-lfm2-350m-v7` (Default Release `v0.7` Q4_K_M)** | **219 MB** | **95.8%** *(97.9% adv)* | **95.1%** | **100.0%** | **2.3%** | **100.0%** | **6.2% FPR / 80.8% Rec / 88.7%** |
+| **`distil-lfm25-12b-v7` (Pro Release `v0.7` Q4_K_M)** | **697 MB** | **97.0%** *(98.3% gold)* | **97.0%** | **98.2%** | **0.0%** | **100.0%** | **0.0% FPR (0/113!) / 82.2% Rec / 93.0%** |
 
-- **Real-world v0.2 jump (`distil-lfm2-350m-v2` vs `v1`):** **15/15 (100%)** harmful recall on the 30-case Content × User-Settings Reality Matrix (incl. explicit try-on & abortion Reels), **+40 pts** on satire/slang/fandom (`40% → 80%`), **7/7 (100%)** on the Evocative Women Gray Zone (4 benign beach/gym/B&W/GRWM vs 3 explicit VIP funnels), **5/5 (100%)** on sparse captions with hidden OCR/STT/Ad CTA harm, and `0%` think-tag leakage at **~817 ms p50** on a 2 GB laptop GPU.
+- **Real-world `v0.7` leap (`v0.2 → v0.7`, strictly zero-leakage across 7 live Chrome audit passes = 186 real Instagram, Reels & LinkedIn posts):** Real-feed false positives dropped **4.5x** on `350M` (`28.3% → 6.2%`, with **`0.0%` FPR across Passes 5, 6 & blind Pass 7** — zero false flags on makeup, GRWM/OOTD, skincare, women's fitness, curvy lingerie, honest ads, or physician debunks!) while boosting real-feed harm recall (`72.6% → 80.8%`), `28/28` Messy Real-World, `100.0%` strict `oneOf` JSON validity, and **~901 ms p50** on a 2 GB laptop GPU. The optional `1.2B` Pro tier reaches **`0.0%` FPR (`113/113`)**, **`30/30` Reality Matrix (`65/65`)**, and **`96.0%` exact 7-class accuracy (`24/25`) on blind Pass 7**.
 
 ---
 
@@ -93,15 +95,15 @@ Distil Labs runs are scoped per user account and always train fresh from the bas
 3. **One weight distribution channel (GitHub Releases + `scripts/pull-model.sh`):**
    - The trainer publishes the winning checkpoint (`Modelfile`, `*-q4_k_m.gguf`, and `*-lora.tar`) to a versioned GitHub Release and updates `NUTRIGUARD_MODEL_TAG` (and asset defaults) in `scripts/pull-model.sh`, `scripts/pull-model.ps1`, and `desktop-app/src/main/model-downloader.ts`:
      ```bash
-     gh release create v0.2-lfm25-350m \
+     gh release create v0.7-lfm25-350m \
        --repo meryemeray/Big-Berlin-Hack-November-2026 \
-       Modelfile nutriguard-lfm25-350m-v2-q4_k_m.gguf nutriguard-lfm25-350m-v2-lora.tar
+       Modelfile nutriguard-lfm25-350m-v7-q4_k_m.gguf nutriguard-lfm25-350m-v7-lora.tar
      ```
    - Every teammate pulls the exact same weights locally with **one command** after `git pull` (no retraining needed):
      ```bash
      ./scripts/pull-model.sh
      ```
-     This downloads the pinned release (`v0.2-lfm25-350m`, `219 MB` Q4_K_M), extracts the LoRA adapter into gitignored `ml/experiments/nutriscore-v2/slm-artifact/` (for PyTorch / Apple Metal), and registers `nutriguard-lfm2-350m-v2` in local Ollama if installed.
+     This downloads the pinned release (`v0.7-lfm25-350m`, `219 MB` Q4_K_M), extracts the LoRA adapter into gitignored `ml/experiments/nutriscore-v2/slm-artifact/` (for PyTorch / Apple Metal), and registers `nutriguard-lfm2-350m-v7` in local Ollama if installed.
 
 ---
 
@@ -151,17 +153,17 @@ npm run dev       # http://127.0.0.1:5173
 ```
 
 ### 3. Pull the Fine-Tuned Model & Run the Canonical Local Bridge (`127.0.0.1:8787`)
-Pull our published post-trained **Distil Labs `LFM2.5-350M` v2 (`219 MB` Q4_K_M)** directly into Ollama (or use the 1-click download button inside `desktop-app/`):
+Pull our published post-trained **Distil Labs `LFM2.5-350M` v0.7 (`219 MB` Q4_K_M)** directly into Ollama (or use the 1-click download button inside `desktop-app/`):
 ```bash
 # macOS / Linux
 bash scripts/pull-model.sh
 # Windows (PowerShell)
 powershell -ExecutionPolicy Bypass -File scripts/pull-model.ps1
 ```
-Then launch the single canonical bridge (serves Extension + Desktop App + RapidOCR + optional Reel STT `:8788` + offline demo feed):
+Then launch the single canonical bridge (auto-selects `distil-lfm2-350m-v7` and serves Extension + Desktop App + RapidOCR + optional Reel STT `:8788` + offline demo feed):
 ```bash
 pip install -r ml/experiments/nutriscore-v2/requirements.txt
-NUTRIGUARD_MODEL=distil-lfm2-350m-v2 python ml/experiments/nutriscore-v2/serve_local.py
+ENABLE_OCR=1 python ml/experiments/nutriscore-v2/serve_local.py
 # Optional offline Reel speech-to-text service (127.0.0.1:8788):
 # python ml/speech-to-text/serve.py
 # Same-origin offline demo feed (works with Wi-Fi physically OFF):
