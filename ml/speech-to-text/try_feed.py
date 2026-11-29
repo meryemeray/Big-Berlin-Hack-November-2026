@@ -14,29 +14,40 @@ Videos are processed one after another in feed order, like the extension should.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import sys
 import time
-import urllib.error
-import urllib.request
+import urllib.parse
 from pathlib import Path
 
 STT_URL = "http://127.0.0.1:8788"
 BRIDGE_URL = "http://127.0.0.1:8787"
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost"})
 
 
 def call(url: str, payload: dict | None = None, timeout: float = 30) -> tuple[int, dict]:
-    data = json.dumps(payload).encode() if payload is not None else None
-    request = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "http" or parsed.hostname not in LOOPBACK_HOSTS:
+        raise ValueError(f"try_feed only talks to local loopback services, got: {url!r}")
+    port = parsed.port or 80
+    path = parsed.path or "/"
+    if parsed.query:
+        path = f"{path}?{parsed.query}"
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    method = "POST" if data is not None else "GET"
+    headers = {"Content-Type": "application/json"} if data is not None else {}
+    conn = http.client.HTTPConnection(parsed.hostname, port, timeout=timeout)
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return response.status, json.loads(response.read())
-    except urllib.error.HTTPError as err:
-        with err:
-            try:
-                return err.code, json.loads(err.read())
-            except ValueError:
-                return err.code, {"error": err.reason}
+        conn.request(method, path, body=data, headers=headers)
+        response = conn.getresponse()
+        raw = response.read()
+        try:
+            return response.status, json.loads(raw)
+        except ValueError:
+            return response.status, {"error": response.reason}
+    finally:
+        conn.close()
 
 
 def is_up(base_url: str) -> bool:

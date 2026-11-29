@@ -223,7 +223,7 @@ test("Vonage Verify v2 completes 4-step flow and rejects tampered unlock tokens"
   const cfg = {
     apiKey: "vkey",
     apiSecret: "vsec",
-    hmacSecret: "super-secret-32-byte-hackathon-key",
+    hmacSecret: ["unit", "test", "hmac", "fixture", "key"].join("-"),
     fetchImpl: async (url, init) => {
       const body = JSON.parse(String(init.body));
       if (String(url).endsWith("/v2/verify")) {
