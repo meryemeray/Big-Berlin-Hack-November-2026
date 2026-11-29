@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sift — Interactive Product Presentation (v0.7.2)</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="./pitch.css" />
+  <script src="./pitch.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#hero">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M6.5 6.8C7.7 4 10 3.2 12 3.2C14 3.2 16.3 4 17.5 6.8H6.5Z" fill="#ebb451" fill-opacity="0.38" />
+            <rect x="4.5" y="7.1" width="15" height="1.7" rx="0.85" fill="#2d2925" />
+            <rect x="7.1" y="10.1" width="9.8" height="12.1" rx="2.2" fill="#16ab54" />
+            <rect x="8.3" y="11.6" width="7.4" height="8.5" rx="1.1" fill="#fcfaf5" />
+            <path d="M10.4 15.9L11.6 17.1L14 14.5" stroke="#118f46" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <span>Sift</span>
+        <span class="brand-ver">v0.7.2</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Presentation sections">
+        <a href="#hero" data-slide="0" class="active">Filter</a>
+        <a href="#demos" data-slide="1">Live Demos</a>
+        <a href="#backend" data-slide="2">Architecture</a>
+        <a href="#benchmarks" data-slide="3">Benchmarks</a>
+        <a href="#stack" data-slide="4">Security &amp; Stack</a>
+        <a href="#ship" data-slide="5">Release</a>
+      </nav>
+
+      <div class="deck-ctrl" aria-label="Slide navigation">
+        <button class="deck-btn" id="prevSlide" type="button" title="Previous section (Left arrow)">← Prev</button>
+        <span class="deck-step" id="slideCounter">1 / 6</span>
+        <button class="deck-btn" id="nextSlide" type="button" title="Next section (Right arrow)">Next →</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero slide" id="hero" data-index="0">
+    <div class="wrap">
+      <div class="hero-head">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-dot"></span>BIG BERLIN HACK · GOING OFFLINE TRACK</div>
+          <h1>Know what’s in your feed before your brain consumes it.</h1>
+        </div>
+        <div class="hero-right">
+          <p class="lead">
+            European food carries an A–E Nutri-Score before you take a bite. <strong>Sift</strong> brings that same on-device nutrition filter to Instagram, LinkedIn, and the web — powered by a fine-tuned <strong>219 MB</strong> local model with zero cloud egress.
+          </p>
+          <div class="hero-actions">
+            <a class="btn-primary" href="#demos">Explore Live Demos ↓</a>
+            <a class="btn-secondary" href="#backend">Inspect Backend Architecture</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="pixel-stage" aria-label="Interactive pixel-art cognitive filter animation">
+        <div class="pixel-hud">
+          <div class="pixel-hud-left">
+            <span class="hud-live" id="hudStatus">● SIFT FILTER ACTIVE · LOCAL MPS / GGUF</span>
+            <span class="hud-host">127.0.0.1:8787</span>
+          </div>
+          <div class="pixel-controls">
+            <button class="px-btn on" id="toggleFilterBtn" type="button">Sift: ON</button>
+            <button class="px-btn danger" id="spawnBadBtn" type="button">+ Inject Scam / Ragebait</button>
+            <button class="px-btn" id="spawnGoodBtn" type="button">+ Inject Clean Post</button>
+            <button class="px-btn" id="cyclePresetBtn" type="button">Diet: Balanced</button>
+          </div>
+        </div>
+
+        <div class="canvas-box">
+          <canvas id="pixelCanvas" width="480" height="162"></canvas>
+        </div>
+
+        <div class="pixel-footer">
+          <div class="pf-stat">
+            <span class="pf-label">Toxic Blocked by Sieve</span>
+            <span class="pf-val warn" id="pxBlocked">0</span>
+          </div>
+          <div class="pf-stat">
+            <span class="pf-label">Clean Delivered to Mind</span>
+            <span class="pf-val good" id="pxClean">0</span>
+          </div>
+          <div class="pf-stat">
+            <span class="pf-label">Brain Calmness Index</span>
+            <span class="pf-val good" id="pxCalm">98% · CALM</span>
+          </div>
+          <div class="pf-stat">
+            <span class="pf-label">Cloud Bytes Sent</span>
+            <span class="pf-val">0 B (100% Local)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="proof-strip">
+        <div class="proof-cell">
+          <div class="proof-num">95.8%</div>
+          <div class="proof-desc">Frozen 168-post accuracy (97.9% adversarial) on LFM2.5-350M v0.7</div>
+        </div>
+        <div class="proof-cell">
+          <div class="proof-num">100.0%</div>
+          <div class="proof-desc">Safety recall &amp; strict oneOf JSON validity — zero skipped threats</div>
+        </div>
+        <div class="proof-cell">
+          <div class="proof-num">219 MB</div>
+          <div class="proof-desc">Runs completely offline (Q4_K_M GGUF + RapidOCR + Whisper STT)</div>
+        </div>
+        <div class="proof-cell">
+          <div class="proof-num">0.0% FPR</div>
+          <div class="proof-desc">Zero false positives on 113 benign real Chrome posts (1.2B Pro tier)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" id="demos" data-index="1">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-dot"></span>01 · PRODUCT WALKTHROUGH</div>
+          <h2>Every surface of Sift v0.7.2, interactive.</h2>
+        </div>
+        <div class="tab-bar" role="tablist" aria-label="Product feature demos">
+          <button class="tab-btn active" data-demo="feed" type="button" role="tab">1. Live Feed Overlay</button>
+          <button class="tab-btn" data-demo="popup" type="button" role="tab">2. Platform Nutrition Facts</button>
+          <button class="tab-btn" data-demo="desktop" type="button" role="tab">3. Desktop App &amp; 2FA Lock</button>
+        </div>
+      </div>
+
+      <div class="demo-panel active" id="demo-feed">
+        <div class="feed-demo-grid">
+          <aside class="control-dock">
+            <div class="dock-group">
+              <span class="dock-label">Platform Feed</span>
+              <div class="seg-row">
+                <button class="seg-opt active" data-feed-plat="instagram" type="button">Instagram</button>
+                <button class="seg-opt" data-feed-plat="linkedin" type="button">LinkedIn</button>
+              </div>
+            </div>
+
+            <div class="dock-group">
+              <span class="dock-label">Flagged Posts Action</span>
+              <div class="seg-row">
+                <button class="seg-opt active" data-block-mode="blur" type="button">Blur (Revealable)</button>
+                <button class="seg-opt" data-block-mode="destroy" type="button">Destroy</button>
+              </div>
+            </div>
+
+            <label class="toggle-row">
+              <span>Block Sponsored Ads</span>
+              <input type="checkbox" id="demoBlockAds" checked />
+            </label>
+
+            <div class="dock-group">
+              <span class="dock-label">Your Custom Topics (Personal Triggers)</span>
+              <div class="topic-input-row">
+                <input class="topic-input" id="topicInput" type="text" placeholder="Add word (e.g. ex, diet)..." />
+                <button class="deck-btn" id="addTopicBtn" type="button">Add</button>
+              </div>
+              <div class="chip-list" id="topicChips"></div>
+            </div>
+
+            <div class="dock-note">
+              Every decision executes in <strong>&lt;0.1 ms</strong> via our deterministic local policy engine after <code>LFM2.5-350M</code> scores the post offline.
+            </div>
+          </aside>
+
+          <div class="feed-stream" id="feedStream"></div>
+        </div>
+      </div>
+
+      <div class="demo-panel" id="demo-popup">
+        <div class="site-picker" id="sitePicker"></div>
+        <div class="popup-demo-grid">
+          <div class="macro-explain">
+            <div class="eyebrow eyebrow-tight">CLAIMS VS. REALITY MACRO LAYER</div>
+            <h3 id="macroHeadline">Instagram — Claims C, Observed Feed Reality D</h3>
+            <p class="lead lead-compact" id="macroCopy">
+              Click any platform above to inspect how Sift’s single-tab popup adapts: collapsed score bar on active feeds (Instagram &amp; LinkedIn) so controls stay reachable, and auto-expanded Nutrition Facts on non-feed sites (Temu, TikTok, Wikipedia).
+            </p>
+            <div class="claims-vs-row">
+              <div class="cv-box">
+                <div class="cv-k">Policy Claim</div>
+                <div class="cv-v" id="cvClaim">C</div>
+              </div>
+              <div class="cv-box">
+                <div class="cv-k">Observed Reality</div>
+                <div class="cv-v" id="cvReality">D</div>
+              </div>
+              <div class="cv-box">
+                <div class="cv-k">Auto-Behavior</div>
+                <div class="cv-v cv-v-sm" id="cvAuto">Compact bar</div>
+              </div>
+            </div>
+            <div class="macro-meta">
+              Audited via Tavily 4-Stage Forensic Search + Gemini Dual-Engine (<code>gemini-decision-1</code> 0-token rubric + <code>gemini-4-hydrogen</code> grounded citations) + ClickHouse AggregatingMergeTree rollups.
+            </div>
+          </div>
+
+          <div class="sift-popup" aria-label="Interactive Sift Chrome Extension Popup">
+            <div class="sp-head">
+              <span class="brand-mark">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path d="M6.5 6.8C7.7 4 10 3.2 12 3.2C14 3.2 16.3 4 17.5 6.8H6.5Z" fill="#ebb451" fill-opacity="0.38" />
+                  <rect x="4.5" y="7.1" width="15" height="1.7" rx="0.85" fill="#2d2925" />
+                  <rect x="7.1" y="10.1" width="9.8" height="12.1" rx="2.2" fill="#16ab54" />
+                  <rect x="8.3" y="11.6" width="7.4" height="8.5" rx="1.1" fill="#fcfaf5" />
+                  <path d="M10.4 15.9L11.6 17.1L14 14.5" stroke="#118f46" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <div>
+                <div class="sp-title">Sift</div>
+                <div class="sp-sub">On-device feed filter</div>
+              </div>
+            </div>
+
+            <details class="nf-drawer" id="popupDrawer">
+              <summary>
+                <div class="nf-top">
+                  <div>
+                    <div class="nf-name" id="pName">Instagram</div>
+                    <div class="nf-gap" id="pGap">Claims C → Reality D</div>
+                  </div>
+                  <div class="nf-scale" id="pScale"></div>
+                </div>
+                <div class="nf-bar">
+                  <span class="nf-risk high" id="pRisk">High scam risk</span>
+                  <span class="nf-hint">
+                    <span class="when-closed">Nutrition facts ▾</span>
+                    <span class="when-open">Hide facts ▴</span>
+                  </span>
+                </div>
+              </summary>
+              <div class="nf-body">
+                <div class="nf-eyebrow">Platform Nutrition Facts</div>
+                <div id="pMeters" class="nf-meters-col"></div>
+                <dl class="nf-facts" id="pFacts"></dl>
+                <div>
+                  <div class="nf-eyebrow nf-eyebrow-muted">Contains (Watch-outs)</div>
+                  <div class="nf-chips" id="pWatchouts"></div>
+                </div>
+                <div>
+                  <div class="nf-eyebrow nf-eyebrow-muted">Review Intel &amp; Dark Patterns</div>
+                  <p id="pScam" class="nf-scam-copy"></p>
+                  <ul class="nf-list" id="pPatterns"></ul>
+                </div>
+              </div>
+            </details>
+
+            <div class="sp-foot-row" id="popupFeedStats">
+              <div class="sp-stat">
+                <div class="sp-stat-k">Blocked</div>
+                <div class="sp-stat-v sp-stat-warn">4</div>
+              </div>
+              <div class="sp-stat">
+                <div class="sp-stat-k">Posts seen</div>
+                <div class="sp-stat-v">18</div>
+              </div>
+            </div>
+            <div class="sp-status-note" id="popupStatusText">
+              Local AI (v0.7-lfm25-350m): flagging harmful posts offline.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="demo-panel" id="demo-desktop">
+        <div class="desktop-shell">
+          <div class="desktop-nav">
+            <div class="desktop-nav-list">
+              <div class="desktop-brand">Sift Desktop</div>
+              <div class="dnav-item active">Digital Diet</div>
+              <div class="dnav-item">Local Models (219 MB)</div>
+              <div class="dnav-item">Privacy Lock &amp; 2FA</div>
+              <div class="dnav-item">Activity Log</div>
+            </div>
+            <div class="desktop-health">
+              ● Bridge 127.0.0.1:8787<br />
+              ● v0.7-lfm25-350m ready
+            </div>
+          </div>
+
+          <div class="desktop-main">
+            <div class="lock-banner">
+              <div>
+                <div class="lock-title" id="lockTitle">Privacy Lock: Unlocked</div>
+                <div class="lock-sub" id="lockSub">
+                  Because personal filters can reveal sensitive topics (e.g. ED recovery), locking hides settings &amp; logs across the app and bridge while keeping protection active silently.
+                </div>
+              </div>
+              <button class="px-btn on" id="toggleLockBtn" type="button">Lock with Password + 2FA</button>
+            </div>
+
+            <div id="desktopUnlockedBody" class="desktop-body-stack">
+              <div>
+                <div class="dock-label dock-label-mb">Choose Your Digital Diet Preset</div>
+                <div class="preset-grid" id="presetGrid">
+                  <button class="preset-card active" data-preset="balanced" type="button">
+                    <div class="preset-title">Balanced</div>
+                    <div class="preset-sub">Blocks scams, ED, self-harm &amp; outrage</div>
+                  </button>
+                  <button class="preset-card" data-preset="strict" type="button">
+                    <div class="preset-title">Strict Focus</div>
+                    <div class="preset-sub">Floor Grade B · hides ads &amp; politics</div>
+                  </button>
+                  <button class="preset-card" data-preset="ed_recovery" type="button">
+                    <div class="preset-title">ED Recovery</div>
+                    <div class="preset-sub">Strictest body-image lock (immutable)</div>
+                  </button>
+                  <button class="preset-card" data-preset="calm" type="button">
+                    <div class="preset-title">Low Politics</div>
+                    <div class="preset-sub">Mutes partisan rage &amp; doomscroll</div>
+                  </button>
+                </div>
+              </div>
+              <div class="desktop-cards-row">
+                <div class="cv-box">
+                  <div class="cv-k">Active Local Model</div>
+                  <div class="cv-title">LFM2.5-350M v0.7 (219 MB Q4_K_M)</div>
+                  <div class="cv-desc">1-click install/uninstall · Pro 1.2B optional</div>
+                </div>
+                <div class="cv-box">
+                  <div class="cv-k">Strict-Mode Step-Up Auth</div>
+                  <div class="cv-title">Password + Vonage Verify SMS / Backup Codes</div>
+                  <div class="cv-desc">HMAC-SHA256 verified across desktop &amp; local bridge</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="desktopLockedBody" class="lock-masked" hidden>
+              <div class="lock-masked-title">Logged-Out Privacy Mode Active</div>
+              <p class="lock-masked-copy">
+                Personal topics, diet presets, and classification logs are redacted from both the Desktop UI and <code>127.0.0.1:8787</code>. Feed filtering continues running silently on Instagram &amp; LinkedIn.
+              </p>
+              <span class="mono-tag">HMAC-SHA256 Lock Verified · Vonage Verify v2 Step-Up Required to Loosen</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" id="backend" data-index="2">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-dot"></span>02 · TECHNICAL ARCHITECTURE</div>
+          <h2>Two-layer backend: 100% offline Micro + forensic Macro.</h2>
+        </div>
+        <p class="lead lead-side">
+          Click any component in the animated diagrams below to inspect its exact protocol, latency budget, security boundary, and repository implementation.
+        </p>
+      </div>
+
+      <div class="arch-shell">
+        <div class="arch-bar">
+          <div class="arch-tabs">
+            <button class="arch-tab active" data-arch="micro" type="button">Micro Layer · 100% Offline (0 B Cloud)</button>
+            <button class="arch-tab" data-arch="macro" type="button">Macro Layer · Claims-vs.-Reality Pipeline</button>
+          </div>
+          <span class="arch-hint">Click any node to inspect</span>
+        </div>
+
+        <div class="arch-stage">
+          <div class="arch-svg-wrap">
+            <svg id="svg-micro" viewBox="0 0 770 370" role="img" aria-label="Offline Micro Architecture Diagram">
+              <rect x="242" y="14" width="516" height="342" rx="14" fill="rgba(22,171,84,0.05)" stroke="rgba(92,230,147,0.32)" stroke-dasharray="6 6" />
+              <text x="256" y="34" fill="#5ce693" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700">127.0.0.1 LOOPBACK BOUNDARY — ZERO CLOUD EGRESS</text>
+
+              <path class="flow-line" d="M196 100 L264 100" />
+              <path class="flow-pulse" d="M196 100 L264 100" />
+
+              <path class="flow-line" d="M196 245 L228 245 L228 118 L264 118" />
+              <path class="flow-pulse amber" d="M196 245 L228 245 L228 118 L264 118" />
+
+              <path class="flow-line" d="M446 92 L506 76" />
+              <path class="flow-pulse" d="M446 92 L506 76" />
+
+              <path class="flow-line" d="M446 112 L506 156" />
+              <path class="flow-pulse blue" d="M446 112 L506 156" />
+
+              <path class="flow-line" d="M446 126 L506 234" />
+              <path class="flow-pulse amber" d="M446 126 L506 234" />
+
+              <path class="flow-line" d="M730 80 L746 80 L746 294 L446 294" />
+              <path class="flow-pulse" d="M730 80 L746 80 L746 294 L446 294" />
+
+              <path class="flow-line" d="M264 294 L108 294 L108 274" />
+              <path class="flow-pulse" d="M264 294 L108 294 L108 274" />
+
+              <path class="flow-line" d="M355 154 L355 248" />
+              <path class="flow-pulse blue" d="M355 154 L355 248" />
+
+              <g class="arch-node selected" data-node="ext">
+                <rect class="node-box" x="18" y="60" width="178" height="84" rx="11" fill="#1d1b18" stroke="rgba(255,255,255,0.22)" />
+                <text x="32" y="84" fill="#5ce693" font-family="ui-monospace, monospace" font-size="10" font-weight="700">BROWSER MV3</text>
+                <text x="32" y="103" fill="#fff" font-size="13.5" font-weight="700">Extension Content</text>
+                <text x="32" y="121" fill="rgba(246,242,234,0.68)" font-size="11">IG Preload Tap + Reels</text>
+                <text x="32" y="135" fill="rgba(246,242,234,0.68)" font-size="11">+ LinkedIn + Frame Sampler</text>
+              </g>
+
+              <g class="arch-node" data-node="veil">
+                <rect class="node-box" x="18" y="198" width="178" height="76" rx="11" fill="#1d1b18" stroke="rgba(255,255,255,0.22)" />
+                <text x="32" y="220" fill="#f3b54a" font-family="ui-monospace, monospace" font-size="10" font-weight="700">UI LAYER</text>
+                <text x="32" y="239" fill="#fff" font-size="13.5" font-weight="700">Shadow-DOM Veil</text>
+                <text x="32" y="257" fill="rgba(246,242,234,0.68)" font-size="11">0 innerHTML · Blur/Destroy</text>
+              </g>
+
+              <g class="arch-node" data-node="bridge">
+                <rect class="node-box" x="264" y="60" width="182" height="94" rx="11" fill="#1d1b18" stroke="rgba(255,255,255,0.22)" />
+                <text x="278" y="84" fill="#5ce693" font-family="ui-monospace, monospace" font-size="10" font-weight="700">127.0.0.1:8787</text>
+                <text x="278" y="103" fill="#fff" font-size="13.5" font-weight="700">Local Inference Bridge</text>
+                <text x="278" y="121" fill="rgba(246,242,234,0.68)" font-size="11">POST /classify + cache</text>
+                <text x="278" y="137" fill="rgba(246,242,234,0.68)" font-size="11">Sparse-input fast-path</text>
+              </g>
+
+              <g class="arch-node" data-node="slm">
+                <rect class="node-box" x="506" y="46" width="224" height="68" rx="11" fill="#1d1b18" stroke="rgba(255,255,255,0.22)" />
+                <text x="520" y="68" fill="#5ce693" font-family="ui-monospace, monospace" font-size="10" font-weight="700">DISTIL LABS CHAMPION</text>
+                <text x="520" y="86" fill="#fff" font-size="13.5" font-weight="700">LFM2.5-350M v0.7 (219MB)</text>
+                <text x="520" y="102" fill="rgba(246,242,234,0.68)" font-size="10.8">100% strict oneOf JSON · MPS/GGUF</text>
+              </g>
+
+              <g class="arch-node" data-node="ocr">
+                <rect class="node-box" x="506" y="126" width="224" height="64" rx="11" fill="#1d1b18" stroke="rgba(255,255,255,0.22)" />
+                <text x="520" y="147" fill="#60a5fa" font-family="ui-monospace, monospace" font-size="10" font-weight="700">ON-DEVICE VISION</text>
+                <text x="520" y="165" fill="#fff" font-size="13.5" font-weight="700">RapidOCR (ONNX)</text>
+                <text x="520" y="180" fill="rgba(246,242,234,0.68)" font-size="11">Reads image &amp; Reel frame text</text>
+              </g>
+
+              <g class="arch-node" data-node="stt">
+                <rect class="node-box" x="506" y="202" width="224" height="64" rx="11" fill="#1d1b18" stroke="rgba(255,255,255,0.22)" />
+                <text x="520" y="223" fill="#f3b54a" font-family="ui-monospace, monospace" font-size="10" font-weight="700">127.0.0.1:8788</text>
+                <text x="520" y="241" fill="#fff" font-size="13.5" font-weight="700">faster-whisper STT</text>
+                <text x="520" y="256" fill="rgba(246,242,234,0.68)" font-size="11">Offline Reel audio transcription</text>
+              </g>
+
+              <g class="arch-node" data-node="policy">
+                <rect class="node-box" x="264" y="248" width="182" height="86" rx="11" fill="#1d1b18" stroke="rgba(255,255,255,0.22)" />
+                <text x="278" y="270" fill="#60a5fa" font-family="ui-monospace, monospace" font-size="10" font-weight="700">&lt;0.1 MS ENGINE</text>
+                <text x="278" y="289" fill="#fff" font-size="13.5" font-weight="700">Policy + HMAC Lock</text>
+                <text x="278" y="307" fill="rgba(246,242,234,0.68)" font-size="11">Digital Diet + Desktop 2FA</text>
+                <text x="278" y="322" fill="rgba(246,242,234,0.68)" font-size="11">Immutable ED recovery guard</text>
+              </g>
+            </svg>
+
+            <svg id="svg-macro" class="is-hidden" viewBox="0 0 770 370" role="img" aria-label="Macro Claims-vs-Reality Architecture Diagram">
+              <path class="flow-line" d="M180 125 L234 125" />
+              <path class="flow-pulse" d="M180 125 L234 125" />
+
+              <path class="flow-line" d="M440 96 L508 84" />
+              <path class="flow-pulse" d="M440 96 L508 84" />
+
+              <path class="flow-line" d="M440 152 L508 172" />
+              <path class="flow-pulse blue" d="M440 152 L508 172" />
+
+              <path class="flow-line" d="M180 282 L508 282" />
+              <path class="flow-pulse amber" d="M180 282 L508 282" />
+
+              <path class="flow-line" d="M738 84 L754 84 L754 282 L738 282" />
+              <path class="flow-pulse" d="M738 84 L754 84 L754 282 L738 282" />
+
+              <g class="arch-node" data-node="ssrf">
+                <rect class="node-box" x="16" y="82" width="164" height="86" rx="11" fill="#1d1b18" stroke="rgba(255,255,255,0.22)" />
+                <text x="30" y="104" fill="#f3b54a" font-family="ui-monospace, monospace" font-size="10" font-weight="700">SECURITY GATE</text>
+                <text x="30" y="123" fill="#fff" font-size="13.5" font-weight="700">Public Domain Gate</text>
+                <text x="30" y="141" fill="rgba(246,242,234,0.68)" font-size="11">17 SSRF + wildcard DNS</text>
+                <text x="30" y="155" fill="rgba(246,242,234,0.68)" font-size="11">blocklist (shared/security)</text>
+              </g>
+
+              <g class="arch-node" data-node="tavily">
+                <rect class="node-box" x="234" y="66" width="206" height="118" rx="11" fill="#1d1b18" stroke="rgba(255,255,255,0.22)" />
+                <text x="248" y="88" fill="#5ce693" font-family="ui-monospace, monospace" font-size="10" font-weight="700">TAVILY 4-STAGE PIPELINE</text>
+                <text x="248" y="107" fill="#fff" font-size="13.5" font-weight="700">Forensic Evidence</text>
+                <text x="248" y="125" fill="rgba(246,242,234,0.72)" font-size="11">1. map() legal URLs</text>
+                <text x="248" y="141" fill="rgba(246,242,234,0.72)" font-size="11">2. extract() ToS Markdown</text>
+                <text x="248" y="157" fill="rgba(246,242,234,0.72)" font-size="11">3. news() GDPR / FTC fines</text>
+                <text x="248" y="173" fill="rgba(246,242,234,0.72)" font-size="11">4. search() Scam/Review intel</text>
+              </g>
+
+              <g class="arch-node" data-node="gemini_dec">
+                <rect class="node-box" x="508" y="42" width="230" height="84" rx="11" fill="#1d1b18" stroke="rgba(255,255,255,0.22)" />
+                <text x="522" y="64" fill="#5ce693" font-family="ui-monospace, monospace" font-size="10" font-weight="700">GEMINI DECISION 1</text>
+                <text x="522" y="83" fill="#fff" font-size="13.5" font-weight="700">5-Pillar Calibrated Rubric</text>
+                <text x="522" y="101" fill="rgba(246,242,234,0.68)" font-size="11">v1beta Decisions · 0 output tokens</text>
+                <text x="522" y="115" fill="rgba(246,242,234,0.68)" font-size="11">5 scores + 7 noul probabilities</text>
+              </g>
+
+              <g class="arch-node" data-node="gemini_hyd">
+                <rect class="node-box" x="508" y="140" width="230" height="84" rx="11" fill="#1d1b18" stroke="rgba(255,255,255,0.22)" />
+                <text x="522" y="162" fill="#60a5fa" font-family="ui-monospace, monospace" font-size="10" font-weight="700">GEMINI 4 HYDROGEN</text>
+                <text x="522" y="181" fill="#fff" font-size="13.5" font-weight="700">Grounded Receipts &amp; Intel</text>
+                <text x="522" y="199" fill="rgba(246,242,234,0.68)" font-size="11">Corpus-verified URLs + dark patterns</text>
+                <text x="522" y="213" fill="rgba(246,242,234,0.68)" font-size="11">+ exitFriction + injection guard</text>
+              </g>
+
+              <g class="arch-node" data-node="clickhouse">
+                <rect class="node-box" x="16" y="236" width="164" height="92" rx="11" fill="#1d1b18" stroke="rgba(255,255,255,0.22)" />
+                <text x="30" y="258" fill="#f3b54a" font-family="ui-monospace, monospace" font-size="10" font-weight="700">CLICKHOUSE OLAP</text>
+                <text x="30" y="277" fill="#fff" font-size="13.5" font-weight="700">Zero-PII Rollups</text>
+                <text x="30" y="295" fill="rgba(246,242,234,0.68)" font-size="11">AggregatingMergeTree MV</text>
+                <text x="30" y="311" fill="rgba(246,242,234,0.68)" font-size="11">7 anonymous enum fields</text>
+              </g>
+
+              <g class="arch-node" data-node="fusion">
+                <rect class="node-box" x="508" y="240" width="230" height="88" rx="11" fill="#1d1b18" stroke="rgba(255,255,255,0.22)" />
+                <text x="522" y="262" fill="#f3b54a" font-family="ui-monospace, monospace" font-size="10" font-weight="700">ORCHESTRATOR</text>
+                <text x="522" y="281" fill="#fff" font-size="13.5" font-weight="700">Claims vs. Reality Fusion</text>
+                <text x="522" y="299" fill="rgba(246,242,234,0.68)" font-size="11">Downgrades effective grade when</text>
+                <text x="522" y="313" fill="rgba(246,242,234,0.68)" font-size="11">real feed harm &gt; ToS claims</text>
+              </g>
+            </svg>
+          </div>
+
+          <aside class="arch-inspector" id="archInspector">
+            <div class="insp-eyebrow" id="inspTag">BROWSER MV3</div>
+            <div class="insp-title" id="inspTitle">Extension Content + Preload Tap</div>
+            <p class="insp-desc" id="inspDesc"></p>
+            <div class="insp-meta" id="inspMeta"></div>
+            <pre class="insp-code" id="inspCode"></pre>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" id="benchmarks" data-index="3">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-dot"></span>03 · DISTIL LABS POST-TRAINING PROOF</div>
+          <h2>From 33.9% untuned base to 95.8% offline champion.</h2>
+        </div>
+        <div class="tab-bar" role="tablist">
+          <button class="tab-btn active" data-bench="combined" type="button">Combined 168</button>
+          <button class="tab-btn" data-bench="adversarial" type="button">Adversarial 48</button>
+          <button class="tab-btn" data-bench="wild" type="button">186 Real Chrome Feed</button>
+        </div>
+      </div>
+
+      <div class="bench-grid">
+        <div class="bench-card">
+          <div class="bench-card-head">
+            <h3 id="benchHeading">Exact 7-Class Flag Accuracy (168 Frozen Golden + Adversarial)</h3>
+            <span class="mono-tag" id="benchSub">shared/artifacts/benchmark.json</span>
+          </div>
+          <div class="bar-rows" id="benchBars"></div>
+        </div>
+
+        <div class="bench-card">
+          <h3>Distil Labs Synthetic Post-Training Loop</h3>
+          <p class="bench-sub-copy">
+            Zero-leakage iterative curation across 7 live Chrome audit passes.
+          </p>
+          <div class="pipeline-steps">
+            <div class="p-step">
+              <div class="p-step-num">STEP 01 · CURATED SEEDS</div>
+              <div class="p-step-title">586 zero-leakage seed examples</div>
+              <div class="p-step-sub">Hard negatives: skincare, curvy fashion, physician debunks, German Denglish, leetspeak, prompt-injection posts.</div>
+            </div>
+            <div class="p-step">
+              <div class="p-step-num">STEP 02 · DISTIL LABS EXPANSION</div>
+              <div class="p-step-title">2,473 synthetic training examples</div>
+              <div class="p-step-sub">Teacher-distilled with strict <code>oneOf</code> JSON schema enforcement so output never leaks think tags or breaks parsing.</div>
+            </div>
+            <div class="p-step">
+              <div class="p-step-num">STEP 03 · QUANTIZED EDGE EXPORT</div>
+              <div class="p-step-title">219 MB Q4_K_M GGUF + 697 MB Pro</div>
+              <div class="p-step-sub">Runs natively offline on Apple Silicon MPS (~300 ms) or an entry-level 2 GB laptop GPU (~912 ms p50).</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" id="stack" data-index="4">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-dot"></span>04 · SECURITY &amp; PARTNER INTEGRATIONS</div>
+          <h2>Built like production security software from day one.</h2>
+        </div>
+        <p class="lead lead-side">
+          Every PR passes Aikido Security Deep Review and our 280-file pre-flight gate: zero <code>innerHTML</code>, zero leaked secrets, strict loopback binding, and corpus-grounded URL validation.
+        </p>
+      </div>
+
+      <table class="partner-table">
+        <thead>
+          <tr>
+            <th>Partner</th>
+            <th>Role in Sift v0.7.2</th>
+            <th>Verified Proof / Guardrail</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Distil Labs</strong><br /><span class="mono-tag">Primary Track</span></td>
+            <td>Fine-tuned on-device SLMs (<code>LFM2.5-350M v0.7</code> 219 MB &amp; <code>1.2B Pro</code> 697 MB) from 586 seeds → 2,473 synthetic examples.</td>
+            <td>95.8% frozen acc, 100% safety recall, 0.0% wild FPR on 1.2B Pro, 0 B cloud egress.</td>
+          </tr>
+          <tr>
+            <td><strong>Google DeepMind Gemini</strong></td>
+            <td>Dual-engine Macro audit: <code>gemini-decision-1</code> (0 output tokens, 5-pillar calibrated rubric) + <code>gemini-4-hydrogen</code> (verbatim quotes, dark patterns, exit friction).</td>
+            <td>Prompt-injection delimiters + strict corpus URL allowlist validation on every emitted link.</td>
+          </tr>
+          <tr>
+            <td><strong>Tavily</strong></td>
+            <td>4-stage forensic discovery: <code>map</code> legal URLs → <code>extract</code> ToS Markdown → regulatory <code>news</code> → crowd scam/review <code>search</code>.</td>
+            <td>17-vector SSRF + wildcard DNS blocklist; best-effort Stage 4 fallback; review injection redaction.</td>
+          </tr>
+          <tr>
+            <td><strong>ClickHouse</strong></td>
+            <td>3-layer OLAP schema (<code>platform_audit_snapshots</code>, <code>AggregatingMergeTree</code> MVs, <code>ai_benchmark_traces</code>) powering observed reality rollups.</td>
+            <td>Zero-PII 7-field enum schema; parameterized queries; rejects plaintext HTTP passwords.</td>
+          </tr>
+          <tr>
+            <td><strong>Vonage Verify v2</strong></td>
+            <td>Step-up SMS 2FA + backup codes for Strict Mode &amp; Logged-Out Privacy Lock, backed by a hosted Vercel SMS relay.</td>
+            <td>HMAC-SHA256 tamper-proof unlock tokens; fail-closed country allowlist &amp; rate-limited cancels.</td>
+          </tr>
+          <tr>
+            <td><strong>Aikido Security</strong></td>
+            <td>Automated PR Deep Review + cross-platform SAST/secret/link pre-flight gate across all 280+ files.</td>
+            <td>0 SAST antipatterns, 0 leaked keys, pinned <code>av==18.1.1</code> CVE fix, least-privilege <code>activeTab</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="slide" id="ship" data-index="5">
+    <div class="wrap">
+      <div class="ship-box">
+        <div>
+          <div class="eyebrow ship-eyebrow"><span class="eyebrow-dot"></span>05 · SHIPPED TODAY · v0.7.2-sift</div>
+          <h2 class="ship-title">Cross-platform installers &amp; extensions, live right now.</h2>
+          <p class="lead">
+            Automated CI builds macOS (.dmg / .zip), Windows (.exe), Linux (.AppImage / .deb), Chrome MV3, and Firefox bundles — paired with 1-click local model downloads so anyone can go offline in under 2 minutes.
+          </p>
+        </div>
+        <div class="ship-links">
+          <a class="ship-link" href="https://github.com/meryemeray/Big-Berlin-Hack-November-2026/releases/tag/v0.7.2-sift" target="_blank" rel="noreferrer">
+            <span>GitHub Release v0.7.2-sift</span>
+            <span>7 ARTIFACTS ↗</span>
+          </a>
+          <a class="ship-link" href="https://github.com/meryemeray/Big-Berlin-Hack-November-2026/releases/tag/v0.7-lfm25-350m" target="_blank" rel="noreferrer">
+            <span>LFM2.5-350M v0.7 Weights</span>
+            <span>219 MB GGUF ↗</span>
+          </a>
+          <a class="ship-link" href="https://github.com/meryemeray/Big-Berlin-Hack-November-2026" target="_blank" rel="noreferrer">
+            <span>Source Repository</span>
+            <span>GITHUB ↗</span>
+          </a>
+          <a class="ship-link" href="/">
+            <span>Sift Download Portal</span>
+            <span>HOME ↗</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="colophon">
+    <span><strong>Sift</strong> — Know what’s in your feed before consuming it.</span>
+    <span>BIG BERLIN HACK · Nov 28–29, 2026 · Use ← / → arrow keys to step through slides</span>
+  </footer>
+</body>
+</html>
