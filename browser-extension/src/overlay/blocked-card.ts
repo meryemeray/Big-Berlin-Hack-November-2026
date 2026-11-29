@@ -204,17 +204,52 @@ function siftIcon(): SVGSVGElement {
   svg.setAttribute('class', 'icon');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
-  for (const d of ['M4.5 6.5h15', 'M7.25 11.25h9.5', 'M9.75 16h4.5']) {
-    const bar = document.createElementNS(ns, 'path');
-    bar.setAttribute('d', d);
-    svg.append(bar);
+  const grains: ReadonlyArray<readonly [string, string, string]> = [
+    ['7.2', '3.2', '0.85'],
+    ['10.2', '2.3', '0.95'],
+    ['13.8', '2.5', '0.9'],
+    ['16.8', '3.2', '0.8'],
+    ['9', '4.7', '0.75'],
+    ['12', '4.4', '0.9'],
+    ['15', '4.7', '0.75'],
+  ];
+  for (const [cx, cy, r] of grains) {
+    const dot = document.createElementNS(ns, 'circle');
+    dot.setAttribute('cx', cx);
+    dot.setAttribute('cy', cy);
+    dot.setAttribute('r', r);
+    dot.setAttribute('fill', '#ecc168');
+    dot.setAttribute('stroke', 'none');
+    svg.append(dot);
   }
-  const dot = document.createElementNS(ns, 'circle');
-  dot.setAttribute('cx', '12');
-  dot.setAttribute('cy', '20');
-  dot.setAttribute('r', '1.65');
-  dot.setAttribute('fill', '#38d16a');
-  dot.setAttribute('stroke', 'none');
-  svg.append(dot);
+  const funnel = document.createElementNS(ns, 'path');
+  funnel.setAttribute('d', 'M4.5 6.4H19.5L14.7 9.6H9.3L4.5 6.4Z');
+  const phone = document.createElementNS(ns, 'rect');
+  phone.setAttribute('x', '8.1');
+  phone.setAttribute('y', '11.4');
+  phone.setAttribute('width', '7.8');
+  phone.setAttribute('height', '10.8');
+  phone.setAttribute('rx', '1.75');
+  phone.setAttribute('fill', '#38d16a');
+  phone.setAttribute('stroke', 'none');
+  const screen = document.createElementNS(ns, 'rect');
+  screen.setAttribute('x', '9');
+  screen.setAttribute('y', '12.75');
+  screen.setAttribute('width', '6');
+  screen.setAttribute('height', '7.7');
+  screen.setAttribute('rx', '0.85');
+  screen.setAttribute('fill', '#ffffff');
+  screen.setAttribute('fill-opacity', '0.2');
+  screen.setAttribute('stroke', 'none');
+  const bar = document.createElementNS(ns, 'rect');
+  bar.setAttribute('x', '10.55');
+  bar.setAttribute('y', '21.05');
+  bar.setAttribute('width', '2.9');
+  bar.setAttribute('height', '0.55');
+  bar.setAttribute('rx', '0.275');
+  bar.setAttribute('fill', '#ffffff');
+  bar.setAttribute('fill-opacity', '0.8');
+  bar.setAttribute('stroke', 'none');
+  svg.append(funnel, phone, screen, bar);
   return svg;
 }

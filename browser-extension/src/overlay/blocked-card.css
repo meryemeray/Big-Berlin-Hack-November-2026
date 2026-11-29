@@ -105,7 +105,7 @@
   backdrop-filter: blur(12px);
   fill: none;
   stroke: var(--ng-text);
-  stroke-width: 2.1;
+  stroke-width: 1.55;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
