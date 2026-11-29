@@ -30,9 +30,9 @@ if [[ ! -f "${ARTIFACT_DIR}/Modelfile" && -f "${REPO_ROOT}/ml/experiments/nutris
   cp "${REPO_ROOT}/ml/experiments/nutriscore-v2/Modelfile.distil" "${ARTIFACT_DIR}/Modelfile"
 fi
 
-LORA_TAR="$(find "${ARTIFACT_DIR}" -maxdepth 1 -name '*-lora.tar' | head -n 1 || true)"
-if [[ -n "${LORA_TAR}" ]]; then
-  echo "[NutriGuard] Extracting LoRA adapter into ${ARTIFACT_DIR}..."
+LORA_TAR="${ARTIFACT_DIR}/${LORA_ASSET}"
+if [[ -f "${LORA_TAR}" ]]; then
+  echo "[NutriGuard] Extracting LoRA adapter (${LORA_ASSET}) into ${ARTIFACT_DIR}..."
   tar -xf "${LORA_TAR}" -C "${ARTIFACT_DIR}"
 fi
 

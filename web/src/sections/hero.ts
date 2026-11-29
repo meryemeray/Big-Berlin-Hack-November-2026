@@ -130,7 +130,7 @@ export function createHero(
       primaryCta.removeAttribute('target');
       primaryCta.removeAttribute('rel');
       primaryCtaLabel.textContent = `Download for ${platform.label}`;
-      metaVersion.textContent = `macOS · Windows · Linux + Chrome & Firefox · 229 MB local model`;
+      metaVersion.textContent = `macOS · Windows · Linux + Chrome & Firefox · ${next.modelSizeLabel} local model`;
     }
   }
 
@@ -202,7 +202,7 @@ export function createHero(
           'div',
           { class: 'eyebrow' },
           h('span', { class: 'eyebrow-dot', 'aria-hidden': 'true' }),
-          '100% On-Device · 229 MB Distil Labs SLM · 0 Bytes to Cloud',
+          '100% On-Device · 219 MB Distil Labs SLM · 0 Bytes to Cloud',
         ),
         h(
           'h1',
@@ -230,10 +230,10 @@ export function createHero(
         h(
           'div',
           { class: 'hero-trust-strip' },
-          h('span', { class: 'micro-pill' }, h('strong', {}, '94.0%'), ' Macro-F1'),
+          h('span', { class: 'micro-pill' }, h('strong', {}, '94.0%'), ' Macro-F1 (v1)'),
           h('span', { class: 'micro-pill' }, h('strong', {}, '100%'), ' Safety Recall'),
-          h('span', { class: 'micro-pill' }, h('strong', {}, '<0.1 ms'), ' Policy Switching'),
-          h('span', { class: 'micro-pill' }, h('strong', {}, '0'), ' Aikido Vulnerabilities'),
+          h('span', { class: 'micro-pill' }, h('strong', {}, '2FA'), ' Privacy Lock'),
+          h('span', { class: 'micro-pill' }, h('strong', {}, '0'), ' Cloud Bytes'),
         ),
       ),
       h(

@@ -10,8 +10,8 @@ Write-Host "`n[2/5] Python ML, Policy & Local Bridge Tests..." -ForegroundColor 
 python -m unittest discover -s "$RepoRoot\ml\experiments\nutriscore-v2\tests" -v
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host "`n[3/5] Node Shared Policy, SSRF & Privacy Contract Tests..." -ForegroundColor Cyan
-node --test "$RepoRoot\scripts\test-shared.mjs"
+Write-Host "`n[3/5] Node Shared Policy, Partner, Demo & SSRF Contract Tests..." -ForegroundColor Cyan
+node --test "$RepoRoot\scripts\test-shared.mjs" "$RepoRoot\scripts\test-partners.mjs" "$RepoRoot\scripts\test-demo.mjs"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "`n[4/5] 168-Row Frozen Eval Baseline Benchmark..." -ForegroundColor Cyan

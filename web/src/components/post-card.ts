@@ -25,16 +25,17 @@ export function createGradeBadge(grade: NutriGrade, prefix = 'Nutri-Score'): HTM
   return h('span', { class: 'grade-badge', 'data-grade': grade }, `${prefix} ${grade}`);
 }
 
+/** Matches browser-extension/src/core/rules.ts and desktop-app/src/core/health.ts bands (<=33 / <=66). */
 function healthBand(score: number): 'poor' | 'fair' | 'good' {
-  if (score >= 70) return 'good';
-  if (score >= 45) return 'fair';
-  return 'poor';
+  if (score <= 33) return 'poor';
+  if (score <= 66) return 'fair';
+  return 'good';
 }
 
 function healthBandLabel(score: number): string {
-  if (score >= 70) return 'Healthy';
-  if (score >= 45) return 'Caution';
-  return 'Low';
+  if (score <= 33) return 'Low';
+  if (score <= 66) return 'Caution';
+  return 'Healthy';
 }
 
 export interface PostCardOptions {
