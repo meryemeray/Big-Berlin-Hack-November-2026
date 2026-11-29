@@ -17,6 +17,7 @@ Privacy & Security Invariants (Aikido-clean):
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import threading
@@ -628,8 +629,8 @@ class ClickHouseAnalyticsManager:
                         "p50LatencyMs": 44.0,
                         "p95LatencyMs": 68.0,
                     }
-            except Exception:
-                pass
+            except (OSError, ValueError, TypeError) as exc:
+                logging.getLogger(__name__).debug("Failed to load macro seed fixtures: %s", exc)
 
         # Overlay live local session events on top of seed baseline so the index reacts immediately!
         with self._lock:
@@ -706,8 +707,8 @@ class ClickHouseAnalyticsManager:
                         "querySql": sql,
                         "models": rows,
                     }
-            except Exception:
-                pass
+            except (httpx.HTTPError, OSError, ValueError, TypeError) as exc:
+                logging.getLogger(__name__).debug("ClickHouse benchmark query fell back to local artifact: %s", exc)
 
         if BENCHMARK_ARTIFACT_PATH.is_file():
             artifact = json.loads(BENCHMARK_ARTIFACT_PATH.read_text(encoding="utf-8"))

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import os
 import re
 import tempfile
@@ -95,8 +96,8 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
         if fp is not None:
             try:
                 fp.close()
-            except Exception:
-                pass
+            except OSError as exc:
+                logging.getLogger(__name__).debug("Ignored close error on refused redirect: %s", exc)
         raise ValueError(f"Refused HTTP {code} redirect during media fetch.")
 
     http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302

@@ -102,6 +102,9 @@ QWEN_ADAPTER_DIR = Path(
     os.environ.get("NUTRIGUARD_ADAPTER_DIR", str(HERE / "slm-artifact" / "model-adapter"))
 )
 QWEN_BASE_MODEL_ID = os.environ.get("NUTRIGUARD_BASE_MODEL", "Qwen/Qwen3.5-0.8B")
+QWEN_BASE_REVISION = os.environ.get(
+    "NUTRIGUARD_BASE_REVISION", "2fc06364715b967f1860aea9cf38778875588b17"
+)
 
 LFM_ADAPTER_DIR = Path(
     os.environ.get(
@@ -110,6 +113,9 @@ LFM_ADAPTER_DIR = Path(
     )
 )
 LFM_BASE_MODEL_ID = os.environ.get("NUTRIGUARD_LFM_BASE_MODEL", "LiquidAI/LFM2.5-350M")
+LFM_BASE_REVISION = os.environ.get(
+    "NUTRIGUARD_LFM_BASE_REVISION", "9921cd4d82c0e3986887aa4b376f9446729ef8a3"
+)
 
 ENABLE_VISION = os.environ.get("NUTRIGUARD_ENABLE_VISION", "1") != "0"
 ENABLE_OCR = os.environ.get("NUTRIGUARD_ENABLE_OCR", "1") != "0"
@@ -545,10 +551,17 @@ class LocalSLMEngine:
                 f"[NutriGuard] Loading {QWEN_BASE_MODEL_ID} + LoRA from {QWEN_ADAPTER_DIR} on {self.device} ({self.dtype})...",
                 flush=True,
             )
-            self.qwen_tokenizer = AutoTokenizer.from_pretrained(str(QWEN_ADAPTER_DIR))
+            self.qwen_tokenizer = AutoTokenizer.from_pretrained(
+                str(QWEN_ADAPTER_DIR),
+                local_files_only=True,
+                revision=QWEN_BASE_REVISION,
+            )
             if ENABLE_VISION:
                 try:
-                    self.qwen_processor = AutoProcessor.from_pretrained(QWEN_BASE_MODEL_ID)
+                    self.qwen_processor = AutoProcessor.from_pretrained(
+                        QWEN_BASE_MODEL_ID,
+                        revision=QWEN_BASE_REVISION,
+                    )
                     self.vision_ready = True
                 except Exception as exc:
                     print(f"[NutriGuard] Vision processor unavailable, continuing text-only: {exc}", flush=True)
@@ -556,11 +569,13 @@ class LocalSLMEngine:
             try:
                 qwen_base = AutoModelForImageTextToText.from_pretrained(
                     QWEN_BASE_MODEL_ID,
+                    revision=QWEN_BASE_REVISION,
                     dtype=self.dtype,
                 )
             except Exception:
                 qwen_base = AutoModelForCausalLM.from_pretrained(
                     QWEN_BASE_MODEL_ID,
+                    revision=QWEN_BASE_REVISION,
                     dtype=self.dtype,
                 )
                 self.vision_ready = False
@@ -588,9 +603,14 @@ class LocalSLMEngine:
                     f"[NutriGuard] Loading {LFM_BASE_MODEL_ID} + LoRA from {LFM_ADAPTER_DIR} on {self.device} ({self.dtype})...",
                     flush=True,
                 )
-                self.lfm_tokenizer = AutoTokenizer.from_pretrained(str(LFM_ADAPTER_DIR))
+                self.lfm_tokenizer = AutoTokenizer.from_pretrained(
+                    str(LFM_ADAPTER_DIR),
+                    local_files_only=True,
+                    revision=LFM_BASE_REVISION,
+                )
                 lfm_base = AutoModelForCausalLM.from_pretrained(
                     LFM_BASE_MODEL_ID,
+                    revision=LFM_BASE_REVISION,
                     dtype=self.dtype,
                 )
                 lfm_peft = PeftModel.from_pretrained(lfm_base, str(LFM_ADAPTER_DIR))
@@ -743,7 +763,8 @@ class LocalSLMEngine:
         )
 
     def _run_lfm(self, payload: dict[str, Any], ocr_text: str = "") -> tuple[dict[str, Any], bool, str]:
-        assert self.lfm_model is not None and self.lfm_tokenizer is not None
+        if self.lfm_model is None or self.lfm_tokenizer is None:
+            raise RuntimeError("LFM2.5-350M model is not loaded")
         user_text = self._build_lfm_user_text(payload, ocr_text=ocr_text)
         messages = [
             {"role": "system", "content": LFM_SYSTEM_PROMPT},
@@ -1091,7 +1112,9 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True})
 
     def do_GET(self) -> None:
-        assert ENGINE is not None
+        if ENGINE is None:
+            self._send_json(503, {"error": "engine_not_ready"})
+            return
         if not self._host_ok():
             self._send_json(403, {"error": "forbidden_host"})
             return
@@ -1139,7 +1162,9 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "not_found"})
 
     def do_PUT(self) -> None:
-        assert ENGINE is not None
+        if ENGINE is None:
+            self._send_json(503, {"error": "engine_not_ready"})
+            return
         if not self._host_ok():
             self._send_json(403, {"error": "forbidden_host"})
             return
@@ -1165,7 +1190,9 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "not_found"})
 
     def do_POST(self) -> None:
-        assert ENGINE is not None
+        if ENGINE is None:
+            self._send_json(503, {"error": "engine_not_ready"})
+            return
         if not self._host_ok():
             self._send_json(403, {"error": "forbidden_host"})
             return

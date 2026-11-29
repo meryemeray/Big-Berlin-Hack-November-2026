@@ -855,25 +855,34 @@ def write_csv(path: Path, rows: list[tuple[str, str]]) -> None:
             writer.writerow([SYSTEM_PROMPT, user_text, assistant_json])
 
 
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValueError(message)
+
+
 def validate_split(name: str, rows: list[tuple[str, str]]) -> Counter:
     action_counts: Counter = Counter()
     flag_counts: Counter = Counter()
     for i, (user_text, assistant_json) in enumerate(rows):
-        assert user_text.strip(), f"{name}[{i}] empty user text"
+        _require(bool(user_text.strip()), f"{name}[{i}] empty user text")
         parsed = json.loads(assistant_json)
-        assert set(parsed.keys()) == {"action", "severity", "flags", "label", "reason"}, (
-            f"{name}[{i}] bad keys: {parsed.keys()}"
+        _require(
+            set(parsed.keys()) == {"action", "severity", "flags", "label", "reason"},
+            f"{name}[{i}] bad keys: {parsed.keys()}",
         )
-        assert parsed["action"] in ALLOWED_ACTIONS, f"{name}[{i}] bad action: {parsed['action']}"
-        assert isinstance(parsed["severity"], int) and 0 <= parsed["severity"] <= 100
-        assert isinstance(parsed["flags"], list)
+        _require(parsed["action"] in ALLOWED_ACTIONS, f"{name}[{i}] bad action: {parsed['action']}")
+        _require(
+            isinstance(parsed["severity"], int) and 0 <= parsed["severity"] <= 100,
+            f"{name}[{i}] bad severity: {parsed['severity']}",
+        )
+        _require(isinstance(parsed["flags"], list), f"{name}[{i}] flags must be a list")
         for fl in parsed["flags"]:
-            assert fl in ALLOWED_FLAGS, f"{name}[{i}] unknown flag: {fl}"
+            _require(fl in ALLOWED_FLAGS, f"{name}[{i}] unknown flag: {fl}")
         if parsed["action"] == "allow":
-            assert parsed["flags"] == [], f"{name}[{i}] allow must have empty flags"
+            _require(parsed["flags"] == [], f"{name}[{i}] allow must have empty flags")
         else:
-            assert len(parsed["flags"]) >= 1, f"{name}[{i}] non-allow must have >=1 flag"
-        assert len(parsed["reason"].split()) <= 14, f"{name}[{i}] reason too long: {parsed['reason']}"
+            _require(len(parsed["flags"]) >= 1, f"{name}[{i}] non-allow must have >=1 flag")
+        _require(len(parsed["reason"].split()) <= 14, f"{name}[{i}] reason too long: {parsed['reason']}")
         action_counts[parsed["action"]] += 1
         for fl in parsed["flags"]:
             flag_counts[fl] += 1
@@ -888,7 +897,7 @@ def main() -> None:
     train_inputs = {u for u, _ in TRAIN_EXAMPLES}
     test_inputs = {u for u, _ in TEST_EXAMPLES}
     overlap = train_inputs & test_inputs
-    assert not overlap, f"Train/test leakage detected: {len(overlap)} overlapping examples"
+    _require(not overlap, f"Train/test leakage detected: {len(overlap)} overlapping examples")
 
     validate_split("train", TRAIN_EXAMPLES)
     validate_split("test", TEST_EXAMPLES)

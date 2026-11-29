@@ -211,17 +211,38 @@ def pick_device() -> tuple[str, torch.dtype]:
     return "cpu", torch.float32
 
 
+# Pinned Hugging Face commit SHAs for reproducible, supply-chain-safe base model loads (CWE-494).
+PINNED_HF_REVISIONS: dict[str, str] = {
+    "LiquidAI/LFM2.5-350M": "9921cd4d82c0e3986887aa4b376f9446729ef8a3",
+    "LiquidAI/LFM2.5-1.2B-Instruct": "b9d816ab510f9a28dca37cb182e9da8b0226e13c",
+    "Qwen/Qwen3.5-0.8B": "2fc06364715b967f1860aea9cf38778875588b17",
+}
+
+
 class LocalLFM25Runner:
-    def __init__(self, base_model: str, adapter_dir: Path) -> None:
+    def __init__(self, base_model: str, adapter_dir: Path, revision: str | None = None) -> None:
         self.device, self.dtype = pick_device()
         self.lock = threading.Lock()
+        resolved_revision = revision or PINNED_HF_REVISIONS.get(base_model)
+        if not resolved_revision:
+            raise ValueError(
+                f"Unpinned Hugging Face model '{base_model}': pass an explicit commit SHA via revision."
+            )
         print(
-            f"[LFM2.5-350M] Loading {base_model} + LoRA ({adapter_dir}) on {self.device} ({self.dtype})...",
+            f"[LFM2.5-350M] Loading {base_model}@{resolved_revision[:10]} + LoRA ({adapter_dir}) on {self.device} ({self.dtype})...",
             flush=True,
         )
         t0 = time.perf_counter()
-        self.tokenizer = AutoTokenizer.from_pretrained(str(adapter_dir))
-        base = AutoModelForCausalLM.from_pretrained(base_model, torch_dtype=self.dtype)
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            str(adapter_dir),
+            local_files_only=True,
+            revision=resolved_revision,
+        )
+        base = AutoModelForCausalLM.from_pretrained(
+            base_model,
+            revision=resolved_revision,
+            torch_dtype=self.dtype,
+        )
         peft_model = PeftModel.from_pretrained(base, str(adapter_dir))
         self.model = peft_model.merge_and_unload().to(self.device)
         self.model.eval()

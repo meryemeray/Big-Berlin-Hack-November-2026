@@ -1015,8 +1015,10 @@ def _warmup_ollama_background(model_id: str) -> None:
             profile,
             timeout_s=60.0,
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        import logging
+
+        logging.getLogger(__name__).debug("Background Ollama warmup skipped: %s", exc)
 
 
 if __name__ == "__main__":

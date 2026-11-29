@@ -30,15 +30,16 @@ Please open a private security advisory on GitHub (Security → Report a vulnera
   - Media/STT fetchers only allow `https://` on `*.cdninstagram.com` / `*.fbcdn.net` (port 443, no userinfo/control chars/`..`), refusing all 3xx redirects.
   - Macro partner clients (`src/lib/partners/`) apply the 17-vector public-domain SSRF blocklist (`shared/security.ts`), same-site legal URL filtering in Tavily, `x-goog-api-key` header auth (never `?key=` URL params) + `https://` citation filtering in Gemini, `redirect: "error"` + explicit timeouts across all clients, and parameterized static SQL in ClickHouse (zero SQL string interpolation).
   - Opt-in ClickHouse telemetry enforces a strict 7-field allowlist (`validateAnonymousTelemetry()`) that rejects any payload containing post text, captions, authors, or user identifiers.
-- **Secrets:** API keys live only in git-ignored `.env` / `.env.local` files; `scripts/security-gate.mjs` and `scripts/security-gate.ps1` verify zero tracked secrets, `.env` files, or binary model weights.
+- **Supply-chain integrity (`CWE-494`):** All remote Hugging Face base model loads (`ml/distil-content-guard/serve_local_mps.py`, `ml/experiments/nutriscore-v2/eval_lfm25_lora.py`) pin exact 40-character commit SHAs (`revision=...`), local LoRA adapter loads enforce `local_files_only=True`, and GGUF downloads verify SHA-256 digests (`scripts/pull-model.*`, `desktop-app/src/main/model-downloader.ts`).
+- **Secrets & licensing:** API keys live only in git-ignored `.env` / `.env.local` files; `scripts/security-gate.mjs` and `scripts/security-gate.ps1` verify zero tracked secrets, `.env` files, or binary model weights. Repository is licensed under the OSI-approved `MIT` [LICENSE](LICENSE).
 
 ## Scanning
 
 - [Aikido](https://www.aikido.dev/) on the repository (dependencies, code, secrets, licenses).
 - Local pre-flight gate (macOS / Linux / Windows): `node scripts/security-gate.mjs` (and PowerShell `scripts/security-gate.ps1`).
-- Package audits before each PR: `npm audit` in `browser-extension/`, `desktop-app/`, `web/`; `pip-audit -r` on Python `requirements.txt` files; Semgrep (`p/default`, `p/secrets`).
+- Package & SAST audits before each PR: `npm audit` = **0 vulnerabilities** across `browser-extension/`, `desktop-app/`, and `web/`; `pip-audit` = **0 vulnerabilities** across `ml/experiments/nutriscore-v2/requirements.txt` and `ml/speech-to-text/requirements.txt`; Bandit SAST = **0 High / 0 Medium** across production Python code.
 
-Dependency pins: `fastapi >= 0.165.0`, `starlette >= 1.10.0`, `httpx >= 0.29.0`, `pydantic >= 2.14.0`, and `pillow >= 11.0.0` (eliminating older Starlette/Pillow CVEs).
+Dependency pins: `fastapi==0.165.0`, `starlette==1.10.0`, `uvicorn==0.55.0`, `pydantic==2.14.4`, `httpx==0.29.0`, `PyYAML==6.0.4`, and `pillow >= 11.0.0` (cleanly resolving `AIKIDO-2026-10923`, `AIKIDO-2026-463717`, `CVE-2026-48710`, and `CVE-2025-62727` upstream with zero conflicting transitive dependencies).
 
 ## Reviewed and accepted findings
 

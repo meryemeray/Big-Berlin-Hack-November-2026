@@ -87,8 +87,10 @@ def _load_prompt_by_filename(filename: str) -> str:
         desc = data.get("task_description")
         if isinstance(desc, str) and desc.strip():
             return desc
-    except Exception:
-        pass
+    except (OSError, ValueError, TypeError) as exc:
+        import logging
+
+        logging.getLogger(__name__).debug("Prompt file %s fallback to default: %s", filename, exc)
     return SYSTEM_PROMPT
 
 

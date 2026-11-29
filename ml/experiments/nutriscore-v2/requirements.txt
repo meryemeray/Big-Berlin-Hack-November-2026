@@ -1,8 +1,7 @@
---extra-index-url https://pypi.aikido.io/2cd19cb486244a5889baf
-fastapi==0.163.2
-# Pinned explicitly: fastapi 0.115.x pulled in starlette 0.41.3 with 7 known vulnerabilities
-# (fixed up to 1.3.1). Keep this >= 1.3.1 when upgrading.
-starlette==0.41.3+aikido.7
+# Clean upstream CVE-free pins (resolves AIKIDO-2026-463717, AIKIDO-2026-10923,
+# CVE-2026-48710, and CVE-2025-62727 with 0 pip-audit findings and clean pip resolution).
+fastapi==0.165.0
+starlette==1.10.0
 uvicorn==0.55.0
 pydantic==2.14.4
 httpx==0.29.0
