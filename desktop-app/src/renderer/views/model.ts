@@ -45,7 +45,11 @@ const SAMPLES = [
   },
 ];
 
-export function createModelView(settings: SettingsState, monitor: ModelMonitor): View {
+export function createModelView(
+  settings: SettingsState,
+  monitor: ModelMonitor,
+  ensureStrictModelSwitch?: () => Promise<boolean>,
+): View {
   // ---- Connection -----------------------------------------------------------
   const statusDot = h('span', { class: 'dot', 'aria-hidden': 'true' });
   const statusTitle = h('div', { class: 'row-title' });
@@ -439,6 +443,11 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
 
   async function selectModel(id: string): Promise<void> {
     modelError.textContent = '';
+    if (!isFineTunedModel(id) && ensureStrictModelSwitch && !(await ensureStrictModelSwitch())) {
+      renderedModels = '';
+      void monitor.refresh();
+      return;
+    }
     const result = await monitor.run(() => window.nutriguard.model.select(id));
     if (result?.ok) {
       await settings.reload();

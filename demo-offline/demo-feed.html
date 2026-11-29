@@ -1102,7 +1102,7 @@
       </div>
 
       <div class="status-pills">
-        <span id="modelPill" class="pill model-pill">distil-lfm2-350m-v2 · 219 MB · 0 bytes cloud</span>
+        <span id="modelPill" class="pill model-pill">distil-lfm2-350m-v7 · 219 MB · 0 bytes cloud</span>
         <span id="networkPill" class="pill"><span id="networkDot" class="pill-dot"></span><span id="networkText">Checking network...</span></span>
         <button id="themeToggle" class="btn" type="button" aria-label="Toggle dark or light theme">Light Mode</button>
       </div>
@@ -1116,7 +1116,7 @@
         </button>
         <button id="tabBtnBench" class="tab-btn" role="tab" aria-selected="false" aria-controls="panelBench" type="button">
           <span>2. Distil Labs Benchmark Proof</span>
-          <span class="tab-badge">94.0% F1 · 229 MB</span>
+          <span class="tab-badge">95.1% F1 · 219 MB</span>
         </button>
         <button id="tabBtnMacro" class="tab-btn" role="tab" aria-selected="false" aria-controls="panelMacro" type="button">
           <span>3. Macro Claims-vs.-Reality Index</span>
@@ -1185,12 +1185,12 @@
         <div class="section-head">
           <div>
             <h2 class="section-title">168-Row Frozen Zero-Leakage GPU Benchmark (120 Golden + 48 Adversarial)</h2>
-            <p class="section-sub">Evaluated offline on NVIDIA MX450 (2 GB VRAM) with zero JSON grammar forcing · 0 bytes sent to cloud</p>
+            <p class="section-sub">Evaluated offline on NVIDIA MX450 (2 GB VRAM): v0.1/v0.2 unconstrained (99.4% JSON on v1) · v0.7 strict oneOf schema (100.0% JSON) · 0 bytes cloud</p>
           </div>
           <div id="metricGroup" class="segmented" role="group" aria-label="Benchmark Metric">
             <button type="button" class="seg-btn active" data-metric="macroF1">Macro-F1</button>
             <button type="button" class="seg-btn" data-metric="safetyRecall">Safety Recall</button>
-            <button type="button" class="seg-btn" data-metric="jsonValid">Unconstrained JSON</button>
+            <button type="button" class="seg-btn" data-metric="jsonValid">JSON Valid</button>
             <button type="button" class="seg-btn" data-metric="exactAcc">Exact Flag Acc</button>
           </div>
         </div>
@@ -1200,8 +1200,8 @@
       <div class="section-card">
         <div class="section-head">
           <div>
-            <h2 class="section-title">Adversarial Robustness &amp; Zero-Overblocking Proof (distil-lfm2-350m-v1)</h2>
-            <p class="section-sub">Strictly withheld from Distil Labs training (0 shared authors, 0 golden 5-gram collisions, max cosine 0.425)</p>
+            <h2 class="section-title">Adversarial Robustness &amp; Zero-Overblocking Proof (distil-lfm2-350m-v7 · 97.9% Adv)</h2>
+            <p class="section-sub">Strictly withheld from Distil Labs training (0 shared authors, 0 golden 5-gram collisions, max cosine 0.433; 186 real Chrome posts audited)</p>
           </div>
           <span class="tag-mono">Qwen3.5-0.8B companion: 38.5% -&gt; 92.7% Judge (+54.2 pts · $1.09 spend)</span>
         </div>
@@ -1550,10 +1550,30 @@
       // Verified 168-row frozen benchmark data from shared/artifacts/benchmark.json
       const BENCHMARK_MODELS = [
         {
-          id: "distil-lfm2-350m-v1",
-          label: "distil-lfm2-350m-v1 (Distil Labs Q4_K_M)",
-          sub: "229 MB · 0 bytes cloud · 97.5% golden acc · peak benchmark F1",
+          id: "distil-lfm25-12b-v7",
+          label: "distil-lfm25-12b-v7 (Pro Release Q4_K_M · strict oneOf)",
+          sub: "697 MB · 0 bytes cloud · 0.0% HN-FPR · 0.0% wild FPR (0/113 Chrome posts)",
           style: "winner",
+          macroF1: 97.0,
+          safetyRecall: 98.2,
+          jsonValid: 100.0,
+          exactAcc: 97.0
+        },
+        {
+          id: "distil-lfm2-350m-v7",
+          label: "distil-lfm2-350m-v7 (Default Champion Q4_K_M · strict oneOf)",
+          sub: "219 MB · 0 bytes cloud · 97.9% adv · 2.3% HN-FPR · 6.2% wild FPR (0% Passes 5-7)",
+          style: "winner",
+          macroF1: 95.1,
+          safetyRecall: 100.0,
+          jsonValid: 100.0,
+          exactAcc: 95.8
+        },
+        {
+          id: "distil-lfm2-350m-v1",
+          label: "distil-lfm2-350m-v1 (v0.1 Unconstrained Q4_K_M)",
+          sub: "229 MB · 0 bytes cloud · 94.0% F1 · 97.5% golden acc · 99.4% unconstrained JSON",
+          style: "heuristic",
           macroF1: 94.0,
           safetyRecall: 100.0,
           jsonValid: 99.4,
@@ -1561,11 +1581,11 @@
         },
         {
           id: "distil-lfm2-350m-v2",
-          label: "distil-lfm2-350m-v2 (Active Release Q4_K_M)",
-          sub: "219 MB · 0 bytes cloud · 11.6% hard-neg FPR · satire/slang hardened",
-          style: "winner",
+          label: "distil-lfm2-350m-v2 (v0.2 Unconstrained Q4_K_M)",
+          sub: "219 MB · 0 bytes cloud · 11.6% hard-neg FPR · satire/slang milestone",
+          style: "heuristic",
           macroF1: 90.0,
-          safetyRecall: 98.3,
+          safetyRecall: 98.2,
           jsonValid: 97.6,
           exactAcc: 90.5
         },
@@ -1657,7 +1677,7 @@
         {
           name: "Distil Labs",
           badge: "Primary Track",
-          desc: "Post-trained LFM2.5-350M (229 MB Q4_K_M: 7.3% -> 94.0% Macro-F1, 100% safety recall) & Qwen3.5-0.8B (38.5% -> 92.7% Judge)."
+          desc: "Post-trained LFM2.5-350M v0.7 (219 MB Q4_K_M: 7.3% -> 95.1% Macro-F1, 100% safety recall, 6.2% wild FPR), LFM2.5-1.2B Pro (697 MB: 97.0% F1, 0.0% wild FPR) & Qwen3.5-0.8B (38.5% -> 92.7% Judge)."
         },
         {
           name: "Google DeepMind (Gemini)",
@@ -1797,7 +1817,7 @@
         slice: "all",
         benchMetric: "macroF1",
         bridgeOnline: false,
-        activeModel: "distil-lfm2-350m-v1",
+        activeModel: "distil-lfm2-350m-v7",
         backend: "embedded-offline-preview",
         verdicts: {},
         revealedIds: new Set(),
@@ -1838,7 +1858,7 @@
           confidence: post.fallbackConfidence,
           title: FLAG_TITLES[p.flag] || "Content Notice",
           explanation: explanation,
-          modelId: "distil-lfm2-350m-v1",
+          modelId: "distil-lfm2-350m-v7",
           inferenceMs: post.fallbackMs,
           cacheHit: false,
           offline: true,
@@ -1865,7 +1885,8 @@
 
       function modelFootprint(modelId) {
         if (!modelId) return "219 MB";
-        if (modelId.indexOf("v2") !== -1) return "219 MB";
+        if (modelId.indexOf("12b") !== -1) return "697 MB";
+        if (modelId.indexOf("v7") !== -1 || modelId.indexOf("v6") !== -1 || modelId.indexOf("v5") !== -1 || modelId.indexOf("v2") !== -1) return "219 MB";
         if (modelId.indexOf("v1") !== -1 || modelId.indexOf("lfm2") !== -1) return "229 MB";
         if (modelId.indexOf("qwen3-0.6b") !== -1) return "522 MB";
         if (modelId.indexOf("heuristic") !== -1 || modelId.indexOf("regex") !== -1) return "0 MB rules";
@@ -1998,7 +2019,7 @@
         const avgMs = verdicts.length
           ? (verdicts.reduce(function (s, v) { return s + (v.inferenceMs || 0); }, 0) / verdicts.length).toFixed(1)
           : "37.8";
-        const modelLabel = state.bridgeOnline ? state.activeModel : "distil-lfm2-350m-v2";
+        const modelLabel = state.bridgeOnline ? state.activeModel : "distil-lfm2-350m-v7";
         const sizeLabel = modelFootprint(modelLabel);
         pill.textContent = modelLabel + " · " + sizeLabel + " · " + avgMs + " ms · 0 bytes cloud";
       }
@@ -2016,7 +2037,7 @@
           : "0.0";
         const latencySub = state.bridgeOnline
           ? "Live local bridge avg · 0 bytes cloud"
-          : "Offline preview fixture (GPU p50: 864 ms) · 0 B cloud";
+          : "Offline preview fixture (GPU p50: 912 ms) · 0 B cloud";
 
         const cards = [
           { label: "Posts Analyzed", value: String(DEMO_POSTS.length), cls: "blue", sub: "6 harm classes + " + totalSafe + " hard negatives" },
@@ -2222,7 +2243,7 @@
 
         if (health && health.status === "ok") {
           state.bridgeOnline = true;
-          state.activeModel = health.activeModel || health.model || "distil-lfm2-350m-v1";
+          state.activeModel = health.activeModel || health.model || "distil-lfm2-350m-v7";
           state.backend = health.backend || "ollama";
           banner.className = "banner";
           banner.appendChild(
@@ -2272,14 +2293,14 @@
           state.verdicts = nextVerdicts;
         } else {
           state.bridgeOnline = false;
-          state.activeModel = "distil-lfm2-350m-v1";
+          state.activeModel = "distil-lfm2-350m-v7";
           state.backend = "embedded-offline-preview";
           banner.className = "banner warn-banner";
           banner.appendChild(
             el(
               "span",
               "",
-              "Standalone Offline Preview Mode (bridge not running on 127.0.0.1:8787) — running deterministic Local Policy Engine on verified distil-lfm2-350m-v1 outputs. For live GPU inference run: python ml/experiments/nutriscore-v2/serve_local.py"
+              "Standalone Offline Preview Mode (bridge not running on 127.0.0.1:8787) — running deterministic Local Policy Engine on verified distil-lfm2-350m-v7 outputs. For live GPU inference run: python ml/experiments/nutriscore-v2/serve_local.py"
             )
           );
           banner.appendChild(el("span", "tag-chip tag-warn", "EMBEDDED FALLBACK"));
@@ -2375,10 +2396,10 @@
         const kpiRoot = document.getElementById("benchKpis");
         clearNode(kpiRoot);
         const kpis = [
-          { label: "Distil Labs Macro-F1", value: "94.0%", cls: "accent", sub: "+86.7 pts over untuned base (7.3%)" },
-          { label: "Golden Split Accuracy", value: "97.5%", cls: "accent", sub: "120-row golden · 100.0% JSON valid" },
+          { label: "Distil Labs Macro-F1 (v7)", value: "95.1%", cls: "accent", sub: "+87.8 pts over untuned base · 1.2B Pro: 97.0%" },
+          { label: "Adversarial Accuracy (v7)", value: "97.9%", cls: "accent", sub: "47/48 adversarial · 2.3% HN-FPR (1.2B: 0.0%)" },
           { label: "Safety-Critical Recall", value: "100.0%", cls: "blue", sub: "0 missed scam/harm/ED across 168 rows" },
-          { label: "Quantized Footprint", value: "229 MB", cls: "amber", sub: "Q4_K_M · 99.4% unconstrained JSON · 0 B cloud" }
+          { label: "Quantized Footprint (v7)", value: "219 MB", cls: "amber", sub: "Q4_K_M · 100.0% strict JSON (v1: 99.4% unc.) · 0 B cloud" }
         ];
         for (const k of kpis) {
           const card = el("div", "kpi-card");

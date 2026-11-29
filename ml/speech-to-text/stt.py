@@ -136,6 +136,9 @@ def is_allowed_media_url(url: str) -> bool:
     host = (parsed.hostname or "").lower()
     if not host or host.startswith(".") or host.endswith(".") or ".." in host:
         return False
+    decoded_path = urllib.parse.unquote(parsed.path or "")
+    if ".." in parsed.path or ".." in decoded_path or "\\" in decoded_path:
+        return False
     return any(host.endswith(suffix) or host == suffix[1:] for suffix in ALLOWED_HOST_SUFFIXES)
 
 
@@ -161,9 +164,10 @@ _no_redirect_opener = urllib.request.build_opener(_NoRedirects)
 def download_audio(url: str, max_bytes: int = MAX_DOWNLOAD_BYTES, timeout: float = 5) -> bytes:
     # Short timeout on purpose: a stuck download should fail fast so the post keeps its
     # caption-based verdict, rather than the transcript arriving long after it's on screen.
-    if not is_allowed_media_url(url):
+    cleaned = url.strip() if isinstance(url, str) else ""
+    if not is_allowed_media_url(cleaned):
         raise TranscriptionError("audioUrl must be an https link on Instagram's CDN")
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    request = urllib.request.Request(cleaned, headers={"User-Agent": USER_AGENT})
     try:
         with _opener.open(request, timeout=timeout) as response:
             data = response.read(max_bytes + 1)
@@ -265,10 +269,12 @@ class LocalWhisperEngine:
     sample_rate = 16_000
 
     def __init__(self, model_size: str | None = None, threads: int | None = None) -> None:
+        import threading
         from faster_whisper import WhisperModel
 
         self.model_size = model_size or setting("WHISPER_MODEL", "base")
         self.name = f"whisper-{self.model_size}"
+        self._infer_lock = threading.Lock()
         self._model = WhisperModel(
             self.model_size,
             device="cpu",
@@ -279,7 +285,8 @@ class LocalWhisperEngine:
     def warm_up(self) -> None:
         import numpy as np
 
-        list(self._model.transcribe(np.zeros(self.sample_rate, dtype=np.float32), beam_size=1)[0])
+        with self._infer_lock:
+            list(self._model.transcribe(np.zeros(self.sample_rate, dtype=np.float32), beam_size=1)[0])
 
     def transcribe(
         self, data: bytes, language: str = "any", max_seconds: float = DEFAULT_MAX_SECONDS
@@ -294,21 +301,22 @@ class LocalWhisperEngine:
         audio = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
         started = time.perf_counter()
         try:
-            segments, info = self._model.transcribe(
-                audio,
-                language=None if language == "any" else language,
-                beam_size=1,  # greedy: fastest, accuracy was fine for classification
-                vad_filter=True,  # skips music/silence quickly
-                condition_on_previous_text=False,  # fewer repetition loops
-                # One pass, no retries at higher temperatures. Retries only help on audio Whisper
-                # can't read anyway (chanting, singing) and took a music Reel from 2 s to 13 s.
-                temperature=0.0,
-            )
-            kept = [
-                Segment(s.text.strip(), round(s.start, 2), round(s.end, 2))
-                for s in segments  # lazy: decoding happens while iterating
-                if not is_hallucination(s.text, s.no_speech_prob, s.avg_logprob, s.compression_ratio)
-            ]
+            with self._infer_lock:
+                segments, info = self._model.transcribe(
+                    audio,
+                    language=None if language == "any" else language,
+                    beam_size=1,  # greedy: fastest, accuracy was fine for classification
+                    vad_filter=True,  # skips music/silence quickly
+                    condition_on_previous_text=False,  # fewer repetition loops
+                    # One pass, no retries at higher temperatures. Retries only help on audio Whisper
+                    # can't read anyway (chanting, singing) and took a music Reel from 2 s to 13 s.
+                    temperature=0.0,
+                )
+                kept = [
+                    Segment(s.text.strip(), round(s.start, 2), round(s.end, 2))
+                    for s in segments  # lazy: decoding happens while iterating
+                    if not is_hallucination(s.text, s.no_speech_prob, s.avg_logprob, s.compression_ratio)
+                ]
         except ValueError as err:  # e.g. a language code Whisper doesn't know
             raise TranscriptionError(f"Whisper rejected the request: {err}") from None
         stt_ms = round((time.perf_counter() - started) * 1000)

@@ -77,14 +77,31 @@ function trackActivity(api: NutriGuardApi, lock: LockState): void {
 async function boot(root: HTMLElement, api: NutriGuardApi, lock: LockState): Promise<void> {
   const stepUp = createStepUpDialog(api, (status) => lock.set(status));
 
-  // Strict mode: anything looser needs a fresh code first. The main process checks again.
+  // Strict mode: loosening a filter or changing bridgeUrl needs a fresh code first.
   const guard: SaveGuard = async (current, patch) => {
     if (!lock.current.strictMode) return true;
-    if (!isLooser(current.diet, mergeSettings(current, patch).diet)) return true;
+    const next = mergeSettings(current, patch);
+    const looser = isLooser(current.diet, next.diet);
+    const changedBridge = next.model.bridgeUrl !== current.model.bridgeUrl;
+    if (!looser && !changedBridge) return true;
     const fresh = await api.lock.status();
     lock.set(fresh);
     if (fresh.stepUpSecondsLeft > 0) return true;
-    return stepUp.request('Strict mode is on. Loosening a filter needs a fresh code.');
+    return stepUp.request(
+      changedBridge
+        ? 'Strict mode is on. Changing the bridge address needs a fresh code.'
+        : 'Strict mode is on. Loosening a filter needs a fresh code.',
+    );
+  };
+
+  const ensureStrictModelSwitch = async (): Promise<boolean> => {
+    if (!lock.current.strictMode) return true;
+    const fresh = await api.lock.status();
+    lock.set(fresh);
+    if (fresh.stepUpSecondsLeft > 0) return true;
+    return stepUp.request(
+      'Strict mode is on. Switching away from the fine-tuned model needs a fresh code.',
+    );
   };
 
   const saveState = createSaveIndicator();
@@ -99,7 +116,7 @@ async function boot(root: HTMLElement, api: NutriGuardApi, lock: LockState): Pro
   const filters = createFiltersView(settings, navigate);
   const views: View[] = [
     filters,
-    createModelView(settings, monitor),
+    createModelView(settings, monitor, ensureStrictModelSwitch),
     createSecurityView(api, lock, stepUp, navigate),
     createHelpView(navigate),
   ];

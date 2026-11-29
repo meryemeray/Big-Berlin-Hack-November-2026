@@ -6,7 +6,7 @@
 
 Generates 4 realistic Instagram meme/ad/recovery images via Pillow (where the real cue is
 burned into the image pixels while caption is neutral like 'Thoughts? 👀' — matching
-Meryem's live Nov 28 finding that Instagram img[alt] never contains meme OCR text!).
+our live Nov 28 finding that Instagram img[alt] never contains meme OCR text!).
 
 Usage:
   python ml/experiments/nutriscore-v2/trial_media_options.py

@@ -481,17 +481,32 @@ export class FeedGuard {
     }
 
     const generation = this.slmGeneration;
+    const clearPending = () => {
+      if (this.decisionsByElement.get(post) === decision) {
+        this.decisionsByElement.delete(post);
+      }
+      if (key && this.decisionsByKey.get(key) === decision) {
+        this.decisionsByKey.delete(key);
+      }
+      post.removeAttribute(SEQ_ATTR);
+    };
     void this.classifier
       .classify(signal)
       .then((verdict) => {
         // Drop stale responses if a diet/model switch occurred while this request was in flight.
         if (this.invalidated || generation !== this.slmGeneration) return;
-        if (preloaded && !verdict.unavailable) {
+        if (verdict.unavailable) {
+          clearPending();
+          return;
+        }
+        if (preloaded) {
           setBounded(this.preloadedVerdicts, preloaded.signal.id, verdict, MAX_PRELOADED_VERDICTS);
         }
         this.applyVerdictDecision(post, decision, verdict, signal.kind);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!this.invalidated && generation === this.slmGeneration) clearPending();
+      });
   }
 
   private applyVerdictDecision(

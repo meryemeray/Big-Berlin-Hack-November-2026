@@ -426,7 +426,7 @@ class ClickHouseAnalyticsManager:
                     content=body.encode("utf-8"),
                 )
             else:
-                with httpx.Client(timeout=4.0, follow_redirects=False) as own_client:
+                with httpx.Client(timeout=4.0, follow_redirects=False, trust_env=False) as own_client:
                     resp = own_client.post(
                         f"{self.url}/",
                         params=params,
@@ -454,6 +454,11 @@ class ClickHouseAnalyticsManager:
             self._last_flush_error = None
             remaining = len(self._queue)
         return {"flushed": len(batch), "queued": remaining, "status": "ok"}
+
+    @property
+    def queued_count(self) -> int:
+        with self._lock:
+            return len(self._queue)
 
     def status(self) -> dict[str, Any]:
         with self._lock:
@@ -510,7 +515,7 @@ class ClickHouseAnalyticsManager:
                         headers={"Content-Type": "text/plain; charset=utf-8"},
                     )
                 else:
-                    with httpx.Client(timeout=4.0, follow_redirects=False) as own_client:
+                    with httpx.Client(timeout=4.0, follow_redirects=False, trust_env=False) as own_client:
                         resp = own_client.post(
                             f"{self.url}/",
                             params=params,
@@ -564,7 +569,7 @@ class ClickHouseAnalyticsManager:
             if flag and flag != "benign":
                 entry["flagTotals"][flag] += cnt
             lat_q = row.get("lat_q")
-            if isinstance(lat_q, list) and len(lat_q) >= 2:
+            if isinstance(lat_q, list) and len(lat_q) >= 2 and lat_q[0] is not None and lat_q[1] is not None:
                 entry["p50Sum"] += float(lat_q[0]) * cnt
                 entry["p95Sum"] += float(lat_q[1]) * cnt
 
@@ -684,7 +689,7 @@ class ClickHouseAnalyticsManager:
                         headers={"Content-Type": "text/plain; charset=utf-8"},
                     )
                 else:
-                    with httpx.Client(timeout=4.0, follow_redirects=False) as own_client:
+                    with httpx.Client(timeout=4.0, follow_redirects=False, trust_env=False) as own_client:
                         resp = own_client.post(
                             f"{self.url}/",
                             params=params,

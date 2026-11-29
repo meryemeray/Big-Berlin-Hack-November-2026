@@ -24,7 +24,10 @@ function isSafeHttpsUrl(raw: unknown): raw is string {
   if (typeof raw !== "string") return false;
   try {
     const parsed = new URL(raw);
-    return parsed.protocol === "https:" && !parsed.username && !parsed.password;
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
+      return false;
+    }
+    return validatePublicDomain(parsed.hostname).ok;
   } catch {
     return false;
   }

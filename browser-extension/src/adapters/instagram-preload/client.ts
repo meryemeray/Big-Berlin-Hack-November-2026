@@ -170,8 +170,16 @@ function isPreloadedPost(value: unknown): value is PreloadedPost {
     (signal.isAd === undefined || typeof signal.isAd === 'boolean') &&
     (signal.isSuggested === undefined || typeof signal.isSuggested === 'boolean') &&
     (signal.isFollowing === undefined || typeof signal.isFollowing === 'boolean') &&
-    (signal.adLinkText === undefined || typeof signal.adLinkText === 'string') &&
-    (signal.audioTitle === undefined || typeof signal.audioTitle === 'string') &&
+    (signal.adLinkText === undefined ||
+      (typeof signal.adLinkText === 'string' && signal.adLinkText.length <= 500)) &&
+    (signal.audioTitle === undefined ||
+      (typeof signal.audioTitle === 'string' && signal.audioTitle.length <= 500)) &&
+    (signal.mediaType === undefined ||
+      signal.mediaType === 'photo' ||
+      signal.mediaType === 'video' ||
+      signal.mediaType === 'carousel' ||
+      signal.mediaType === 'reel' ||
+      signal.mediaType === 'unknown') &&
     Array.isArray(post.media) &&
     post.media.length <= MAX_PRELOAD_MEDIA &&
     post.media.every(

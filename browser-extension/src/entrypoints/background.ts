@@ -26,8 +26,8 @@ const TRANSCRIBE_TIMEOUT_MS = 8_000;
 /** Whisper works through one clip at a time. Sending more at once only makes the last ones in
  * line time out (seen in Firefox: 7 of the first ~40 videos after a page load). */
 const MAX_PARALLEL_TRANSCRIPTIONS = 2;
-const HEALTH_TIMEOUT_MS = 400;
-const CLASSIFY_TIMEOUT_MS = 12_000;
+const HEALTH_TIMEOUT_MS = 1_200;
+const CLASSIFY_TIMEOUT_MS = 26_000;
 const HEALTH_CACHE_MS = 2_000;
 const MAX_VERDICT_CACHE = 300;
 
@@ -189,7 +189,10 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
   const cached = verdictCache.get(key);
   if (cached) return { ok: true, ...cached, configVersion: health.configVersion };
 
-  const transcript = await transcribe(signal.audioUrl);
+  const skipPreStt = Boolean(
+    signal.isFollowing && !signal.isSponsored && !signal.isAd && !signal.isSuggested,
+  );
+  const transcript = skipPreStt ? '' : await transcribe(signal.audioUrl);
   try {
     const res = await fetch(`${BRIDGE_BASE_URL}/classify`, {
       method: 'POST',
