@@ -77,6 +77,25 @@ describe('BridgeKeeper', () => {
     expect(bridge.state.activeModel).toBe('base-lfm2-350m');
   });
 
+  it('moves off an active model that is no longer installed', async () => {
+    // e.g. uninstalled while the bridge was unreachable, so the saved pick was cleared
+    const bridge = fakeBridge('distil-lfm2-350m-v6', ['heuristic-dev', 'base-lfm2-350m']);
+    const keeper = new BridgeKeeper({ get: async () => settings(null) }, bridge, () => 'token');
+    const result = await keeper.check();
+    expect(bridge.selectModel).toHaveBeenCalledWith(BRIDGE, 'heuristic-dev', 'token');
+    expect(result.ok && result.data.activeModel).toBe('heuristic-dev');
+
+    await keeper.check();
+    expect(bridge.selectModel).toHaveBeenCalledTimes(1);
+  });
+
+  it('prefers another installed fine-tuned model when the active one disappears', async () => {
+    const bridge = fakeBridge('distil-lfm2-350m-v6', ['heuristic-dev', 'distil-lfm25-12b-v7']);
+    const keeper = new BridgeKeeper({ get: async () => settings(null) }, bridge, () => null);
+    await keeper.check();
+    expect(bridge.state.activeModel).toBe('distil-lfm25-12b-v7');
+  });
+
   it('switches to the latest fine-tuned model once it is installed', async () => {
     const bridge = fakeBridge('distil-lfm2-350m-v2', [
       'heuristic-dev',

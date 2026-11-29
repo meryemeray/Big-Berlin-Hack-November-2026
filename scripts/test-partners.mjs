@@ -210,6 +210,7 @@ test("Gemini Dual-Engine uses v1beta Decisions (`noul`/`score`) and post-May-202
           deleteAccountClicks: "6+ steps (hidden in Accounts Center)",
           aiOptOutFriction: "Regional objection form only",
           adVettingLevel: "weak",
+          sourceUrl: "https://instagram.com/legal/privacy",
         },
         recommendedDefense: "Enable Block Ads and remove scam lures.",
       }),
@@ -227,13 +228,16 @@ test("Gemini Dual-Engine uses v1beta Decisions (`noul`/`score`) and post-May-202
   });
   assert.equal(interactionPayload.model, "gemini-4-hydrogen");
   assert.equal(interactionPayload.response_format.mime_type, "application/json");
-  assert.equal(interactionPayload.input.length, 2); // text + image
+  assert.equal(interactionPayload.input.length, 3); // rubric + untrusted evidence + image
+  assert.ok(!interactionPayload.input[0].text.includes("Sample policy")); // corpus never shares the rubric item
+  assert.ok(interactionPayload.input[1].text.startsWith("<UNTRUSTED_EVIDENCE_DATA>"));
   assert.equal(cit.quotes.length, 1);
   assert.equal(cit.visualFindings[0], "Pre-checked consent toggle");
   assert.equal(cit.darkPatterns.length, 1);
   assert.equal(cit.scamIntel?.riskLevel, "high");
   assert.equal(cit.scamIntel?.citedSignals.length, 1);
   assert.equal(cit.exitFriction?.adVettingLevel, "weak");
+  assert.equal(cit.exitFriction?.sourceUrl, "https://instagram.com/legal/privacy");
   assert.equal(cit.recommendedDefense, "Enable Block Ads and remove scam lures.");
 });
 
@@ -299,6 +303,12 @@ test("Gemini rejects out-of-range scores and fails closed on an empty citation a
         quotes: [{ pillar: "ai_training", quote: "q", sourceUrl: "https://attacker.example/x", severity: "high" }],
         visualFindings: Array.from({ length: 50 }, () => longText),
         darkPatterns: [],
+        exitFriction: {
+          deleteAccountClicks: "1 click",
+          aiOptOutFriction: "None",
+          adVettingLevel: "strict",
+          sourceUrl: "https://attacker.example/x",
+        },
         recommendedDefense: longText,
       }),
     });
@@ -308,6 +318,7 @@ test("Gemini rejects out-of-range scores and fails closed on an empty citation a
     fetchImpl: citationsFetch,
   });
   assert.equal(cit.quotes.length, 0, "no retrieved sources means no grounded citation");
+  assert.equal(cit.exitFriction, undefined, "exit-friction facts need a retrieved source too");
   assert.ok(cit.visualFindings.length <= 6);
   assert.ok(cit.visualFindings.every((v) => v.length <= 600));
   assert.ok((cit.recommendedDefense ?? "").length <= 600);
@@ -473,6 +484,7 @@ test("Orchestrator computes Claims-vs.-Reality downgrade cleanly", async () => {
             deleteAccountClicks: "4 steps in Account Preferences",
             aiOptOutFriction: "Single toggle in Data Privacy settings",
             adVettingLevel: "mixed",
+            sourceUrl: "https://linkedin.com/legal/privacy",
           },
           recommendedDefense: "Blur hustle-guilt bait and verify recruiter domains.",
         }),

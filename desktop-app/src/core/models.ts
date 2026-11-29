@@ -94,6 +94,18 @@ export function preferredModel(saved: string | null, available: readonly string[
   return saved === null || isOlderFineTunedModel(saved) ? FINE_TUNED_MODEL_ID : saved;
 }
 
+/**
+ * What to run when the current model goes away: our latest fine-tuned model, then any other
+ * fine-tuned one, then the built-in fast rules, then whatever else is installed.
+ */
+export function fallbackModel(available: readonly string[]): string | null {
+  return (
+    available.find((id) => id === FINE_TUNED_MODEL_ID) ??
+    available.find((id) => isFineTunedModel(id)) ??
+    (available.includes('heuristic-dev') ? 'heuristic-dev' : (available[0] ?? null))
+  );
+}
+
 export function describeModel(id: string): ModelInfo {
   const tier: ModelTier = id.startsWith('heuristic')
     ? 'heuristic'

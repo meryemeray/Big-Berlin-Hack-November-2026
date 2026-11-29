@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $Failures = @()
 
-Write-Host "=== NutriLabel x NutriGuard Security Gate ===" -ForegroundColor Cyan
+Write-Host "=== Sift Security Gate ===" -ForegroundColor Cyan
 
 # 1. Check no .env files are tracked in git
 $TrackedEnv = git -C $RepoRoot ls-files ".env" ".env.local" ".env.*.local" "*.pem" "*.key"
@@ -14,7 +14,10 @@ if ($TrackedEnv) {
 }
 
 # 2. Scan code files for Aikido SAST/XSS/CORS/Secret antipatterns
-$CodeFiles = Get-ChildItem -Path $RepoRoot -Recurse -File | Where-Object {
+# Only files git would commit (tracked + untracked-but-not-ignored), so gitignored local
+# state such as .worktrees/, .venv/ and build output is never scanned.
+$RepoPaths = git -C $RepoRoot ls-files --cached --others --exclude-standard | Sort-Object -Unique
+$CodeFiles = $RepoPaths | ForEach-Object { Join-Path $RepoRoot $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | ForEach-Object { Get-Item -LiteralPath $_ } | Where-Object {
     $_.FullName -notmatch "[/\\](\.git|node_modules|\.next|\.venv|dist|out|release|\.wxt|Planning|slm-artifact|\.auth|playwright-report|test-results)[/\\]" -and
     $_.Extension -in @(".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".sql", ".json", ".html", ".sh", ".ps1", ".yaml", ".yml") -and
     $_.Name -notin @("security-gate.ps1", "security-gate.mjs", "test-demo.mjs")

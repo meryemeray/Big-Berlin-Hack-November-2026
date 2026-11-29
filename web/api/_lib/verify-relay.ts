@@ -10,7 +10,8 @@
  *       { action: "check", requestId, code } -> 200 { outcome: "ok" | "wrong" | "expired" }
  *       { action: "cancel", requestId } -> 200 { cancelled }
  * Errors: 400 bad input, 403 country not allowed, 409 code already on its way,
- *         429 slow down, 502 Vonage refused, 503 relay has no keys, 504 Vonage unreachable.
+ *         429 slow down, 502 Vonage refused, 503 relay has no keys or a bad country list,
+ *         504 Vonage unreachable.
  */
 
 import { randomBytes } from "node:crypto";
@@ -47,16 +48,31 @@ const REQUEST_ID_RE = /^[a-zA-Z0-9-]{8,64}$/;
 const CODE_RE = /^\d{4,10}$/;
 
 /**
- * Best-effort abuse limits (SMS pumping). They live in this function instance's memory,
- * so they reset on a cold start; Vonage's own fraud checks and 409s sit behind them.
+ * Abuse limits against SMS pumping. They live in this function instance's memory, so they
+ * reset on a cold start and each warm instance has its own allowance. `startsPerInstance`
+ * caps how many texts one instance sends per window however many callers or numbers are
+ * used. Behind these sit the country allowlist below, Vonage's own fraud checks and 409s,
+ * and the account's spending limit in the Vonage dashboard (see SECURITY.md).
  */
 export const RELAY_LIMITS = {
   windowMs: 10 * 60_000,
   startsPerIp: 6,
   startsPerPhone: 4,
+  startsPerInstance: 30,
   checksPerIp: 30,
   maxTrackedKeys: 10_000,
 } as const;
+
+/**
+ * Dialing codes that get texts when VERIFY_ALLOWED_COUNTRY_CODES is unset: EU/EEA countries,
+ * Switzerland and the UK. Premium-rate destinations favoured by SMS-pumping rings stay out
+ * unless an operator opts in.
+ */
+export const DEFAULT_ALLOWED_COUNTRY_CODES: readonly string[] = [
+  "30", "31", "32", "33", "34", "351", "352", "353", "354", "356", "357", "358", "359",
+  "36", "370", "371", "372", "385", "386", "39", "40", "41", "420", "421", "423", "43",
+  "44", "45", "46", "47", "48", "49",
+];
 
 export interface RelayOptions {
   env?: Record<string, string | undefined>;
@@ -118,13 +134,17 @@ export function createVerifyHandler(options: RelayOptions = {}): Handler {
           } catch {
             return failure("bad-request");
           }
-          if (!countryAllowed(phone, env.VERIFY_ALLOWED_COUNTRY_CODES)) {
+          const countries = allowedCountries(env.VERIFY_ALLOWED_COUNTRY_CODES);
+          // A mistyped allowlist fails closed instead of silently texting every country.
+          if (!countries) return failure("not-configured");
+          if (!countries.some((code) => phone.startsWith(code))) {
             return failure("country-not-allowed");
           }
           if (!allow(`start-ip:${ip}`, RELAY_LIMITS.startsPerIp)) return failure("rate-limited");
           if (!allow(`start-phone:${phone}`, RELAY_LIMITS.startsPerPhone)) {
             return failure("rate-limited");
           }
+          if (!allow("start-instance", RELAY_LIMITS.startsPerInstance)) return failure("rate-limited");
           const { requestId } = await startVerify2FA(phone, config);
           return reply({ requestId });
         }
@@ -143,6 +163,7 @@ export function createVerifyHandler(options: RelayOptions = {}): Handler {
         case "cancel": {
           const requestId = String(body.requestId ?? "");
           if (!REQUEST_ID_RE.test(requestId)) return failure("bad-request");
+          if (!allow(`check-ip:${ip}`, RELAY_LIMITS.checksPerIp)) return failure("rate-limited");
           return reply({ cancelled: await cancelVerify2FA(requestId, config) });
         }
 
@@ -185,13 +206,15 @@ function usable(value: string | undefined): string | null {
   return trimmed && !trimmed.startsWith("REPLACE_") ? trimmed : null;
 }
 
-/** Optional VERIFY_ALLOWED_COUNTRY_CODES, e.g. "49,43,41,44": dialing codes allowed to get texts. */
-function countryAllowed(phoneDigits: string, list: string | undefined): boolean {
-  const prefixes = (list ?? "")
-    .split(",")
-    .map((p) => p.trim().replace(/^\+/, ""))
-    .filter((p) => /^\d{1,4}$/.test(p));
-  return prefixes.length === 0 || prefixes.some((p) => phoneDigits.startsWith(p));
+/**
+ * Optional VERIFY_ALLOWED_COUNTRY_CODES, e.g. "49,43,41,1": dialing codes allowed to get texts.
+ * Unset or blank uses DEFAULT_ALLOWED_COUNTRY_CODES; any malformed entry returns null so the
+ * relay refuses to text rather than guess.
+ */
+function allowedCountries(list: string | undefined): readonly string[] | null {
+  if (!list?.trim()) return DEFAULT_ALLOWED_COUNTRY_CODES;
+  const codes = list.split(",").map((p) => p.trim().replace(/^\+/, ""));
+  return codes.every((p) => /^[1-9]\d{0,3}$/.test(p)) ? codes : null;
 }
 
 /** Vercel sets x-real-ip and x-forwarded-for itself, so callers can't spoof them. */
