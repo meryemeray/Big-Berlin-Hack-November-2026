@@ -35,6 +35,31 @@ export function isFineTunedModel(id: string): boolean {
   return describeModel(id).tier === 'distil';
 }
 
+/** Our fine-tuned LFM2.5-350M releases: distil-lfm2-350m-v1, -v2, … */
+const FINE_TUNED_LINE = /^distil-lfm2-350m-v(\d+)$/;
+
+function fineTunedVersion(id: string): number | null {
+  const match = FINE_TUNED_LINE.exec(id);
+  return match ? Number(match[1]) : null;
+}
+
+const LATEST_VERSION = fineTunedVersion(FINE_TUNED_MODEL_ID) ?? 0;
+
+/** An earlier release of our fine-tuned 350M model, e.g. v2 now that v7 is out. */
+export function isOlderFineTunedModel(id: string): boolean {
+  const version = fineTunedVersion(id);
+  return version !== null && version < LATEST_VERSION;
+}
+
+/**
+ * The model to run. Whenever our latest fine-tuned model is installed it wins over no pick
+ * or an older release of it; any other pick (fast rules, a base model, the 1.2B) stays.
+ */
+export function preferredModel(saved: string | null, available: readonly string[]): string | null {
+  if (!available.includes(FINE_TUNED_MODEL_ID)) return saved;
+  return saved === null || isOlderFineTunedModel(saved) ? FINE_TUNED_MODEL_ID : saved;
+}
+
 export function describeModel(id: string): ModelInfo {
   const tier: ModelTier = id.startsWith('heuristic')
     ? 'heuristic'

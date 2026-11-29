@@ -7,7 +7,12 @@ import {
 import { BRIDGE_START_COMMAND, parseBridgeUrl } from '../../core/bridge-url.ts';
 import { actionOutcome } from '../../core/categories.ts';
 import { gradeBand, gradeFromHealth, NUTRI_SCALE } from '../../core/health.ts';
-import { describeModel, FINE_TUNED_MODEL_ID, isFineTunedModel } from '../../core/models.ts';
+import {
+  describeModel,
+  FINE_TUNED_MODEL_ID,
+  isFineTunedModel,
+  isOlderFineTunedModel,
+} from '../../core/models.ts';
 import { sectionHead } from '../components.ts';
 import { h, uid } from '../dom.ts';
 import { icon } from '../icons.ts';
@@ -358,11 +363,12 @@ export function createModelView(
   }
 
   function updateDownloadVisibility(status: ModelStatus | null): void {
+    // Offered until the latest fine-tuned model is installed, even if an older release is,
+    // unless you're running another fine-tuned model on purpose (e.g. the 1.2B).
     const needsDownload =
       status?.kind === 'registry' &&
       !status.availableModels.includes(FINE_TUNED_MODEL_ID) &&
-      !isFineTunedModel(status.activeModel) &&
-      !status.availableModels.some(isFineTunedModel);
+      (!isFineTunedModel(status.activeModel) || isOlderFineTunedModel(status.activeModel));
     downloadGroup.hidden = !isDownloading && !needsDownload;
     downloadBtn.disabled = isDownloading;
   }
@@ -386,12 +392,15 @@ export function createModelView(
       );
       return;
     }
+    const hasLatest = status.availableModels.includes(FINE_TUNED_MODEL_ID);
     modelList.replaceChildren(
       ...status.availableModels.map((id) => {
         const info = describeModel(id);
+        // The latest release always replaces older ones, so those can't be picked.
+        const replaced = hasLatest && isOlderFineTunedModel(id);
         const input = h('input', { type: 'radio', name: modelName, value: id });
         input.checked = id === status.activeModel;
-        input.disabled = !status.canSwitch;
+        input.disabled = !status.canSwitch || replaced;
         input.addEventListener('change', () => {
           if (input.checked) void selectModel(id);
         });
@@ -405,7 +414,9 @@ export function createModelView(
             h('div', { class: 'row-title' }, info.label),
             h('div', { class: 'row-desc mono' }, id),
           ),
-          h('span', { class: `tag tag-${info.tier}` }, info.tierLabel),
+          replaced
+            ? h('span', { class: 'tag' }, 'Older version')
+            : h('span', { class: `tag tag-${info.tier}` }, info.tierLabel),
         );
       }),
     );

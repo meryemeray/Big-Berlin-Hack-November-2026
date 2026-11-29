@@ -1,5 +1,6 @@
 import type { ModelStatus, Result } from '../core/api.ts';
 import type { ProtectionState } from '../core/lock.ts';
+import { preferredModel } from '../core/models.ts';
 import type { AppSettings } from '../core/settings.ts';
 import type { BridgeClient } from './bridge-client.ts';
 
@@ -50,9 +51,10 @@ export class BridgeKeeper {
         });
     }
 
-    // The bridge only keeps its active model in memory: re-apply the user's pick after a restart.
+    // The bridge only keeps its active model in memory: re-apply the user's pick after a restart,
+    // upgraded to our latest fine-tuned model once that's installed (see preferredModel).
     // Signed with the app lock token so the bridge accepts it while locked or in strict mode.
-    const wanted = model.modelId;
+    const wanted = preferredModel(model.modelId, status.data.availableModels);
     if (
       wanted &&
       wanted !== status.data.activeModel &&
