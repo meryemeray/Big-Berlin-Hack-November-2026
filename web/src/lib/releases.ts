@@ -7,7 +7,11 @@ export const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/
 
 export const APP_RELEASE_TAG = 'v0.7.0-sift';
 export const APP_RELEASE_URL = `${GITHUB_REPO_URL}/releases/tag/${APP_RELEASE_TAG}`;
+export const MAC_DMG_NAME = 'Sift-0.7.0-mac-arm64.dmg';
+export const MAC_ZIP_NAME = 'Sift-0.7.0-mac-arm64.zip';
 export const WIN_INSTALLER_NAME = 'Sift-Setup-0.7.0-win-x64.exe';
+export const LINUX_APPIMAGE_NAME = 'Sift-0.7.0-linux-x86_64.AppImage';
+export const LINUX_DEB_NAME = 'Sift-0.7.0-linux-amd64.deb';
 export const CHROME_EXTENSION_ZIP = 'sift-extension-0.7.0-chrome.zip';
 export const FIREFOX_EXTENSION_ZIP = 'sift-extension-0.7.0-firefox.zip';
 
@@ -116,21 +120,21 @@ export function createFallbackCatalog(): ReleaseCatalog {
         {
           id: 'mac-dmg',
           label: 'Sift for macOS',
-          subtitle: 'Run locally in 2 commands · macOS 13 Ventura+ (Apple Silicon / Intel)',
+          subtitle: 'Disk image · macOS 13 Ventura or later (Apple Silicon)',
           format: '.dmg',
-          url: `${GITHUB_REPO_URL}/tree/main/desktop-app`,
-          sizeLabel: 'Run from source',
-          live: false,
+          url: `${GITHUB_REPO_URL}/releases/download/${APP_RELEASE_TAG}/${MAC_DMG_NAME}`,
+          sizeLabel: '116 MB',
+          live: true,
           recommended: true,
         },
         {
           id: 'mac-zip',
           label: 'macOS Portable Archive',
-          subtitle: 'Build locally via npm run dist:mac inside desktop-app/',
+          subtitle: 'Drag straight into /Applications',
           format: '.zip',
-          url: APP_RELEASE_URL,
-          sizeLabel: 'Build locally',
-          live: false,
+          url: `${GITHUB_REPO_URL}/releases/download/${APP_RELEASE_TAG}/${MAC_ZIP_NAME}`,
+          sizeLabel: '112 MB',
+          live: true,
         },
       ],
       windows: [
@@ -140,7 +144,7 @@ export function createFallbackCatalog(): ReleaseCatalog {
           subtitle: 'Windows 10 & 11 (64-bit) · NSIS installer',
           format: '.exe',
           url: `${GITHUB_REPO_URL}/releases/download/${APP_RELEASE_TAG}/${WIN_INSTALLER_NAME}`,
-          sizeLabel: 'Direct download',
+          sizeLabel: '116 MB',
           live: true,
           recommended: true,
         },
@@ -149,21 +153,21 @@ export function createFallbackCatalog(): ReleaseCatalog {
         {
           id: 'linux-appimage',
           label: 'Sift Universal AppImage',
-          subtitle: 'Run locally in 2 commands · Ubuntu, Debian, Fedora, Arch',
+          subtitle: 'Ubuntu, Fedora, Arch & derivatives · no install needed',
           format: '.AppImage',
-          url: `${GITHUB_REPO_URL}/tree/main/desktop-app`,
-          sizeLabel: 'Run from source',
-          live: false,
+          url: `${GITHUB_REPO_URL}/releases/download/${APP_RELEASE_TAG}/${LINUX_APPIMAGE_NAME}`,
+          sizeLabel: '120 MB',
+          live: true,
           recommended: true,
         },
         {
           id: 'linux-deb',
           label: 'Debian / Ubuntu Package',
-          subtitle: 'Build locally via npm run dist:linux inside desktop-app/',
+          subtitle: 'Installs cleanly via apt or dpkg',
           format: '.deb',
-          url: APP_RELEASE_URL,
-          sizeLabel: 'Build locally',
-          live: false,
+          url: `${GITHUB_REPO_URL}/releases/download/${APP_RELEASE_TAG}/${LINUX_DEB_NAME}`,
+          sizeLabel: '97 MB',
+          live: true,
         },
       ],
     },
@@ -355,7 +359,7 @@ export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): R
   return catalog;
 }
 
-const CACHE_KEY = 'sift:releases:v2';
+const CACHE_KEY = 'sift:releases:v3';
 const CACHE_TTL_MS = 5 * 60_000;
 
 export async function fetchReleaseCatalog(fetchImpl: typeof fetch = fetch): Promise<ReleaseCatalog> {
