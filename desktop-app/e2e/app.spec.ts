@@ -196,6 +196,48 @@ test.describe('local model', () => {
       .toBe('distil-lfm2-350m-v1');
   });
 
+  test('uses the latest fine-tuned model once installed and greys out older ones', async ({
+    userDataDir,
+    bridge,
+  }) => {
+    bridge.models.push('distil-lfm2-350m-v2', 'distil-lfm2-350m-v7');
+    bridge.activeModel = 'distil-lfm2-350m-v2';
+    await seedSettings(userDataDir, {
+      model: { bridgeUrl: bridge.url, modelId: 'distil-lfm2-350m-v2' },
+    });
+    const { app, page } = await launchApp(userDataDir);
+    await expect.poll(() => bridge.activeModel).toBe('distil-lfm2-350m-v7');
+
+    await openModelPage(page);
+    await expect(page.getByRole('radio', { name: /distil-lfm2-350m-v7/ })).toBeChecked();
+    for (const older of ['distil-lfm2-350m-v1', 'distil-lfm2-350m-v2']) {
+      const row = page.locator('.model-row', { hasText: older });
+      await expect(row.getByRole('radio')).toBeDisabled();
+      await expect(row).toContainText('Older version');
+    }
+    await expect(page.getByRole('radio', { name: /heuristic-dev/ })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /Download Fine-Tuned/ })).toBeHidden();
+    await app.close();
+  });
+
+  test('offers the latest fine-tuned model while only an older one is installed', async ({
+    userDataDir,
+    bridge,
+  }) => {
+    bridge.activeModel = 'distil-lfm2-350m-v1';
+    await seedSettings(userDataDir, {
+      model: { bridgeUrl: bridge.url, modelId: 'distil-lfm2-350m-v1' },
+    });
+    const { app, page } = await launchApp(userDataDir);
+
+    await openModelPage(page);
+    const v1 = page.getByRole('radio', { name: /distil-lfm2-350m-v1/ });
+    await expect(v1).toBeChecked();
+    await expect(v1).toBeEnabled();
+    await expect(page.getByRole('button', { name: /Download Fine-Tuned/ })).toBeVisible();
+    await app.close();
+  });
+
   test('re-applies the chosen model after the bridge restarts', async ({ userDataDir, bridge }) => {
     await seedSettings(userDataDir, {
       model: { bridgeUrl: bridge.url, modelId: 'base-lfm2-350m' },

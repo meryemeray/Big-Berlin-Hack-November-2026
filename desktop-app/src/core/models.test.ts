@@ -3,7 +3,9 @@ import {
   describeModel,
   FINE_TUNED_MODEL_ID,
   isFineTunedModel,
+  isOlderFineTunedModel,
   MODEL_ID_PATTERN,
+  preferredModel,
 } from './models.ts';
 
 describe('describeModel', () => {
@@ -80,5 +82,34 @@ describe('the fine-tuned Qwen3.5 model', () => {
     expect(isFineTunedModel('heuristic-dev')).toBe(false);
     expect(isFineTunedModel('base-lfm2-350m')).toBe(false);
     expect(isFineTunedModel('my-custom-model')).toBe(false);
+  });
+});
+
+describe('the latest fine-tuned model', () => {
+  const installed = ['heuristic-dev', 'distil-lfm2-350m-v2', FINE_TUNED_MODEL_ID];
+
+  it('knows which releases it replaces', () => {
+    expect(isOlderFineTunedModel('distil-lfm2-350m-v1')).toBe(true);
+    expect(isOlderFineTunedModel('distil-lfm2-350m-v2')).toBe(true);
+    expect(isOlderFineTunedModel(FINE_TUNED_MODEL_ID)).toBe(false);
+    expect(isOlderFineTunedModel('distil-lfm2-350m-v8')).toBe(false);
+    expect(isOlderFineTunedModel('distil-lfm25-12b-v6')).toBe(false);
+    expect(isOlderFineTunedModel('heuristic-dev')).toBe(false);
+  });
+
+  it('is used whenever it is installed, over no pick or an older release', () => {
+    expect(preferredModel(null, installed)).toBe(FINE_TUNED_MODEL_ID);
+    expect(preferredModel('distil-lfm2-350m-v2', installed)).toBe(FINE_TUNED_MODEL_ID);
+  });
+
+  it('leaves other picks alone', () => {
+    expect(preferredModel('heuristic-dev', installed)).toBe('heuristic-dev');
+    expect(preferredModel('distil-lfm25-12b-v7', installed)).toBe('distil-lfm25-12b-v7');
+  });
+
+  it('falls back to your pick until it is installed', () => {
+    const older = ['heuristic-dev', 'distil-lfm2-350m-v2'];
+    expect(preferredModel('distil-lfm2-350m-v2', older)).toBe('distil-lfm2-350m-v2');
+    expect(preferredModel(null, older)).toBeNull();
   });
 });

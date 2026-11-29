@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModelStatus, Result } from '../core/api.ts';
+import { FINE_TUNED_MODEL_ID } from '../core/models.ts';
 import { type AppSettings, defaultSettings } from '../core/settings.ts';
 import { BridgeKeeper } from './bridge-keeper.ts';
 
 const BRIDGE = 'http://127.0.0.1:8787';
 
-function fakeBridge(activeModel: string) {
+function fakeBridge(
+  activeModel: string,
+  availableModels: string[] = ['heuristic-dev', 'base-lfm2-350m'],
+) {
   const state = { online: true, activeModel };
   const status = (): Result<ModelStatus> =>
     state.online
@@ -16,7 +20,7 @@ function fakeBridge(activeModel: string) {
             kind: 'registry',
             activeModel: state.activeModel,
             backend: 'ollama',
-            availableModels: ['heuristic-dev', 'base-lfm2-350m'],
+            availableModels,
             canSwitch: true,
             cacheSize: 0,
           },
@@ -71,6 +75,34 @@ describe('BridgeKeeper', () => {
     await keeper.check();
     expect(bridge.pushDiet).toHaveBeenCalledTimes(2);
     expect(bridge.state.activeModel).toBe('base-lfm2-350m');
+  });
+
+  it('switches to the latest fine-tuned model once it is installed', async () => {
+    const bridge = fakeBridge('distil-lfm2-350m-v2', [
+      'heuristic-dev',
+      'distil-lfm2-350m-v2',
+      FINE_TUNED_MODEL_ID,
+    ]);
+    const keeper = new BridgeKeeper(
+      { get: async () => settings('distil-lfm2-350m-v2') },
+      bridge,
+      () => null,
+    );
+    const result = await keeper.check();
+    expect(result.ok && result.data.activeModel).toBe(FINE_TUNED_MODEL_ID);
+    expect(bridge.selectModel).toHaveBeenCalledWith(BRIDGE, FINE_TUNED_MODEL_ID, null);
+  });
+
+  it('keeps an older fine-tuned pick while the latest is not installed', async () => {
+    const bridge = fakeBridge('distil-lfm2-350m-v2', ['heuristic-dev', 'distil-lfm2-350m-v2']);
+    const keeper = new BridgeKeeper(
+      { get: async () => settings('distil-lfm2-350m-v2') },
+      bridge,
+      () => null,
+    );
+    await keeper.check();
+    expect(bridge.selectModel).not.toHaveBeenCalled();
+    expect(bridge.state.activeModel).toBe('distil-lfm2-350m-v2');
   });
 
   it('tells the lock screen whether filtering keeps going', async () => {

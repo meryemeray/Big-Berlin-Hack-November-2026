@@ -796,6 +796,15 @@ textarea.input {
   background: var(--ng-hover);
 }
 
+.model-row:has(input:disabled) {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.model-row:has(input:disabled):hover {
+  background: none;
+}
+
 .model-row input {
   flex: none;
   margin: 0;
