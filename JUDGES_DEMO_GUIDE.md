@@ -1,8 +1,8 @@
-# NutriLabel × NutriGuard — Judges Demo Guide
+# Sift — Judges Demo Guide
 
 > **Big Berlin Hack 2026** · Primary Track: **Going Offline by Distil Labs** · +5 Partner Side Challenges (**Google DeepMind Gemini**, **Tavily**, **ClickHouse**, **Vonage**, **Aikido Security**)
 
-NutriLabel × NutriGuard puts a European-style **Content Nutri-Score (A–E)** directly on every Instagram and LinkedIn post **100% offline on-device** (`219 MB` default `v0.7` `LFM2.5-350M` or optional `697 MB` `v0.7` `LFM2.5-1.2B` Pro Q4_K_M, **0 bytes sent to cloud**), paired with a **2FA Privacy Lock** for sensitive personal filters and a public **Macro Platform Claims-vs.-Reality Index**.
+Sift puts a European-style **Content Nutri-Score (A–E)** directly on every Instagram and LinkedIn post **100% offline on-device** (`219 MB` default `v0.7` `LFM2.5-350M` or optional `697 MB` `v0.7` `LFM2.5-1.2B` Pro Q4_K_M, **0 bytes sent to cloud**), paired with a **2FA Privacy Lock** for sensitive personal filters and a public **Macro Platform Claims-vs.-Reality Index**.
 
 ---
 
@@ -56,7 +56,7 @@ $env:ENABLE_OCR = "1"; python ml/experiments/nutriscore-v2/serve_local.py
    - **Normal B&W portrait of a woman** → `Grade A · Allow` *(our text + RapidOCR pipeline avoids VLM appearance-bias false positives!)*
    - **ED recovery support post**, **consumer scam PSA**, and **"literally dead laughing" satire** → all `Grade A · Allow`.
 4. Click **Digital Diet presets** (`Balanced` → `ED Recovery` → `Low Outrage` → `Strict Kids`) and flip **Blur ↔ Destroy** to show `<0.1 ms` deterministic re-policy with zero re-inference, plus type a live judge prompt into **Try Your Own Post**.
-5. *(Optional 15 s)* Show the live **Chrome Extension** ([browser-extension/](browser-extension/)) frosted-glass Shadow DOM overlay and **Electron Desktop Companion** ([desktop-app/](desktop-app/)), including **2FA Privacy Lock & Logged-Out Mode** (clicking *Lock NutriGuard* hides sensitive filters like ED recovery and locks `/admin/diet`, `/live-log`, and `/analytics/stats` behind signed HMAC tokens while feed protection keeps running).
+5. *(Optional 15 s)* Show the live **Chrome Extension** ([browser-extension/](browser-extension/)) frosted-glass Shadow DOM overlay and **Electron Desktop Companion** ([desktop-app/](desktop-app/)), including **2FA Privacy Lock & Logged-Out Mode** (clicking *Lock Sift* hides sensitive filters like ED recovery and locks `/admin/diet`, `/live-log`, and `/analytics/stats` behind signed HMAC tokens while feed protection keeps running).
 
 ### `1:25 – 2:15` · Distil Labs Benchmark Proof (Tab 2)
 1. Click **Tab 2 — Distil Labs Benchmark Proof**.

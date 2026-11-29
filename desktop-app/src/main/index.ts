@@ -29,6 +29,7 @@ const isMac = process.platform === 'darwin';
 const devServerUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
 const rendererFile = join(import.meta.dirname, '../renderer/index.html');
 const preloadFile = join(import.meta.dirname, '../preload/index.cjs');
+const appIconFile = join(import.meta.dirname, '../../build/icon.png');
 const isAppUrl = createAppUrlCheck(devServerUrl, pathToFileURL(rendererFile).href);
 
 // E2E tests give every app instance its own settings folder.
@@ -77,6 +78,7 @@ function createAppLock(store: SettingsStore): AppLock {
 }
 
 // Enforce OS-level Chromium sandboxing globally before creating any BrowserWindow.
+app.setName('Sift');
 app.enableSandbox();
 lockDownWebContents(isAppUrl);
 
@@ -92,7 +94,8 @@ function createWindow(): BrowserWindow {
     minWidth: 840,
     minHeight: 560,
     show: false,
-    title: 'NutriGuard',
+    title: 'Sift',
+    icon: appIconFile,
     autoHideMenuBar: true,
     // macOS: native frosted sidebar under a transparent page. Elsewhere: solid theme color.
     backgroundColor: isMac ? '#00000000' : nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#f5f5f7',
@@ -146,7 +149,7 @@ function buildMenu(): void {
       submenu: [
         {
           id: 'open-help',
-          label: 'NutriGuard Help',
+          label: 'Sift Help',
           accelerator: isMac ? 'Cmd+?' : 'F1',
           click: openHelp,
         },
@@ -169,6 +172,13 @@ if (!app.requestSingleInstanceLock()) {
     .whenReady()
     .then(async () => {
       app.setAppUserModelId('dev.nutriguard.desktop');
+      if (isMac && app.dock) {
+        try {
+          app.dock.setIcon(appIconFile);
+        } catch {
+          // Ignore dock icon errors in headless test environments.
+        }
+      }
       denyAllPermissions();
       enforceCspHeaders(devServerUrl);
       buildMenu();
@@ -199,7 +209,7 @@ if (!app.requestSingleInstanceLock()) {
       });
     })
     .catch((err) => {
-      console.error('[NutriGuard] startup failed:', err);
+      console.error('[Sift] startup failed:', err);
       app.exit(1);
     });
 

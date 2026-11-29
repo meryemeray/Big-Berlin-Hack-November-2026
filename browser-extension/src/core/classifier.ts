@@ -87,7 +87,7 @@ export function parseSlmVerdict(raw: unknown): Verdict | null {
   const reason =
     typeof data.reason === 'string' && data.reason.trim().length > 0
       ? data.reason.trim()
-      : 'Flagged by local NutriGuard model.';
+      : 'Flagged by local Sift model.';
 
   const nestedVerdict =
     typeof data.verdict === 'object' && data.verdict !== null

@@ -404,7 +404,7 @@ export function createMacroIndexSection(): HTMLElement {
         h(
           'p',
           { class: 'section-lead' },
-          'Alongside private on-device protection, NutriLabel audits public Terms of Service with Tavily and Google DeepMind Gemini and compares them against strictly anonymous, opt-in ClickHouse grade distributions—never raw post text.',
+          'Alongside private on-device protection, Sift audits public Terms of Service with Tavily and Google DeepMind Gemini and compares them against strictly anonymous, opt-in ClickHouse grade distributions—never raw post text.',
         ),
       ),
       h('div', { class: 'macro-grid' }, cards.map((c) => c.card)),
@@ -489,12 +489,12 @@ export function createTrustAndFooter(): HTMLElement {
         h(
           'div',
           { class: 'footer-brand' },
-          h('span', { class: 'logo-tile', 'aria-hidden': 'true' }, icon('shield')),
+          h('span', { class: 'logo-tile', 'aria-hidden': 'true' }, icon('sift')),
           h(
             'div',
             {},
-            h('strong', { class: 'footer-brand-title' }, 'NutriLabel × NutriGuard'),
-            h('div', { class: 'footer-brand-sub' }, 'Built for Big Berlin Hack · Nov 28–29, 2026'),
+            h('strong', { class: 'footer-brand-title' }, 'Sift'),
+            h('div', { class: 'footer-brand-sub' }, 'On-device feed filter · Big Berlin Hack · Nov 28–29, 2026'),
           ),
         ),
         h(

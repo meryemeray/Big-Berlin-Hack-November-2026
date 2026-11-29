@@ -114,17 +114,17 @@ export function createBlockedOverlay({
     {
       class: `content band-${band}`,
       role: 'group',
-      'aria-label': isAd ? 'Ad blocked by NutriGuard' : 'Content blocked by NutriGuard',
+      'aria-label': isAd ? 'Ad blocked by Sift' : 'Content blocked by Sift',
     },
     h(
       'div',
       { class: 'head' },
-      shieldIcon(),
+      siftIcon(),
       h(
         'div',
         { class: 'heading' },
         h('div', { class: 'title' }, isAd ? 'Ad blocked' : 'Content blocked'),
-        h('div', { class: 'brand' }, 'NutriGuard'),
+        h('div', { class: 'brand' }, 'Sift'),
       ),
     ),
     h('p', { class: 'reason' }, verdict.reason),
@@ -198,16 +198,23 @@ function trackPointer(
   target.addEventListener('pointerleave', deactivate, { signal });
 }
 
-function shieldIcon(): SVGSVGElement {
+function siftIcon(): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('class', 'icon');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
-  const shield = document.createElementNS(ns, 'path');
-  shield.setAttribute('d', 'M12 3.2 19 6v5.3c0 4.3-2.9 8-7 9.5-4.1-1.5-7-5.2-7-9.5V6l7-2.8Z');
-  const slash = document.createElementNS(ns, 'path');
-  slash.setAttribute('d', 'M9 9l6 6M15 9l-6 6');
-  svg.append(shield, slash);
+  for (const d of ['M4.5 6.5h15', 'M7.25 11.25h9.5', 'M9.75 16h4.5']) {
+    const bar = document.createElementNS(ns, 'path');
+    bar.setAttribute('d', d);
+    svg.append(bar);
+  }
+  const dot = document.createElementNS(ns, 'circle');
+  dot.setAttribute('cx', '12');
+  dot.setAttribute('cy', '20');
+  dot.setAttribute('r', '1.65');
+  dot.setAttribute('fill', '#38d16a');
+  dot.setAttribute('stroke', 'none');
+  svg.append(dot);
   return svg;
 }

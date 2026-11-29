@@ -1,6 +1,7 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const PATHS = {
+  sift: ['M4.5 6.5h15', 'M7.25 11.25h9.5', 'M9.75 16h4.5'],
   shield: ['M12 3 4.5 6v5.6c0 4.5 3.2 8.3 7.5 9.4 4.3-1.1 7.5-4.9 7.5-9.4V6Z'],
   chip: [
     'M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z',
@@ -44,7 +45,7 @@ export function icon(name: IconName, className = 'icon'): SVGSVGElement {
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.7');
+  svg.setAttribute('stroke-width', name === 'sift' ? '2.2' : '1.7');
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
@@ -53,6 +54,15 @@ export function icon(name: IconName, className = 'icon'): SVGSVGElement {
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('d', d);
     svg.append(path);
+  }
+  if (name === 'sift') {
+    const dot = document.createElementNS(SVG_NS, 'circle');
+    dot.setAttribute('cx', '12');
+    dot.setAttribute('cy', '20');
+    dot.setAttribute('r', '1.65');
+    dot.setAttribute('fill', '#38d16a');
+    dot.setAttribute('stroke', 'none');
+    svg.append(dot);
   }
   return svg;
 }

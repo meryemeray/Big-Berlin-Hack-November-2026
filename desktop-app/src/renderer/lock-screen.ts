@@ -140,7 +140,7 @@ export function createLockScreen(
               h('code', { class: 'code' }, 'VONAGE_API_KEY'),
               ' and ',
               h('code', { class: 'code' }, 'VONAGE_API_SECRET'),
-              ' to .env.local, then restart NutriGuard.',
+              ' to .env.local, then restart Sift.',
             ),
           ),
       error,
@@ -177,8 +177,8 @@ export function createLockScreen(
 
     return [
       head(
-        'Lock NutriGuard',
-        'Choose a password and add your phone. Each time NutriGuard opens, you’ll enter the password and a code we text you. All of it stays on this computer.',
+        'Lock Sift',
+        'Choose a password and add your phone. Each time Sift opens, you’ll enter the password and a code we text you. All of it stays on this computer.',
       ),
       form,
     ];
@@ -224,7 +224,7 @@ export function createLockScreen(
     return [
       head(
         'Save your backup codes',
-        'Each code unlocks NutriGuard once, also without internet. Write them down or keep them somewhere safe: they won’t be shown again.',
+        'Each code unlocks Sift once, also without internet. Write them down or keep them somewhere safe: they won’t be shown again.',
       ),
       backupCodeList(codes),
       h('div', { class: 'lock-actions' }, done),
@@ -287,10 +287,10 @@ export function createLockScreen(
         h(
           'div',
           { class: 'logo-wrap', 'aria-hidden': 'true' },
-          h('div', { class: 'logo lock-logo' }, icon('shield', 'icon logo-icon')),
+          h('div', { class: 'logo lock-logo' }, icon('sift', 'icon logo-icon')),
           h('span', { class: 'logo-badge' }, icon('lock')),
         ),
-        h('h1', { class: 'lock-title' }, 'NutriGuard is running'),
+        h('h1', { class: 'lock-title' }, 'Sift is running'),
         running.el,
         running.lead,
       ),

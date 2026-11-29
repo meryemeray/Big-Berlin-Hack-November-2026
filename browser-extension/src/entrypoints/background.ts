@@ -161,20 +161,20 @@ async function requestTranscript(audioUrl: string): Promise<string> {
       signal: AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS),
     });
     if (!res.ok) {
-      console.warn(`[NutriGuard] speech-to-text answered ${res.status}; using the caption only`);
+      console.warn(`[Sift] speech-to-text answered ${res.status}; using the caption only`);
       return '';
     }
     const data = (await res.json()) as { text?: unknown };
     const text = typeof data.text === 'string' ? data.text.trim() : '';
     // Log timing and length only — never print private spoken transcripts to DevTools console.
     console.info(
-      '[NutriGuard] transcript in %d ms (%s)',
+      '[Sift] transcript in %d ms (%s)',
       Date.now() - started,
       text ? `${text.length} chars` : 'no speech',
     );
     return text;
   } catch (error) {
-    console.warn('[NutriGuard] speech-to-text unreachable; using the caption only:', error);
+    console.warn('[Sift] speech-to-text unreachable; using the caption only:', error);
     return '';
   }
 }
@@ -218,14 +218,14 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
     });
     if (!res.ok) {
       // Live mode leaves the post unjudged when the local bridge fails.
-      console.warn(`[NutriGuard] classifier answered ${res.status}; leaving post unjudged`);
+      console.warn(`[Sift] classifier answered ${res.status}; leaving post unjudged`);
       return { ok: false };
     }
 
     const raw = (await res.json()) as Record<string, unknown>;
     const verdict = parseSlmVerdict(raw);
     if (!verdict) {
-      console.warn('[NutriGuard] classifier sent an unreadable verdict; ignoring response');
+      console.warn('[Sift] classifier sent an unreadable verdict; ignoring response');
       return { ok: false };
     }
 
@@ -255,7 +255,7 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
       ...(configVersion !== undefined ? { configVersion } : {}),
     };
   } catch (error) {
-    console.warn('[NutriGuard] classifier unreachable; leaving post unjudged:', error);
+    console.warn('[Sift] classifier unreachable; leaving post unjudged:', error);
     cachedHealth = { at: Date.now(), value: { online: false } };
     return { ok: false };
   }

@@ -200,7 +200,7 @@ export function createModelView(
     class: 'input',
     rows: 4,
     maxlength: MAX_TEST_TEXT,
-    placeholder: 'Paste a post to see what NutriGuard would do with it.',
+    placeholder: 'Paste a post to see what Sift would do with it.',
     'aria-label': 'Post to test',
   });
   const run = h('button', { class: 'button primary', type: 'button' }, icon('spark'), 'Check post');
@@ -249,7 +249,7 @@ export function createModelView(
     h(
       'p',
       { class: 'page-intro' },
-      'NutriGuard classifies posts with a small model on this computer. ',
+      'Sift classifies posts with a small model on this computer. ',
       'Nothing you scroll past is sent to the cloud.',
     ),
     h(
@@ -471,7 +471,7 @@ function renderVerdict(verdict: TestVerdict): HTMLElement {
     h(
       'div',
       { class: 'verdict-head' },
-      h('span', { class: 'grade', 'aria-hidden': 'true' }, icon('shield')),
+      h('span', { class: 'grade', 'aria-hidden': 'true' }, icon('sift')),
       h(
         'div',
         {},

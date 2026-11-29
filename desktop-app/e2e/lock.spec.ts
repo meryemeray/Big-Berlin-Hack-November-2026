@@ -59,12 +59,12 @@ async function expectSettingsBlocked(page: Page): Promise<void> {
       (reason: unknown) => String(reason),
     ),
   );
-  expect(error).toContain('NutriGuard is locked');
+  expect(error).toContain('Sift is locked');
 }
 
 /** Runs the first-launch setup and returns the backup codes it showed. */
 async function setUpLock(page: Page, vonage: FakeVonage): Promise<string[]> {
-  await expect(heading(page)).toHaveText('Lock NutriGuard');
+  await expect(heading(page)).toHaveText('Lock Sift');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByLabel('Repeat password').fill(PASSWORD);
   await page.getByLabel('Mobile number').fill(PHONE);
@@ -80,7 +80,7 @@ async function setUpLock(page: Page, vonage: FakeVonage): Promise<string[]> {
 }
 
 async function enterPassword(page: Page, password = PASSWORD): Promise<void> {
-  await expect(heading(page)).toHaveText('NutriGuard is running');
+  await expect(heading(page)).toHaveText('Sift is running');
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Continue' }).click();
 }
@@ -124,7 +124,7 @@ test.describe('app lock', () => {
     // Vonage Verify v2: one SMS workflow to the E.164 digits, brand from .env.local.
     expect(vonage.sentTo).toEqual([PHONE_DIGITS]);
     expect(vonage.requests[0]?.body).toEqual({
-      brand: 'NutriGuard',
+      brand: 'Sift',
       workflow: [{ channel: 'sms', to: PHONE_DIGITS }],
     });
 
@@ -143,7 +143,7 @@ test.describe('app lock', () => {
 
     await page.getByRole('button', { name: 'I saved my codes' }).click();
     await expect(page.locator('.topbar-title')).toHaveText('Content filters');
-    await expect(page.getByRole('button', { name: 'Lock NutriGuard' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Lock Sift' })).toBeVisible();
     await app.close();
 
     // Only hashes on disk: never the password or a backup code.
@@ -173,7 +173,7 @@ test.describe('app lock', () => {
 
     await enterPassword(page, 'not my password');
     await expect(page.getByRole('alert')).toHaveText('Wrong password.');
-    await expect(heading(page)).toHaveText('NutriGuard is running');
+    await expect(heading(page)).toHaveText('Sift is running');
 
     await page.getByLabel('Password').fill(PASSWORD);
     await page.getByRole('button', { name: 'Continue' }).click();
@@ -212,7 +212,7 @@ test.describe('app lock', () => {
     await expect(page.locator('.topbar-title')).toHaveText('Content filters');
 
     // Lock again from the sidebar: the same code doesn't work twice.
-    await page.getByRole('button', { name: 'Lock NutriGuard' }).click();
+    await page.getByRole('button', { name: 'Lock Sift' }).click();
     await enterPassword(page);
     await page.getByRole('button', { name: 'Use a backup code instead' }).click();
     await page.getByLabel('Backup code').fill(first);
@@ -241,7 +241,7 @@ test.describe('app lock', () => {
     await expect(page.locator('.topbar-title')).toHaveText('Content filters');
 
     // No input for a while: back to the lock screen, filters gone from the window.
-    await expect(heading(page)).toHaveText('NutriGuard is running', { timeout: 8000 });
+    await expect(heading(page)).toHaveText('Sift is running', { timeout: 8000 });
     await expectSettingsBlocked(page);
     await app.close();
   });
@@ -304,7 +304,7 @@ test.describe('app lock', () => {
     bridge.activeModel = 'heuristic-dev';
 
     const { app, page } = await launchLocked(userDataDir, { vonageUrl: vonage.url });
-    await expect(heading(page)).toHaveText('NutriGuard is running');
+    await expect(heading(page)).toHaveText('Sift is running');
     await expect(page.locator('.run-status')).toHaveText('Filters on · local model running');
     await expect(page.locator('.lock-text')).toContainText('Your feeds stay filtered');
     // Without unlocking, the app puts your filters and model back on the bridge.
@@ -323,8 +323,8 @@ test.describe('app lock', () => {
     await expect(page.locator('.topbar-title')).toHaveText('Content filters');
     await expect.poll(readLease).toBeGreaterThan(Date.now() / 1000);
 
-    await page.getByRole('button', { name: 'Lock NutriGuard' }).click();
-    await expect(heading(page)).toHaveText('NutriGuard is running');
+    await page.getByRole('button', { name: 'Lock Sift' }).click();
+    await expect(heading(page)).toHaveText('Sift is running');
     await expect.poll(readLease).toBe(0);
     await app.close();
   });

@@ -10,8 +10,11 @@ export default defineConfig({
     optimizeDeps: { entries: ['src/**/*.html'] },
   }),
   manifest: {
-    name: 'NutriGuard',
-    description: 'On-device content guard for Instagram and LinkedIn feeds.',
+    name: 'Sift',
+    description: 'On-device content filter for Instagram and LinkedIn feeds.',
+    action: {
+      default_title: 'Sift',
+    },
     // `storage` persists the blur/destroy setting. The popup talks to our own content
     // script via tabs.sendMessage, which needs no permission.
     permissions: ['storage'],

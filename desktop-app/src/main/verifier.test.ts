@@ -10,7 +10,7 @@ import {
   VerifyError,
 } from './verifier.ts';
 
-const KEYS = { apiKey: 'key', apiSecret: 'secret', brand: 'NutriGuard' };
+const KEYS = { apiKey: 'key', apiSecret: 'secret', brand: 'Sift' };
 const SIGNING_KEY = 'b'.repeat(64);
 const REQUEST_ID = 'c9f1d1a6-1111-2222-3333-444455556666';
 
@@ -32,7 +32,7 @@ describe('Vonage verifier (team client in src/lib/partners/vonage.ts)', () => {
       `Basic ${Buffer.from('key:secret').toString('base64')}`,
     );
     expect(JSON.parse(String(init.body))).toEqual({
-      brand: 'NutriGuard',
+      brand: 'Sift',
       workflow: [{ channel: 'sms', to: '447700900123' }],
     });
   });
@@ -78,12 +78,12 @@ describe('.env.local', () => {
   it('parses KEY=value lines, quotes and comments', () => {
     expect(
       parseEnv(
-        '# Vonage\nVONAGE_API_KEY=abc123\nexport VONAGE_API_SECRET="s3cr#t"\nVONAGE_BRAND_NAME=NutriGuard # brand\n\nbroken line\n',
+        '# Vonage\nVONAGE_API_KEY=abc123\nexport VONAGE_API_SECRET="s3cr#t"\nVONAGE_BRAND_NAME=Sift # brand\n\nbroken line\n',
       ),
     ).toEqual({
       VONAGE_API_KEY: 'abc123',
       VONAGE_API_SECRET: 's3cr#t',
-      VONAGE_BRAND_NAME: 'NutriGuard',
+      VONAGE_BRAND_NAME: 'Sift',
     });
   });
 
@@ -94,7 +94,7 @@ describe('.env.local', () => {
     expect(loadVonageKeys([join(dir, 'missing'), file], {})).toEqual({
       apiKey: 'from-file',
       apiSecret: 'file-secret',
-      brand: 'NutriGuard',
+      brand: 'Sift',
     });
     expect(loadVonageKeys([file], { VONAGE_API_KEY: 'from-env' })?.apiKey).toBe('from-env');
   });
@@ -107,7 +107,7 @@ describe('.env.local', () => {
       VONAGE_API_SECRET: 's',
       VONAGE_BRAND_NAME: 'Bad{brand}',
     });
-    expect(keys?.brand).toBe('NutriGuard');
+    expect(keys?.brand).toBe('Sift');
   });
 });
 

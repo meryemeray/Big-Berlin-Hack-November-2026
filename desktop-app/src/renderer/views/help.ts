@@ -16,11 +16,11 @@ export const HELP_ANCHORS = {
 const LOCK_HELP: [term: string, meaning: string][] = [
   [
     'App lock',
-    'NutriGuard asks for your password and then a code texted to your phone each time it opens, after 15 minutes without use, when the computer sleeps and when you close the window. Your filters and the model stay hidden until then.',
+    'Sift asks for your password and then a code texted to your phone each time it opens, after 15 minutes without use, when the computer sleeps and when you close the window. Your filters and the model stay hidden until then.',
   ],
   [
     'Locked (logged out)',
-    'Lock NutriGuard at the bottom of the sidebar logs you out; quitting, sleep and 15 minutes without use do too. Your filters keep working in the browser while it’s locked. Nobody can see or loosen them without your password and a code: the local model hides them, and the extension’s looser switches lock until you unlock.',
+    'Lock Sift at the bottom of the sidebar logs you out; quitting, sleep and 15 minutes without use do too. Your filters keep working in the browser while it’s locked. Nobody can see or loosen them without your password and a code: the local model hides them, and the extension’s looser switches lock until you unlock.',
   ],
   [
     'Texted code',
@@ -28,15 +28,15 @@ const LOCK_HELP: [term: string, meaning: string][] = [
   ],
   [
     'Backup codes',
-    'Eight one-time codes you get when you set up the lock. Each unlocks NutriGuard once, also without internet. You can make new ones on the App lock page.',
+    'Eight one-time codes you get when you set up the lock. Each unlocks Sift once, also without internet. You can make new ones on the App lock page.',
   ],
   [
     'Strict mode',
-    'For when you want to stick to your filters. Making a filter looser, turning strict mode off or removing the lock needs a fresh code, even while NutriGuard is open. The browser extension’s switches lock too, and the local model only takes filter changes from this app.',
+    'For when you want to stick to your filters. Making a filter looser, turning strict mode off or removing the lock needs a fresh code, even while Sift is open. The browser extension’s switches lock too, and the local model only takes filter changes from this app.',
   ],
   [
     'Where it’s kept',
-    'Only on this computer: a scrypt hash of the password (never the password), your phone number and hashed backup codes, in lock.json in NutriGuard’s app data folder. There’s no account.',
+    'Only on this computer: a scrypt hash of the password (never the password), your phone number and hashed backup codes, in lock.json in Sift’s app data folder. There’s no account.',
   ],
 ];
 
@@ -104,7 +104,7 @@ const TROUBLESHOOTING: [question: string, answer: (string | HTMLElement)[]][] = 
   [
     '“Texting codes isn’t set up on this computer”',
     [
-      'NutriGuard needs Vonage keys to text codes. Copy ',
+      'Sift needs Vonage keys to text codes. Copy ',
       h('code', { class: 'code' }, '.env.example'),
       ' to ',
       h('code', { class: 'code' }, '.env.local'),
@@ -114,7 +114,7 @@ const TROUBLESHOOTING: [question: string, answer: (string | HTMLElement)[]][] = 
   [
     'I forgot my password',
     [
-      'The lock lives only on this computer, so there’s no account to recover. Quit NutriGuard and delete ',
+      'The lock lives only on this computer, so there’s no account to recover. Quit Sift and delete ',
       h('code', { class: 'code' }, 'lock.json'),
       ' from its app data folder to set up a new lock. Your filters stay; strict mode turns off.',
     ],
@@ -146,7 +146,7 @@ const TROUBLESHOOTING: [question: string, answer: (string | HTMLElement)[]][] = 
   [
     '“The model server sent an unexpected response”',
     [
-      'Something other than the NutriGuard bridge is answering at that address. Check the address on the Local model page.',
+      'Something other than the Sift bridge is answering at that address. Check the address on the Local model page.',
     ],
   ],
 ];
@@ -167,7 +167,7 @@ export function createHelpView(navigate: Navigate): View {
     ],
     [
       'Try it',
-      'Paste a post into Try your filters to see what NutriGuard would do with it.',
+      'Paste a post into Try your filters to see what Sift would do with it.',
       'model',
       'Try your filters',
       TRY_SECTION_ID,
@@ -180,7 +180,7 @@ export function createHelpView(navigate: Navigate): View {
     h(
       'p',
       { class: 'page-intro' },
-      'NutriGuard keeps your Instagram and LinkedIn feeds healthy. A small model on this computer reads each post, and your filters decide what happens to it. ',
+      'Sift keeps your Instagram and LinkedIn feeds healthy. A small model on this computer reads each post, and your filters decide what happens to it. ',
       'Nothing you scroll past leaves this device.',
     ),
 
@@ -278,7 +278,7 @@ export function createHelpView(navigate: Navigate): View {
         h(
           'p',
           { class: 'prose' },
-          'Posts, filters and your topics stay on this computer. The model runs locally, and the app only talks to addresses on this device, except Vonage when it texts you a lock code (it gets your phone number, nothing else). Your settings are saved in a file in NutriGuard’s app data folder, and the local model keeps a copy so the browser extension can use them.',
+          'Posts, filters and your topics stay on this computer. The model runs locally, and the app only talks to addresses on this device, except Vonage when it texts you a lock code (it gets your phone number, nothing else). Your settings are saved in a file in Sift’s app data folder, and the local model keeps a copy so the browser extension can use them.',
         ),
       ),
     ),

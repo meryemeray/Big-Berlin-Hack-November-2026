@@ -45,8 +45,8 @@ const strictNoteEl = getElement('strict-note');
 // ---- Desktop app locked / strict mode ----------------------------------------
 
 const RESTRICTION_NOTES: Record<Exclude<Restriction, null>, string> = {
-  locked: 'NutriGuard is locked. Unlock the app to loosen these.',
-  strict: 'Strict mode is on. To loosen these, use the NutriGuard app.',
+  locked: 'Sift is locked. Unlock the app to loosen these.',
+  strict: 'Strict mode is on. To loosen these, use the Sift app.',
 };
 
 /** Reported by the local bridge: the desktop app is locked or in strict mode. */
@@ -173,7 +173,7 @@ async function requestStatus(): Promise<GuardStatus | null> {
 
 function renderStatus(status: GuardStatus | null): void {
   if (!status) {
-    statusEl.textContent = 'Open Instagram or LinkedIn (or reload the tab) to use NutriGuard.';
+    statusEl.textContent = 'Open Instagram or LinkedIn (or reload the tab) to use Sift.';
     statsEl.hidden = true;
     policyEl.textContent = '';
     return;

@@ -1,8 +1,8 @@
-# NutriGuard browser extension
+# Sift browser extension
 
 Manifest V3 Chrome & Firefox extension (built with [WXT](https://wxt.dev)) that scores and shields posts on **Instagram (posts + reels)** and **LinkedIn (posts)** behind a frosted Shadow DOM overlay showing a **Nutri-Score (A–E)** badge, category tags, and reason.
 
-> **Live local AI + automatic demo fallback:** When the local NutriGuard bridge (`http://127.0.0.1:8787`) is running, the background service worker classifies every post privately on-device (plus optional Reel speech-to-text on `http://127.0.0.1:8788`), syncing live with your Desktop App filters and 2FA lock / strict mode. When the local bridge is offline, the extension falls back to demo mode (blurring every 3rd post with `MOCK_VERDICT`) so mock-feed tests and previews still work out of the box.
+> **Live local AI + automatic demo fallback:** When the local Sift bridge (`http://127.0.0.1:8787`) is running, the background service worker classifies every post privately on-device (plus optional Reel speech-to-text on `http://127.0.0.1:8788`), syncing live with your Desktop App filters and 2FA lock / strict mode. When the local bridge is offline, the extension falls back to demo mode (blurring every 3rd post with `MOCK_VERDICT`) so mock-feed tests and previews still work out of the box.
 
 ## Quick start
 

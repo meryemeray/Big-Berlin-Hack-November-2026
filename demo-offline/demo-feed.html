@@ -9,7 +9,7 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src http://127.0.0.1:8787 http://localhost:8787; base-uri 'none'; form-action 'none'; object-src 'none';"
   />
-  <title>NutriLabel × NutriGuard — Offline Judge Cockpit</title>
+  <title>Sift — Offline Judge Cockpit</title>
   <style>
     :root {
       --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -112,16 +112,19 @@
       width: 34px;
       height: 34px;
       border-radius: 10px;
-      background: linear-gradient(135deg, #038141, #10b981);
+      background: linear-gradient(145deg, #38383d, #141416);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       display: flex;
       align-items: center;
       justify-content: center;
       color: #ffffff;
-      font-weight: 800;
-      font-size: 15px;
-      letter-spacing: -0.02em;
       flex-shrink: 0;
-      box-shadow: 0 4px 12px rgba(3, 129, 65, 0.3);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.28);
+    }
+
+    .brand-icon svg {
+      width: 20px;
+      height: 20px;
     }
 
     .brand-title {
@@ -1094,9 +1097,14 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true">NG</div>
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4.5 6.5h15M7.25 11.25h9.5M9.75 16h4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="12" cy="20" r="1.65" fill="#38d16a"/>
+          </svg>
+        </div>
         <div>
-          <h1 class="brand-title">NutriLabel × NutriGuard</h1>
+          <h1 class="brand-title">Sift</h1>
           <p class="brand-sub">On-Device Content Nutri-Score (A–E) · 3-Tab Offline Judge Cockpit</p>
         </div>
       </div>
@@ -2146,7 +2154,7 @@
           if (shouldBlur) {
             const veil = el("div", "glass-veil");
             const vTitle = el("div", "veil-title");
-            vTitle.appendChild(el("span", "", verdict.action === "skip" ? "Shielded (Hard Block)" : "Blurred by NutriGuard"));
+            vTitle.appendChild(el("span", "", verdict.action === "skip" ? "Shielded (Hard Block)" : "Blurred by Sift"));
             vTitle.appendChild(el("span", "tag-mono", "Grade " + verdict.grade + " · " + verdict.confidence + "% conf"));
             veil.appendChild(vTitle);
             veil.appendChild(el("p", "veil-reason", verdict.explanation));

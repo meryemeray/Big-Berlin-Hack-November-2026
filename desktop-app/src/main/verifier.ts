@@ -46,7 +46,7 @@ export interface VonageKeys {
 }
 
 const UNLOCK_SCOPE = 'app_lock_verify';
-/** Vonage's limit; the brand shows in the text ("Your NutriGuard code is …"). */
+/** Vonage's limit; the brand shows in the text ("Your Sift code is …"). */
 const MAX_BRAND = 18;
 const BRAND_PATTERN = /^[^/{}:$]+$/;
 
@@ -158,8 +158,8 @@ export function loadVonageKeys(
   const apiKey = pick('VONAGE_API_KEY');
   const apiSecret = pick('VONAGE_API_SECRET');
   if (!apiKey || !apiSecret) return null;
-  const brand = (pick('VONAGE_BRAND_NAME') ?? 'NutriGuard').slice(0, MAX_BRAND);
-  return { apiKey, apiSecret, brand: BRAND_PATTERN.test(brand) ? brand : 'NutriGuard' };
+  const brand = (pick('VONAGE_BRAND_NAME') ?? 'Sift').slice(0, MAX_BRAND);
+  return { apiKey, apiSecret, brand: BRAND_PATTERN.test(brand) ? brand : 'Sift' };
 }
 
 // ---- E2E: a fake Vonage on this machine ---------------------------------------

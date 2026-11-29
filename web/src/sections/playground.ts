@@ -177,7 +177,7 @@ export function createPlaygroundSection(): HTMLElement {
               h('h3', { class: 'panel-title' }, 'Presets'),
               presetTag,
             ),
-            h('p', { class: 'panel-sub' }, 'Same presets and taxonomy as NutriGuard Desktop.'),
+            h('p', { class: 'panel-sub' }, 'Same presets and taxonomy as Sift Desktop.'),
             h('div', { class: 'preset-grid' }, presetButtons.map((p) => p.btn)),
           ),
           h(

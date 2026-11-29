@@ -1,6 +1,10 @@
-# NutriLabel × NutriGuard
+<p>
+  <img src="assets/sift-logo.svg" width="56" height="56" alt="Sift logo" />
+</p>
 
-> **On-device AI Content Nutri-Score (A–E) overlay for Instagram Web & LinkedIn paired with a live Platform Claims-vs.-Reality Digital Nutrition Index.**
+# Sift
+
+> **On-device AI Content Nutri-Score (A–E) overlay for Instagram Web & LinkedIn paired with a live Platform Claims-vs.-Reality Digital Nutrition Index.** *(Internal package & model prefix: `nutriguard` / `nutrilabel`.)*
 >
 > Built for **BIG BERLIN HACK** (Nov 28–29, 2026) · Primary Track: **Going Offline by Distil Labs**
 
@@ -10,7 +14,7 @@
 
 Every food item in Europe carries a **Nutri-Score (A–E)** so people know what they consume before they eat it. Social feeds have the opposite: political ragebait, eating-disorder / body-image triggers, crypto/AI-guru scams, doom manipulation, and dark-pattern urgency hit users before they can react — while sending private feed content to cloud LLMs destroys privacy and fails offline.
 
-**NutriLabel × NutriGuard** closes that loop privately on-device:
+**Sift** closes that loop privately on-device:
 1. **Micro Layer — 100% Local & Offline Extension + Desktop Companion (`browser-extension/`, `desktop-app/`):**
    - Intercepts posts on **Instagram Web** (feed + Reels) and **LinkedIn** via semantic DOM + preload network tapping.
    - Sends text/metadata strictly to localhost (`http://127.0.0.1:8787/classify`) backed by fine-tuned **Distil Labs** Small Language Models (`LFM2.5-350M` 219 MB Q4_K_M & `Qwen3.5-0.8B`), plus optional offline RapidOCR and `faster-whisper` Reel speech-to-text (`127.0.0.1:8788`).
@@ -35,6 +39,7 @@ Every food item in Europe carries a **Nutri-Score (A–E)** so people know what 
 │   ├── security.ts                  # SSRF public-domain validator & strict anonymous telemetry privacy gate
 │   ├── schemas/verdict.schema.json  # Canonical JSON Schema shared by Ollama/llama-server, Pydantic & Zod
 │   └── fixtures/                    # Golden Instagram + LinkedIn posts & seeded Macro platform labels
+├── assets/sift-logo.svg             # Canonical minimalist Sift SVG mark (shared across desktop, extension, web)
 ├── desktop-app/                     # Electron settings app: filters, 2FA privacy lock & 1-click GGUF download
 ├── browser-extension/               # Manifest V3 Chrome/Firefox Extension (WXT + TypeScript + Vitest + Playwright)
 │   ├── src/adapters/                # Live-verified Instagram (feed + Reels + preload tap) & LinkedIn extractors
