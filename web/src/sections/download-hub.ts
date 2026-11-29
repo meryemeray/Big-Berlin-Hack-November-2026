@@ -311,7 +311,7 @@ export function createDownloadHub(
     {
       num: '1',
       title: 'Install Sift Desktop',
-      desc: 'Open the macOS, Windows, or Linux app — download or remove local AI models right inside the app.',
+      desc: 'Open the macOS, Windows, or Linux app, then start the local model bridge from the repo: python ml/experiments/nutriscore-v2/serve_local.py. Models download right inside the app.',
     },
     {
       num: '2',

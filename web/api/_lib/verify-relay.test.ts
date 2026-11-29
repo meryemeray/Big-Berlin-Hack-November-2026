@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createVerifyHandler, RELAY_LIMITS } from "./verify-relay.js";
+import { createVerifyHandler, DEFAULT_ALLOWED_COUNTRY_CODES, RELAY_LIMITS } from "./verify-relay.js";
 
 const ENV = { VONAGE_API_KEY: "key", VONAGE_API_SECRET: "secret", VONAGE_BRAND_NAME: "Sift" };
 const REQUEST_ID = "c9f1d1a6-1111-2222-3333-444455556666";
@@ -129,5 +129,43 @@ describe("hosted SMS relay (/api/verify)", () => {
       403,
       { error: "country-not-allowed" },
     ]);
+  });
+
+  it("only texts European numbers when no country list is set", async () => {
+    const fetchImpl = vonage(202, { request_id: REQUEST_ID });
+    const handle = createVerifyHandler({ env: ENV, fetchImpl });
+    expect(DEFAULT_ALLOWED_COUNTRY_CODES).toContain("49");
+    expect((await handle(post({ action: "start", phone: "+447700900123" }, "192.0.2.20"))).status).toBe(200);
+    for (const phone of ["+88216123456", "+2348031234567", "+18765551234"]) {
+      expect((await handle(post({ action: "start", phone }, "192.0.2.21"))).status).toBe(403);
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses to text anyone when the country list is malformed", async () => {
+    const fetchImpl = vonage(202, { request_id: REQUEST_ID });
+    for (const list of ["49,DE", "49;43", "+0", "49,,43"]) {
+      const handle = createVerifyHandler({ env: { ...ENV, VERIFY_ALLOWED_COUNTRY_CODES: list }, fetchImpl });
+      expect(await answer(await handle(post({ action: "start", phone: "+491701234567" })))).toEqual([
+        503,
+        { error: "not-configured" },
+      ]);
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("caps the texts one instance sends however many callers and numbers are used", async () => {
+    const handle = createVerifyHandler({ env: ENV, fetchImpl: vonage(202, { request_id: REQUEST_ID }) });
+    const start = (i: number) =>
+      handle(post({ action: "start", phone: `+4917${String(i).padStart(8, "0")}` }, `198.18.${i >> 8}.${i & 255}`));
+    for (let i = 0; i < RELAY_LIMITS.startsPerInstance; i++) expect((await start(i)).status).toBe(200);
+    expect((await start(RELAY_LIMITS.startsPerInstance)).status).toBe(429);
+  });
+
+  it("rate-limits cancels like checks", async () => {
+    const handle = createVerifyHandler({ env: ENV, fetchImpl: vonage(204) });
+    const cancel = () => handle(post({ action: "cancel", requestId: REQUEST_ID }, "192.0.2.30"));
+    for (let i = 0; i < RELAY_LIMITS.checksPerIp; i++) expect((await cancel()).status).toBe(200);
+    expect((await cancel()).status).toBe(429);
   });
 });

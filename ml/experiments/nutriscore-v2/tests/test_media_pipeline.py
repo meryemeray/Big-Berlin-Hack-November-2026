@@ -37,6 +37,27 @@ from heuristics import regex_baseline  # noqa: E402
 from prompt_format import format_post_prompt  # noqa: E402
 
 
+# Arial on Windows/macOS, DejaVu/Liberation on Linux. Pillow's tiny default bitmap font makes
+# RapidOCR drop the spaces between words, so it is only the last resort.
+_MEME_FONTS = (
+    "arial.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/Library/Fonts/Arial.ttf",
+    "DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+)
+
+
+def _meme_font(size: int) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
+    for name in _MEME_FONTS:
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            continue
+    return ImageFont.load_default(size=size)
+
+
 def _render_meme_png(
     lines: list[str],
     bg: tuple[int, int, int] = (18, 24, 38),
@@ -44,10 +65,7 @@ def _render_meme_png(
 ) -> bytes:
     img = Image.new("RGB", (640, 400), color=bg)
     draw = ImageDraw.Draw(img)
-    try:
-        font = ImageFont.truetype("arial.ttf", 34)
-    except OSError:
-        font = ImageFont.load_default()
+    font = _meme_font(34)
     y = 70
     for line in lines:
         draw.text((40, y), line, fill=fg, font=font)
@@ -459,6 +477,11 @@ class TestRealRapidOCRMemeExtraction(unittest.TestCase):
     def setUp(self) -> None:
         media_augment.clear_media_caches()
 
+    def assertReadsCryptoBot(self, text: str) -> None:
+        """RapidOCR may split or reorder text boxes depending on the font, so check the words."""
+        for word in ("GUARANTEED", "12X", "CRYPTO BOT"):
+            self.assertIn(word, text.upper())
+
     def test_pillow_meme_rapidocr_extracts_crypto_bot_in_process(self) -> None:
         meme_png = _render_meme_png(
             [
@@ -470,7 +493,7 @@ class TestRealRapidOCRMemeExtraction(unittest.TestCase):
 
         # Cold/warm in-process RapidOCR check
         text_cold, cold_ms = media_augment.run_rapid_ocr(meme_png)
-        self.assertIn("GUARANTEED 12X CRYPTO BOT", text_cold.upper())
+        self.assertReadsCryptoBot(text_cold)
         self.assertGreater(cold_ms, 0.0)
 
         # Warm call through full augment_post_dict -> fetch_cdn_bytes -> RapidOCR -> LRU cache
@@ -489,9 +512,9 @@ class TestRealRapidOCRMemeExtraction(unittest.TestCase):
         self.assertEqual(m_fetch.call_count, 1)
         self.assertEqual(trace_warm["ocrStatus"], "ok")
         self.assertFalse(trace_warm["ocrCacheHit"])
-        self.assertIn("GUARANTEED 12X CRYPTO BOT", trace_warm["ocrText"].upper())
+        self.assertReadsCryptoBot(trace_warm["ocrText"])
         self.assertIn("[OCR]:", aug_warm["altText"])
-        self.assertIn("GUARANTEED 12X CRYPTO BOT", aug_warm["altText"].upper())
+        self.assertReadsCryptoBot(aug_warm["altText"])
 
         # Re-scroll hits LRU cache in ~0 ms
         self.assertEqual(trace_cached["ocrStatus"], "cache_hit")
@@ -503,7 +526,7 @@ class TestRealRapidOCRMemeExtraction(unittest.TestCase):
         for val in aug_warm.values():
             self.assertNotIsInstance(val, (bytes, bytearray))
         prompt_text = format_post_prompt(aug_warm)
-        self.assertIn("GUARANTEED 12X CRYPTO BOT", prompt_text.upper())
+        self.assertReadsCryptoBot(prompt_text)
         self.assertNotIn("imageBytes", prompt_text)
 
         # Confirm OCR augmentation surfaces scam_fomo signal from a neutral-caption meme

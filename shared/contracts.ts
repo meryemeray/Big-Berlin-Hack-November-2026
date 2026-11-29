@@ -261,6 +261,8 @@ export interface PlatformExitFriction {
   deleteAccountClicks: string;
   aiOptOutFriction: string;
   adVettingLevel: "strict" | "mixed" | "weak" | "none";
+  /** Retrieved evidence URL backing these facts (always set on live scans; seed fixtures may omit it). */
+  sourceUrl?: string;
 }
 
 export interface MacroLabelResponse {

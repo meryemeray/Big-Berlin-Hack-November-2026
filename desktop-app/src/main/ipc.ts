@@ -9,6 +9,7 @@ import {
 } from '../core/api.ts';
 import { LOCKED_ERROR, STRICT_MODE_ERROR } from '../core/lock.ts';
 import {
+  fallbackModel,
   FINE_TUNED_MODEL_ID,
   isFineTunedModel,
   isUninstallableModel,
@@ -162,9 +163,10 @@ export function registerIpc({ store, bridge, downloader, lock, keeper, isAppUrl 
     if (typeof modelId !== 'string' || !isUninstallableModel(modelId)) {
       return { ok: false, error: 'This model cannot be uninstalled.' };
     }
-    // Strict-mode boundary: removing a fine-tuned model can downgrade filtering to heuristic rules,
-    // so it requires the same fresh 2FA step-up code as switching away from a fine-tuned model.
-    if (lock.strictMode && isFineTunedModel(modelId) && !lock.hasStepUp()) {
+    // Strict-mode boundary: removing any installed model can switch the bridge through the
+    // fallback below (down to fast rules), so it needs the same fresh 2FA step-up code as
+    // switching models by hand.
+    if (lock.strictMode && !lock.hasStepUp()) {
       return { ok: false, error: STRICT_MODE_ERROR };
     }
 
@@ -181,10 +183,7 @@ export function registerIpc({ store, bridge, downloader, lock, keeper, isAppUrl 
       const remaining = before.data.availableModels.filter((id) => id !== modelId);
       const needsSwitch = model.modelId === modelId || before.data.activeModel === modelId;
       if (needsSwitch) {
-        const fallback =
-          remaining.find((id) => id === FINE_TUNED_MODEL_ID) ??
-          remaining.find((id) => isFineTunedModel(id)) ??
-          (remaining.includes('heuristic-dev') ? 'heuristic-dev' : (remaining[0] ?? null));
+        const fallback = fallbackModel(remaining);
         if (fallback) {
           await bridge.selectModel(model.bridgeUrl, fallback, token);
           if (lock.isOpen()) await store.update({ model: { modelId: fallback } });

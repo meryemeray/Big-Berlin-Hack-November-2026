@@ -8,6 +8,8 @@
 >
 > Built for **BIG BERLIN HACK** (Nov 28–29, 2026) · Primary Track: **Going Offline by Distil Labs**
 
+**[Website & downloads](https://web-meryemeray.vercel.app)** · **[Latest release (`v0.7.1-sift`)](https://github.com/meryemeray/Big-Berlin-Hack-November-2026/releases/latest)** · **[3-minute judge demo](JUDGES_DEMO_GUIDE.md)** · **[Security](SECURITY.md)**
+
 ---
 
 ## What It Does
@@ -20,9 +22,9 @@ Every food item in Europe carries a **Nutri-Score (A–E)** so people know what 
    - Sends text/metadata strictly to localhost (`http://127.0.0.1:8787/classify`) backed by fine-tuned **Distil Labs** Small Language Models (`LFM2.5-350M` 219 MB Q4_K_M & `Qwen3.5-0.8B`), plus optional offline RapidOCR and `faster-whisper` Reel speech-to-text (`127.0.0.1:8788`).
    - Stamps each post with a live **A–E Content Nutri-Score** and applies user-configurable Digital Diet controls (per-category Show/Blur/Remove, Nutri-Score A–E floor, *Always show people I follow*, *Your topics*, always preserving *Show post anyway*). **Zero feed text leaves the device.**
    - Protects personal filters with an optional **2FA Privacy Lock & Logged-Out Privacy Mode** (password + Vonage Verify SMS / backup codes): because filter settings can reveal sensitive topics like eating-disorder recovery or mental-health triggers, locking the desktop app hides settings and recent logs across both the app and local bridge while keeping feed protection running silently.
-2. **Macro Layer — Platform Claims-vs.-Reality Index (`src/lib/partners/`, `clickhouse/`, `web/`):**
-   - Audits what platforms *claim* in ToS & Privacy Policies via a 3-stage **Tavily** pipeline (`map → extract → news`) + **Google DeepMind Gemini** dual-engine (`gemini-decision-1` calibrated rubric + `gemini-4-hydrogen` verbatim citations & multimodal screenshot audit).
-   - Contrasts policy claims against opt-in, strictly anonymous aggregate Nutri-Score rollups in **ClickHouse** (`AggregatingMergeTree` + Materialized Views), verified with **Aikido Security** and showcased in the zero-dependency **Web Portal** (`web/`).
+2. **Macro Layer — Platform Claims-vs.-Reality Index (`src/lib/partners/`, `clickhouse/`, `demo-offline/`):**
+   - Audits what platforms *claim* in ToS & Privacy Policies via a 4-stage **Tavily** pipeline (`map → extract → news + review search`) + **Google DeepMind Gemini** dual-engine (`gemini-decision-1` calibrated rubric + `gemini-4-hydrogen` verbatim citations & multimodal screenshot audit). Every quote, scam signal, and exit-friction fact must cite a URL Tavily actually retrieved.
+   - Contrasts policy claims against opt-in, strictly anonymous aggregate Nutri-Score rollups in **ClickHouse** (`AggregatingMergeTree` + Materialized Views), verified with **Aikido Security**. Shown in the offline **Judge Cockpit** (`demo-offline/`, Tab 3), the extension popup's platform nutrition facts, and the `scripts/scan-macro.mjs` CLI.
 
 ---
 
@@ -48,6 +50,7 @@ Every food item in Europe carries a **Nutri-Score (A–E)** so people know what 
 │   ├── src/guard/                   # FeedGuard (SPA-safe MutationObserver, display:contents blur, media pause)
 │   └── src/overlay/                 # Shadow-DOM blocked card (100% DOM nodes, zero innerHTML)
 ├── web/                             # Static landing page, Digital Diet playground, benchmarks & download portal
+│   └── api/verify.ts                # Hosted Vonage SMS relay for the desktop 2FA lock (Vercel function)
 ├── ml/
 │   ├── desktop_lock.py              # Shared HMAC-SHA256 desktop lock verifier across all local Python bridges
 │   ├── distil-content-guard/        # Distil Labs Qwen3.5-0.8B & Apple Silicon MPS local bridges
@@ -60,6 +63,7 @@ Every food item in Europe carries a **Nutri-Score (A–E)** so people know what 
 ├── clickhouse/                      # 3-layer OLAP schema (MergeTree + AggregatingMergeTree MVs + AI traces) & seeder
 ├── demo-offline/                    # Same-origin offline IG + LinkedIn 3-Tab Judge Cockpit (Wi-Fi OFF proof)
 ├── scripts/                         # Model pullers, automated tests & cross-platform Aikido security gates
+├── .github/workflows/release.yml    # Tag-triggered macOS / Linux / Windows installer + extension release build
 ├── JUDGES_DEMO_GUIDE.md             # 3-minute live demo script & 6-partner judging rubric map
 ├── SECURITY.md                      # Threat model, 2FA privacy lock, scanner hygiene & reviewed findings
 └── vercel.json                      # Vercel root deployment config with strict CSP & HSTS headers
@@ -118,9 +122,9 @@ Distil Labs runs are scoped per user account and always train fresh from the bas
 | :--- | :--- | :--- |
 | **Distil Labs** *(Primary Track)* | On-device fine-tuned SLMs (`Qwen3.5-0.8B` & `LFM2.5-350M`), synthetic expansion, base-vs-tuned held-out benchmarks | `ml/distil-content-guard/`, `ml/experiments/nutriscore-v2/` |
 | **Google DeepMind (Gemini)** | `gemini-decision-1` (`v1beta`, 0 output tokens, calibrated 5-pillar scores) + `gemini-4-hydrogen` (verbatim ToS receipts & multimodal screenshot audit) | `src/lib/partners/gemini.ts`, `scripts/scan-macro.mjs` |
-| **Tavily** | Visible 3-stage forensic pipeline: `map()` legal URLs → batched `extract()` Markdown → `search(topic:"news")` regulatory incidents | `src/lib/partners/tavily.ts` |
+| **Tavily** | Visible 4-stage forensic pipeline: `map()` legal URLs → batched `extract()` Markdown → `search(topic:"news")` regulatory incidents → best-effort user-review scam search | `src/lib/partners/tavily.ts` |
 | **ClickHouse** | 3-layer OLAP (`MergeTree` snapshots + `raw → MV → AggregatingMergeTree` hourly rollups + `ai_benchmark_traces`) with parameterized HTTP bindings | `clickhouse/schema.sql`, `src/lib/partners/clickhouse.ts` |
-| **Vonage** | Verify v2 SMS 2FA flow + server-signed HMAC-SHA256 unlock tokens for Strict Mental-Health Mode & Maker Claims | `src/lib/partners/vonage.ts` |
+| **Vonage** | Verify v2 SMS 2FA flow + server-signed HMAC-SHA256 unlock tokens for Strict Mental-Health Mode, via a hosted relay so installs need no Vonage keys | `src/lib/partners/vonage.ts`, `web/api/_lib/verify-relay.ts` |
 | **Aikido Security** | Continuous SAST, SCA, secret scanning & automated local pre-flight gates (`0` `.innerHTML`, strict CORS, SSRF guard, parameterized SQL) | `shared/security.ts`, `scripts/security-gate.mjs`, `scripts/security-gate.ps1` |
 
 ---
@@ -133,7 +137,7 @@ Copy `.env.example` to `.env.local` and populate any partner keys you want to te
 cp .env.example .env.local
 ```
 
-### 2. Run the Chrome Extension (`browser-extension/`)
+### 2. Run the Browser Extension (`browser-extension/`)
 ```bash
 cd browser-extension
 npm install
@@ -189,6 +193,7 @@ python clickhouse/bootstrap_clickhouse.py                    # apply schema.sql,
 ```
 
 ### 4. Run All Automated Checks & Aikido Security Gate
+The Node suites import TypeScript directly, so they need **Node 24+** (see `.nvmrc`).
 ```bash
 # Cross-platform security gate (macOS / Linux / Windows) + Node suites
 node scripts/security-gate.mjs

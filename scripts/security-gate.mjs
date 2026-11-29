@@ -80,23 +80,26 @@ function gitLsFiles(patterns) {
   return out ? out.split(/\r?\n/).filter(Boolean) : [];
 }
 
-function walkFiles(dir, acc = []) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (SKIP_DIRS.has(entry.name)) continue;
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      walkFiles(fullPath, acc);
-    } else if (entry.isFile()) {
-      if (SKIP_FILES.has(entry.name)) continue;
-      if (SCAN_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
-        acc.push(fullPath);
-      }
-    }
-  }
-  return acc;
+/**
+ * Files git would commit: tracked plus untracked-but-not-ignored. Scanning git's view instead
+ * of walking the disk skips gitignored local state (`.worktrees/`, `.venv/`, build output)
+ * that never reaches the repository Aikido scans.
+ */
+function repoFiles() {
+  const out = execFileSync(
+    "git",
+    ["-C", REPO_ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  return [...new Set(out.split("\0").filter(Boolean))]
+    .filter((rel) => !rel.split("/").some((part) => SKIP_DIRS.has(part)))
+    .filter((rel) => !SKIP_FILES.has(path.basename(rel)))
+    .filter((rel) => SCAN_EXTENSIONS.has(path.extname(rel).toLowerCase()))
+    .map((rel) => path.join(REPO_ROOT, rel))
+    .filter((full) => fs.existsSync(full) && fs.statSync(full).isFile());
 }
 
-console.log("=== NutriLabel x NutriGuard Cross-Platform Security Gate ===");
+console.log("=== Sift Cross-Platform Security Gate ===");
 
 // 1. Tracked secret/env files
 for (const file of gitLsFiles([".env", ".env.local", ".env.*.local", "*.pem", "*.key"])) {
@@ -104,7 +107,7 @@ for (const file of gitLsFiles([".env", ".env.local", ".env.*.local", "*.pem", "*
 }
 
 // 2. SAST / XSS / CORS / credential scan
-const files = walkFiles(REPO_ROOT);
+const files = repoFiles();
 for (const filePath of files) {
   const relPath = path.relative(REPO_ROOT, filePath);
   const isE2E = /(?:^|[\\/])e2e(?:[\\/]|$)/.test(relPath);

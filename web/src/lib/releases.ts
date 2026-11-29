@@ -5,15 +5,15 @@ export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO}`;
 export const GITHUB_RELEASES_URL = `${GITHUB_REPO_URL}/releases`;
 export const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=15`;
 
-export const APP_RELEASE_TAG = 'v0.7.0-sift';
+export const APP_RELEASE_TAG = 'v0.7.1-sift';
 export const APP_RELEASE_URL = `${GITHUB_REPO_URL}/releases/tag/${APP_RELEASE_TAG}`;
-export const MAC_DMG_NAME = 'Sift-0.7.0-mac-arm64.dmg';
-export const MAC_ZIP_NAME = 'Sift-0.7.0-mac-arm64.zip';
-export const WIN_INSTALLER_NAME = 'Sift-Setup-0.7.0-win-x64.exe';
-export const LINUX_APPIMAGE_NAME = 'Sift-0.7.0-linux-x86_64.AppImage';
-export const LINUX_DEB_NAME = 'Sift-0.7.0-linux-amd64.deb';
-export const CHROME_EXTENSION_ZIP = 'sift-extension-0.7.0-chrome.zip';
-export const FIREFOX_EXTENSION_ZIP = 'sift-extension-0.7.0-firefox.zip';
+export const MAC_DMG_NAME = 'Sift-0.7.1-mac-arm64.dmg';
+export const MAC_ZIP_NAME = 'Sift-0.7.1-mac-arm64.zip';
+export const WIN_INSTALLER_NAME = 'Sift-Setup-0.7.1-win-x64.exe';
+export const LINUX_APPIMAGE_NAME = 'Sift-0.7.1-linux-x86_64.AppImage';
+export const LINUX_DEB_NAME = 'Sift-0.7.1-linux-amd64.deb';
+export const CHROME_EXTENSION_ZIP = 'sift-extension-0.7.1-chrome.zip';
+export const FIREFOX_EXTENSION_ZIP = 'sift-extension-0.7.1-firefox.zip';
 
 export const MODEL_RELEASE_TAG = 'v0.7-lfm25-350m';
 export const MODEL_RELEASE_URL = `${GITHUB_REPO_URL}/releases/tag/${MODEL_RELEASE_TAG}`;
