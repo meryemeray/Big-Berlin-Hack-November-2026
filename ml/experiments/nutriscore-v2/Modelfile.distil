@@ -1,4 +1,4 @@
-FROM ./nutriguard-lfm25-350m-v2-q4_k_m.gguf
+FROM ./nutriguard-lfm25-350m-v7-q4_k_m.gguf
 TEMPLATE "{{- range .Messages }}<|im_start|>{{ .Role }}
 {{ .Content }}<|im_end|>
 {{ end }}<|im_start|>assistant

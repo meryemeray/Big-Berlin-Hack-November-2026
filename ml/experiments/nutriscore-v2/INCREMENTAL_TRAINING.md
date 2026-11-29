@@ -52,8 +52,12 @@ This document is the **single team contract** for training, evaluating, and ship
 | :--- | :--- | :--- | :--- | :--- |
 | **`v0.1`** | Released | `e294f9f3` | 150 train / 60 val IG+LinkedIn 7-class baseline (`94.0%` Macro-F1, `100%` safety recall) | `v0.1-lfm25-350m` |
 | **`v0.2`** | Released | `c3d30a87` | +48 satire/sarcasm/slang, anime homonyms (`Bleach > One Piece`), portraits & sensitive Reels | `v0.2-lfm25-350m` |
-| **`v0.3`** | Training | `e5b9518e` | +30 messy real-world shitposts (Kermit/Elmo/SpongeBob), deadpan/emoji Reels, Denglish slang (`messy_feed_seeds.py`) | *pending* |
-| **`v0.4`** | Training | `5973152d` *(from `ff33fea5` → `2f651732`)* | +22 `[OCR]:` image-text fusion (harm + benign), honest DE/EN brand ads (`@somat3886` class), obfuscated leetspeak, Reel `Spoken in the video:` / `[AUDIO]:` transcripts (`ocr_audio_ad_seeds.py` + `build_dataset_v4.py`) | *pending* |
+| **`v0.3`** | Evaluated | `e5b9518e` | +30 messy real-world shitposts, deadpan/emoji Reels, Denglish slang (`messy_feed_seeds.py`) | *superseded* |
+| **`v0.4`** | Evaluated | `5973152d` | +22 `[OCR]:` image-text fusion, honest DE/EN brand ads, leetspeak & Reel `[AUDIO]:` transcripts (`ocr_audio_ad_seeds.py`) | *superseded* |
+| **`v0.5`** | Evaluated | `845a4fd4` | +makeup/beauty/women's lifestyle, long-form LinkedIn essays & strict `oneOf` GBNF grammar (`100%` JSON, real Chrome FPR `28.3% → 10.6%`) | *superseded* |
+| **`v0.6`** | Evaluated | `c328c364` / `2e1b80ea` | Real Chrome Passes 1–3 hardening (expert debunks, German harms & benign, subtle commercial/medical harms; real Chrome FPR `8.0%`) | *superseded* |
+| **`v0.7`** | **Champion (Latest)** | **`1d6c1d37` (`350M`) / `a8265e98` (`1.2B`)** | **10H/6B calibrated `54.8/45.2` synthgen (`9e07df96`, 2,473 rows); `350M`: `95.8%` Frozen 168 (`97.9%` Adv, `100%` Safety, `2.3%` HN-FPR), `6.2%` FPR / `80.8%` Rec across 186 real Chrome posts (`0%` FPR Passes 5–7); `1.2B` Pro: `97.0%` Frozen 168, `30/30` Reality, `28/28` Messy, `0.0%` FPR (`113/113`!) across all 186 real Chrome posts** | **`v0.7-lfm25-350m`** *(+ `v0.7-lfm25-12b` Pro)* |
+| **`v0.8`** | Recall Ablation | `2e2b8598` / `9791fe0a` | Surgical recall stress-test (`95.9%` wild recall on `350M`), rejected for production by automated `≤10%` Frozen HN-FPR QA gate (`18.6%` / `14.0%`) | *ablation only* |
 
 ---
 

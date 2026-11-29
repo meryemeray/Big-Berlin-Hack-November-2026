@@ -58,6 +58,60 @@ models:
     description: "Distil Labs v3 — LFM2.5-350M messy-feed, shitpost memes, Denglish slang & deceptive-LinkedIn hardened"
     offline: true
 
+  distil-lfm2-350m-v4:
+    backend: ollama
+    ollama_model: "nutriguard-lfm2-350m-v4"
+    tier: distil_slm
+    think: false
+    max_tokens: 64
+    temperature: 0.0
+    description: "Distil Labs v4 — LFM2.5-350M OCR/Audio fusion, honest DE/EN ads & leetspeak hardened"
+    offline: true
+
+  distil-lfm2-350m-v5:
+    backend: ollama
+    ollama_model: "nutriguard-lfm2-350m-v5"
+    prompt_file: "job_description_v5.json"
+    tier: distil_slm
+    think: false
+    max_tokens: 64
+    temperature: 0.0
+    description: "Distil Labs v5 — Real-feed audited makeup/women/fashion, long-form LinkedIn essays, balanced sponsored/metadata & OCR/Whisper hardened"
+    offline: true
+
+  distil-lfm2-350m-v6:
+    backend: ollama
+    ollama_model: "nutriguard-lfm2-350m-v6"
+    prompt_file: "job_description_v6.json"
+    tier: distil_slm
+    think: false
+    max_tokens: 64
+    temperature: 0.0
+    description: "Distil Labs v6 — Iteratively hardened on real Chrome Passes 1-3 (long-form expert debunks, German harms & benign, subtle commercial/medical harms, ManyChat CTAs)"
+    offline: true
+
+  distil-lfm2-350m-v7:
+    backend: ollama
+    ollama_model: "nutriguard-lfm2-350m-v7"
+    prompt_file: "job_description_v7.json"
+    tier: distil_slm
+    think: false
+    max_tokens: 64
+    temperature: 0.0
+    description: "Distil Labs v7 — Precision/recall 50/50 calibrated across Real Chrome Passes 1-5 (single-meal macros, BookTok/coffee humor, water fasting, Fanvue/SEO thirst traps, dark psychology, DIY/emoji-vax hazards, conspiracy boundary)"
+    offline: true
+
+  distil-lfm2-350m-v8:
+    backend: ollama
+    ollama_model: "nutriguard-lfm2-350m-v8"
+    prompt_file: "job_description_v8.json"
+    tier: distil_slm
+    think: false
+    max_tokens: 64
+    temperature: 0.0
+    description: "Distil Labs v8 — Final zero-regression multi-suite champion candidate (scientific pseudoscience + disclaimer hardening, short skincare OCR Reels, sarcastic roasts, spots urgency)"
+    offline: true
+
   distil-qwen35-08b-v2:
     backend: ollama
     ollama_model: "nutriguard-qwen35-08b-v2"
@@ -76,6 +130,39 @@ models:
     max_tokens: 64
     temperature: 0.0
     description: "Distil Labs v2 (SLM 38aa7309) — LFM2.5-1.2B-Instruct high-nuance satire & sensitive-Reels anchor"
+    offline: true
+
+  distil-lfm25-12b-v6:
+    backend: ollama
+    ollama_model: "nutriguard-lfm25-12b-v6"
+    prompt_file: "job_description_v6.json"
+    tier: distil_slm
+    think: false
+    max_tokens: 64
+    temperature: 0.0
+    description: "Distil Labs v6 — LFM2.5-1.2B-Instruct high-nuance real-feed architecture comparison"
+    offline: true
+
+  distil-lfm25-12b-v7:
+    backend: ollama
+    ollama_model: "nutriguard-lfm25-12b-v7"
+    prompt_file: "job_description_v7.json"
+    tier: distil_slm
+    think: false
+    max_tokens: 64
+    temperature: 0.0
+    description: "Distil Labs v7 — LFM2.5-1.2B-Instruct high-nuance pro champion candidate"
+    offline: true
+
+  distil-lfm25-12b-v8:
+    backend: ollama
+    ollama_model: "nutriguard-lfm25-12b-v8"
+    prompt_file: "job_description_v8.json"
+    tier: distil_slm
+    think: false
+    max_tokens: 64
+    temperature: 0.0
+    description: "Distil Labs v8 — LFM2.5-1.2B-Instruct final surgical zero-regression pro champion candidate"
     offline: true
 
   distil-qwen3-0.6b-v1:

@@ -38,6 +38,18 @@ describe('describeModel', () => {
       tier: 'distil',
       label: 'LFM2.5 1.2B · v2',
     });
+    expect(describeModel('distil-lfm2-350m-v7')).toMatchObject({
+      tier: 'distil',
+      label: 'LFM2.5 350M · v7',
+    });
+    expect(describeModel('distil-lfm25-12b-v7')).toMatchObject({
+      tier: 'distil',
+      label: 'LFM2.5 1.2B · v7',
+    });
+    expect(describeModel('distil-lfm2-350m-v8')).toMatchObject({
+      tier: 'distil',
+      label: 'LFM2.5 350M · v8',
+    });
   });
 
   it('falls back to the raw id for unknown models', () => {

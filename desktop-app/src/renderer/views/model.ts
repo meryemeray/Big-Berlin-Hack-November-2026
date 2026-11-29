@@ -122,7 +122,7 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
     'button',
     { class: 'button primary', type: 'button' },
     icon('download'),
-    'Download Fine-Tuned LFM2.5-350M v2 (219 MB)',
+    'Download Fine-Tuned LFM2.5-350M v7 (219 MB)',
   );
   const downloadFill = h('div', { class: 'meter-fill' });
   const downloadMeter = h(

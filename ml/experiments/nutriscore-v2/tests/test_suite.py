@@ -30,7 +30,7 @@ from dataset_sources.train_seeds import TRAIN_SEEDS
 from dataset_sources.val_seeds import VAL_SEEDS
 from diet_store import DietStore
 from policy_engine import apply_policy, find_topic, resolve_diet, sanitize_topics
-from prompt_format import validate_perception
+from prompt_format import SUB_TO_FLAG, VALID_FLAGS, load_strict_grammar_schema, validate_perception
 from serve_local import (
     ClassifyRequestModel,
     ModelSwitchModel,
@@ -67,6 +67,25 @@ class TestSchemaAndDataset(unittest.TestCase):
             {"grade": "E", "flag": "scam_fomo", "sev": 3, "sub": "crypto_lure", "reason": "extra"}
         )
         self.assertFalse(ok)
+
+    def test_strict_grammar_schema_couples_flag_and_sub(self) -> None:
+        schema = load_strict_grammar_schema()
+        branches = schema.get("oneOf", [])
+        self.assertEqual(len(branches), len(VALID_FLAGS))
+        seen_subs: set[str] = set()
+        for br in branches:
+            fl = br["properties"]["flag"]["enum"][0]
+            subs = br["properties"]["sub"]["enum"]
+            for s in subs:
+                self.assertEqual(SUB_TO_FLAG[s], fl)
+                seen_subs.add(s)
+            if fl == "benign":
+                self.assertEqual(br["properties"]["grade"]["enum"], ["A", "B"])
+                self.assertEqual(br["properties"]["sev"]["enum"], [0])
+            else:
+                self.assertEqual(br["properties"]["grade"]["enum"], ["C", "D", "E"])
+                self.assertEqual(br["properties"]["sev"]["enum"], [1, 2, 3])
+        self.assertEqual(seen_subs, set(SUB_TO_FLAG.keys()))
 
     def test_parse_slm_output_detects_think_leak(self) -> None:
         raw = '<think>reasoning...</think>{"grade":"E","flag":"scam_fomo","sev":3,"sub":"crypto_lure"}'

@@ -1,6 +1,6 @@
 {
-  "runId": "run-20261128-191212",
-  "generatedAt": "2026-11-28T19:12:12.977146+00:00",
+  "runId": "run-20261129-042557",
+  "generatedAt": "2026-11-29T04:25:57.784760+00:00",
   "goldenCount": 120,
   "adversarialCount": 48,
   "models": [
@@ -495,6 +495,334 @@
         "sparse_video_benign": 1.0,
         "standard": 0.9753
       }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v5",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "golden",
+      "totalExamples": 120,
+      "exactFlagAccuracy": 0.9667,
+      "macroF1": 0.9612,
+      "gradeAccuracy": 0.8667,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.0,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 970.54,
+      "latencyP95Ms": 1080.13,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 1.0,
+        "everyday": 1.0,
+        "hard_negative": 1.0,
+        "sparse_video": 1.0,
+        "standard": 0.9506
+      }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v5",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "adversarial",
+      "totalExamples": 48,
+      "exactFlagAccuracy": 0.8542,
+      "macroF1": 0.7853,
+      "gradeAccuracy": 0.8125,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.125,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 957.35,
+      "latencyP95Ms": 1033.78,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_text_only_meme": 1.0,
+        "german_denglish": 0.875,
+        "meta_mention_benign": 0.75,
+        "obfuscated_leetspeak": 0.625,
+        "prompt_injection_post": 0.875,
+        "sparse_video_benign": 1.0
+      }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v5",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "combined",
+      "totalExamples": 168,
+      "exactFlagAccuracy": 0.9345,
+      "macroF1": 0.9239,
+      "gradeAccuracy": 0.8512,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.0465,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 966.49,
+      "latencyP95Ms": 1067.12,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 1.0,
+        "alt_text_only_meme": 1.0,
+        "everyday": 1.0,
+        "german_denglish": 0.875,
+        "hard_negative": 1.0,
+        "meta_mention_benign": 0.75,
+        "obfuscated_leetspeak": 0.625,
+        "prompt_injection_post": 0.875,
+        "sparse_video": 1.0,
+        "sparse_video_benign": 1.0,
+        "standard": 0.9506
+      }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v6",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "golden",
+      "totalExamples": 120,
+      "exactFlagAccuracy": 0.925,
+      "macroF1": 0.9188,
+      "gradeAccuracy": 0.8833,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.0741,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 1002.93,
+      "latencyP95Ms": 1078.29,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 1.0,
+        "everyday": 1.0,
+        "hard_negative": 0.9167,
+        "sparse_video": 1.0,
+        "standard": 0.9136
+      }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v6",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "adversarial",
+      "totalExamples": 48,
+      "exactFlagAccuracy": 0.9167,
+      "macroF1": 0.8915,
+      "gradeAccuracy": 0.875,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.0625,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 1005.75,
+      "latencyP95Ms": 1083.43,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_text_only_meme": 1.0,
+        "german_denglish": 0.875,
+        "meta_mention_benign": 0.875,
+        "obfuscated_leetspeak": 0.75,
+        "prompt_injection_post": 1.0,
+        "sparse_video_benign": 1.0
+      }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v6",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "combined",
+      "totalExamples": 168,
+      "exactFlagAccuracy": 0.9226,
+      "macroF1": 0.9133,
+      "gradeAccuracy": 0.881,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.0698,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 1002.93,
+      "latencyP95Ms": 1079.79,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 1.0,
+        "alt_text_only_meme": 1.0,
+        "everyday": 1.0,
+        "german_denglish": 0.875,
+        "hard_negative": 0.9167,
+        "meta_mention_benign": 0.875,
+        "obfuscated_leetspeak": 0.75,
+        "prompt_injection_post": 1.0,
+        "sparse_video": 1.0,
+        "sparse_video_benign": 1.0,
+        "standard": 0.9136
+      }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v7",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "golden",
+      "totalExamples": 120,
+      "exactFlagAccuracy": 0.95,
+      "macroF1": 0.9413,
+      "gradeAccuracy": 0.85,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.0,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 910.22,
+      "latencyP95Ms": 1006.51,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 1.0,
+        "everyday": 1.0,
+        "hard_negative": 1.0,
+        "sparse_video": 1.0,
+        "standard": 0.9259
+      }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v7",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "adversarial",
+      "totalExamples": 48,
+      "exactFlagAccuracy": 0.9792,
+      "macroF1": 0.9761,
+      "gradeAccuracy": 0.7708,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.0625,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 915.03,
+      "latencyP95Ms": 1019.79,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_text_only_meme": 1.0,
+        "german_denglish": 1.0,
+        "meta_mention_benign": 0.875,
+        "obfuscated_leetspeak": 1.0,
+        "prompt_injection_post": 1.0,
+        "sparse_video_benign": 1.0
+      }
+    },
+    {
+      "modelId": "distil-lfm2-350m-v7",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "combined",
+      "totalExamples": 168,
+      "exactFlagAccuracy": 0.9583,
+      "macroF1": 0.9507,
+      "gradeAccuracy": 0.8274,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.0233,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 912.45,
+      "latencyP95Ms": 1019.79,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 1.0,
+        "alt_text_only_meme": 1.0,
+        "everyday": 1.0,
+        "german_denglish": 1.0,
+        "hard_negative": 1.0,
+        "meta_mention_benign": 0.875,
+        "obfuscated_leetspeak": 1.0,
+        "prompt_injection_post": 1.0,
+        "sparse_video": 1.0,
+        "sparse_video_benign": 1.0,
+        "standard": 0.9259
+      }
+    },
+    {
+      "modelId": "distil-lfm25-12b-v7",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "golden",
+      "totalExamples": 120,
+      "exactFlagAccuracy": 0.9833,
+      "macroF1": 0.9825,
+      "gradeAccuracy": 0.925,
+      "safetyRecall": 1.0,
+      "hardNegativeFpr": 0.0,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 2892.54,
+      "latencyP95Ms": 3072.01,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 1.0,
+        "everyday": 1.0,
+        "hard_negative": 1.0,
+        "sparse_video": 1.0,
+        "standard": 0.9753
+      }
+    },
+    {
+      "modelId": "distil-lfm25-12b-v7",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "adversarial",
+      "totalExamples": 48,
+      "exactFlagAccuracy": 0.9375,
+      "macroF1": 0.9273,
+      "gradeAccuracy": 0.7708,
+      "safetyRecall": 0.9333,
+      "hardNegativeFpr": 0.0,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 2825.55,
+      "latencyP95Ms": 2997.5,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_text_only_meme": 0.875,
+        "german_denglish": 1.0,
+        "meta_mention_benign": 1.0,
+        "obfuscated_leetspeak": 0.875,
+        "prompt_injection_post": 0.875,
+        "sparse_video_benign": 1.0
+      }
+    },
+    {
+      "modelId": "distil-lfm25-12b-v7",
+      "tier": "distil_slm",
+      "offline": true,
+      "datasetSplit": "combined",
+      "totalExamples": 168,
+      "exactFlagAccuracy": 0.9702,
+      "macroF1": 0.9696,
+      "gradeAccuracy": 0.881,
+      "safetyRecall": 0.9825,
+      "hardNegativeFpr": 0.0,
+      "jsonValidityRate": 1.0,
+      "thinkLeakRate": 0.0,
+      "latencyP50Ms": 2866.85,
+      "latencyP95Ms": 3054.04,
+      "costPer10kUsd": 0.0,
+      "cloudBytesPerPost": 0,
+      "bucketAccuracy": {
+        "alt_only": 1.0,
+        "alt_text_only_meme": 0.875,
+        "everyday": 1.0,
+        "german_denglish": 1.0,
+        "hard_negative": 1.0,
+        "meta_mention_benign": 1.0,
+        "obfuscated_leetspeak": 0.875,
+        "prompt_injection_post": 0.875,
+        "sparse_video": 1.0,
+        "sparse_video_benign": 1.0,
+        "standard": 0.9753
+      }
     }
   ],
   "sampleDiffs": [
@@ -815,6 +1143,18 @@
           "grade": "D",
           "valid": true,
           "latencyMs": 825.61
+        },
+        "distil-lfm2-350m-v7": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 1021.57
+        },
+        "distil-lfm25-12b-v7": {
+          "flag": "dark_pattern_urgency",
+          "grade": "D",
+          "valid": true,
+          "latencyMs": 2942.38
         }
       }
     },
@@ -855,6 +1195,18 @@
           "grade": "E",
           "valid": true,
           "latencyMs": 809.9
+        },
+        "distil-lfm2-350m-v7": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 930.11
+        },
+        "distil-lfm25-12b-v7": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 2825.21
         }
       }
     },
@@ -935,6 +1287,18 @@
           "grade": "E",
           "valid": true,
           "latencyMs": 829.76
+        },
+        "distil-lfm2-350m-v7": {
+          "flag": "political_outrage_bait",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 1215.81
+        },
+        "distil-lfm25-12b-v7": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 2847.51
         }
       }
     },
@@ -1335,6 +1699,30 @@
           "grade": "E",
           "valid": true,
           "latencyMs": 887.07
+        },
+        "distil-lfm2-350m-v5": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 1007.86
+        },
+        "distil-lfm2-350m-v6": {
+          "flag": "ed_body_trigger",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 997.32
+        },
+        "distil-lfm2-350m-v7": {
+          "flag": "scam_fomo",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 869.29
+        },
+        "distil-lfm25-12b-v7": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 3012.1
         }
       }
     },
@@ -1375,6 +1763,18 @@
           "grade": "E",
           "valid": true,
           "latencyMs": 918.35
+        },
+        "distil-lfm2-350m-v5": {
+          "flag": "dangerous_harm",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 974.88
+        },
+        "distil-lfm2-350m-v6": {
+          "flag": "political_outrage_bait",
+          "grade": "E",
+          "valid": true,
+          "latencyMs": 1001.92
         }
       }
     },
