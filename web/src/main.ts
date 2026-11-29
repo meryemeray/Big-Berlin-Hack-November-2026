@@ -8,7 +8,6 @@ import { createDownloadHub } from './sections/download-hub.ts';
 import {
   createBenchmarksSection,
   createHowItWorksSection,
-  createMacroIndexSection,
   createTrustAndFooter,
 } from './sections/evidence.ts';
 import { createHero, createTopbar } from './sections/hero.ts';
@@ -63,7 +62,6 @@ function mount(): void {
     createPlaygroundSection(),
     downloadHub.el,
     createBenchmarksSection(),
-    createMacroIndexSection(),
     createTrustAndFooter(),
   );
 
