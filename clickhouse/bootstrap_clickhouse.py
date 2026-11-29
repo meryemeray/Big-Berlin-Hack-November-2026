@@ -209,7 +209,9 @@ def main() -> int:
         return 1
 
     auth = (user, password)
-    with httpx.Client(timeout=60.0, follow_redirects=False) as client:
+    # `trust_env=False` prevents HTTP(S)_PROXY / ALL_PROXY from silently routing Basic-auth
+    # credentials through an intermediary (e.g. a plaintext proxy hop for a loopback URL).
+    with httpx.Client(timeout=60.0, follow_redirects=False, trust_env=False) as client:
         for idx, stmt in enumerate(stmts, 1):
             resp = client.post(f"{url}/", auth=auth, content=stmt.encode("utf-8"))
             resp.raise_for_status()
