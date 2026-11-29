@@ -324,7 +324,7 @@ export interface BenchmarkRow {
 export const BENCHMARK_ROWS: readonly BenchmarkRow[] = [
   {
     modelId: 'distil-lfm25-12b-v7',
-    label: 'NutriGuard LFM2.5-1.2B Pro (v7)',
+    label: 'Sift LFM2.5-1.2B Pro (v7)',
     subtitle: 'Distil Labs Pro · 697 MB Q4_K_M · strict oneOf JSON · 0.0% wild FPR (0/113)',
     isHero: true,
     metrics: {
@@ -335,7 +335,7 @@ export const BENCHMARK_ROWS: readonly BenchmarkRow[] = [
   },
   {
     modelId: 'distil-lfm2-350m-v7',
-    label: 'NutriGuard LFM2.5-350M (v7 Default)',
+    label: 'Sift LFM2.5-350M (v7 Default)',
     subtitle: 'Distil Labs champion · 219 MB Q4_K_M · strict oneOf JSON · 2.3% HN-FPR · 6.2% wild FPR',
     isHero: true,
     metrics: {
@@ -346,7 +346,7 @@ export const BENCHMARK_ROWS: readonly BenchmarkRow[] = [
   },
   {
     modelId: 'distil-lfm2-350m-v1',
-    label: 'NutriGuard LFM2.5-350M (v1 Unconstrained)',
+    label: 'Sift LFM2.5-350M (v1 Unconstrained)',
     subtitle: 'Distil Labs v0.1 · 229 MB Q4_K_M · 99.4% unconstrained JSON',
     metrics: {
       combined: { macroF1: 94.0, exactAcc: 94.0, safetyRecall: 100.0, jsonValid: 99.4 },
@@ -356,7 +356,7 @@ export const BENCHMARK_ROWS: readonly BenchmarkRow[] = [
   },
   {
     modelId: 'distil-lfm2-350m-v2',
-    label: 'NutriGuard LFM2.5-350M (v2 Unconstrained)',
+    label: 'Sift LFM2.5-350M (v2 Unconstrained)',
     subtitle: 'Distil Labs v0.2 · 219 MB Q4_K_M · satire & slang milestone',
     metrics: {
       combined: { macroF1: 90.0, exactAcc: 90.5, safetyRecall: 98.2, jsonValid: 97.6 },

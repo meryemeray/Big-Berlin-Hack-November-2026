@@ -145,7 +145,7 @@ async function boot(root: HTMLElement, api: NutriGuardApi, lock: LockState): Pro
     'button',
     { class: 'nav-item sidebar-lock', type: 'button' },
     icon('lock'),
-    h('span', {}, 'Lock NutriGuard'),
+    h('span', {}, 'Lock Sift'),
   );
   lockButton.addEventListener('click', () => {
     void api.lock
@@ -171,12 +171,12 @@ async function boot(root: HTMLElement, api: NutriGuardApi, lock: LockState): Pro
     h(
       'div',
       { class: 'brand' },
-      h('div', { class: 'logo', 'aria-hidden': 'true' }, icon('shield', 'icon logo-icon')),
+      h('div', { class: 'logo', 'aria-hidden': 'true' }, icon('sift', 'icon logo-icon')),
       h(
         'div',
         { class: 'brand-text' },
-        h('div', { class: 'brand-name' }, 'NutriGuard'),
-        h('div', { class: 'brand-sub' }, 'On-device feed guard'),
+        h('div', { class: 'brand-name' }, 'Sift'),
+        h('div', { class: 'brand-sub' }, 'On-device feed filter'),
       ),
     ),
     h('nav', { class: 'nav', 'aria-label': 'Sections' }, navButtons),

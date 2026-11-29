@@ -44,8 +44,8 @@ export function createTopbar(onToggleTheme: () => void): TopbarController {
       h(
         'a',
         { class: 'brand-link', href: '#' },
-        h('span', { class: 'logo-tile', 'aria-hidden': 'true' }, icon('shield')),
-        h('span', {}, 'NutriGuard'),
+        h('span', { class: 'logo-tile', 'aria-hidden': 'true' }, icon('sift')),
+        h('span', {}, 'Sift'),
         h('span', { class: 'brand-tag' }, 'On-Device'),
       ),
       h(
@@ -213,7 +213,7 @@ export function createHero(
         h(
           'p',
           { class: 'hero-lead' },
-          'NutriGuard scores every Instagram and LinkedIn post from A to E directly on your machine—softly blurring crypto scams, rage bait, and body-image triggers behind frosted glass before they hit you. Works even with Wi-Fi switched off.',
+          'Sift scores every Instagram and LinkedIn post from A to E directly on your machine—softly blurring crypto scams, rage bait, and body-image triggers behind frosted glass before they hit you. Works even with Wi-Fi switched off.',
         ),
         h(
           'div',

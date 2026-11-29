@@ -26,8 +26,8 @@ const OS_META: Record<
     requirements: 'macOS 13 Ventura or later · Apple Silicon & Intel',
     noteTitle: 'First-time macOS install note (unsigned hackathon preview)',
     noteBody:
-      'Unsigned builds trigger Gatekeeper on first open. Right-click NutriGuard.app → Open, or clear quarantine once in Terminal:',
-    noteCommand: 'xattr -cr /Applications/NutriGuard.app',
+      'Unsigned builds trigger Gatekeeper on first open. Right-click Sift.app → Open, or clear quarantine once in Terminal:',
+    noteCommand: 'xattr -cr /Applications/Sift.app',
     buildCommand: 'cd desktop-app && npm install && npm run dist:mac',
     pullCommand: './scripts/pull-model.sh',
   },
@@ -49,7 +49,7 @@ const OS_META: Record<
     noteTitle: 'Linux AppImage & Debian quick install',
     noteBody:
       'Make the AppImage executable once and run it—no root required. On Ubuntu/Debian you can also install the .deb package directly:',
-    noteCommand: 'chmod +x NutriGuard-*.AppImage && ./NutriGuard-*.AppImage',
+    noteCommand: 'chmod +x Sift-*.AppImage && ./Sift-*.AppImage',
     buildCommand: 'cd desktop-app && npm install && npm run dist:linux',
     pullCommand: './scripts/pull-model.sh',
   },
@@ -284,7 +284,7 @@ export function createDownloadHub(
           h(
             'p',
             { class: 'step-desc' },
-            'To keep desktop installers lightweight, NutriGuard downloads the 219 MB Q4_K_M GGUF once into your local user folder (SHA-256 verified against GitHub Releases only) and pairs with the local bridge on 127.0.0.1:8787 to run completely offline.',
+            'To keep desktop installers lightweight, Sift downloads the 219 MB Q4_K_M GGUF once into your local user folder (SHA-256 verified against GitHub Releases only) and pairs with the local bridge on 127.0.0.1:8787 to run completely offline.',
           ),
           createCopySnippet(meta.pullCommand),
         ),

@@ -1,6 +1,6 @@
 # Security
 
-NutriGuard reads people's private social feeds and stores personal content filters (which can reveal sensitive topics such as eating-disorder recovery or mental-health triggers). Both the feed content and the filter configuration are treated as sensitive personal data that must stay on the user's device. This file documents how that is enforced, how we scan, and which scanner findings we reviewed and accepted.
+Sift reads people's private social feeds and stores personal content filters (which can reveal sensitive topics such as eating-disorder recovery or mental-health triggers). Both the feed content and the filter configuration are treated as sensitive personal data that must stay on the user's device. This file documents how that is enforced, how we scan, and which scanner findings we reviewed and accepted.
 
 ## Reporting a vulnerability
 

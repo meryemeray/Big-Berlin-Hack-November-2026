@@ -94,7 +94,7 @@ export function createFallbackCatalog(): ReleaseCatalog {
       macos: [
         {
           id: 'mac-dmg',
-          label: 'NutriGuard for macOS',
+          label: 'Sift for macOS',
           subtitle: 'Disk image · macOS 13 Ventura or later (Apple Silicon / Intel)',
           format: '.dmg',
           url: GITHUB_RELEASES_URL,
@@ -115,7 +115,7 @@ export function createFallbackCatalog(): ReleaseCatalog {
       windows: [
         {
           id: 'win-nsis',
-          label: 'NutriGuard Setup for Windows',
+          label: 'Sift Setup for Windows',
           subtitle: 'Windows 10 & 11 (64-bit) · NSIS installer',
           format: '.exe',
           url: GITHUB_RELEASES_URL,
@@ -127,7 +127,7 @@ export function createFallbackCatalog(): ReleaseCatalog {
       linux: [
         {
           id: 'linux-appimage',
-          label: 'NutriGuard Universal AppImage',
+          label: 'Sift Universal AppImage',
           subtitle: 'Ubuntu, Fedora, Arch & derivatives · no install needed',
           format: '.AppImage',
           url: GITHUB_RELEASES_URL,

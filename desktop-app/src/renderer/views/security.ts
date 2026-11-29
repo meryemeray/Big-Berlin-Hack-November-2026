@@ -42,7 +42,7 @@ export function createSecurityView(
       { class: 'group', 'data-glass': true },
       row(
         'Off',
-        'Ask for a password and a texted code each time NutriGuard opens, so nobody else can change your filters.',
+        'Ask for a password and a texted code each time Sift opens, so nobody else can change your filters.',
         setUp,
       ),
     ),
@@ -144,7 +144,7 @@ export function createSecurityView(
         { class: 'group', 'data-glass': true },
         row(
           'Strict mode',
-          'Loosening a filter, turning strict mode off or removing the lock needs a fresh code, even while NutriGuard is open. The browser extension’s switches lock too.',
+          'Loosening a filter, turning strict mode off or removing the lock needs a fresh code, even while Sift is open. The browser extension’s switches lock too.',
           strict.el,
         ),
       ),

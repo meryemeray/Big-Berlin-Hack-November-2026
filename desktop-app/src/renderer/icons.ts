@@ -1,6 +1,7 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const PATHS = {
+  sift: ['M4.5 6.4H19.5L14.7 9.6H9.3L4.5 6.4Z'],
   shield: ['M12 3 4.5 6v5.6c0 4.5 3.2 8.3 7.5 9.4 4.3-1.1 7.5-4.9 7.5-9.4V6Z'],
   chip: [
     'M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z',
@@ -44,7 +45,7 @@ export function icon(name: IconName, className = 'icon'): SVGSVGElement {
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.7');
+  svg.setAttribute('stroke-width', name === 'sift' ? '1.55' : '1.7');
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
@@ -53,6 +54,53 @@ export function icon(name: IconName, className = 'icon'): SVGSVGElement {
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('d', d);
     svg.append(path);
+  }
+  if (name === 'sift') {
+    const grains: ReadonlyArray<readonly [string, string, string]> = [
+      ['7.2', '3.2', '0.85'],
+      ['10.2', '2.3', '0.95'],
+      ['13.8', '2.5', '0.9'],
+      ['16.8', '3.2', '0.8'],
+      ['9', '4.7', '0.75'],
+      ['12', '4.4', '0.9'],
+      ['15', '4.7', '0.75'],
+    ];
+    for (const [cx, cy, r] of grains) {
+      const dot = document.createElementNS(SVG_NS, 'circle');
+      dot.setAttribute('cx', cx);
+      dot.setAttribute('cy', cy);
+      dot.setAttribute('r', r);
+      dot.setAttribute('fill', '#ecc168');
+      dot.setAttribute('stroke', 'none');
+      svg.append(dot);
+    }
+    const phone = document.createElementNS(SVG_NS, 'rect');
+    phone.setAttribute('x', '8.1');
+    phone.setAttribute('y', '11.4');
+    phone.setAttribute('width', '7.8');
+    phone.setAttribute('height', '10.8');
+    phone.setAttribute('rx', '1.75');
+    phone.setAttribute('fill', '#38d16a');
+    phone.setAttribute('stroke', 'none');
+    const screen = document.createElementNS(SVG_NS, 'rect');
+    screen.setAttribute('x', '9');
+    screen.setAttribute('y', '12.75');
+    screen.setAttribute('width', '6');
+    screen.setAttribute('height', '7.7');
+    screen.setAttribute('rx', '0.85');
+    screen.setAttribute('fill', '#ffffff');
+    screen.setAttribute('fill-opacity', '0.2');
+    screen.setAttribute('stroke', 'none');
+    const bar = document.createElementNS(SVG_NS, 'rect');
+    bar.setAttribute('x', '10.55');
+    bar.setAttribute('y', '21.05');
+    bar.setAttribute('width', '2.9');
+    bar.setAttribute('height', '0.55');
+    bar.setAttribute('rx', '0.275');
+    bar.setAttribute('fill', '#ffffff');
+    bar.setAttribute('fill-opacity', '0.8');
+    bar.setAttribute('stroke', 'none');
+    svg.append(phone, screen, bar);
   }
   return svg;
 }

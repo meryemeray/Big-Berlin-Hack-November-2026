@@ -130,7 +130,7 @@ export function renderPostCard({
     const content = h(
       'div',
       { class: 'ng-veil-content' },
-      h('div', { class: 'ng-veil-icon' }, icon('shield')),
+      h('div', { class: 'ng-veil-icon' }, icon('sift')),
       h('div', { class: 'ng-veil-title' }, post.title),
       createGradeBadge(post.grade),
       h('p', { class: 'ng-veil-reason' }, post.reason),

@@ -221,7 +221,7 @@ export class AppLock {
       }
       if (!this.options.verifier.available) {
         return fail(
-          'Texting codes isn’t set up on this computer. Add VONAGE_API_KEY and VONAGE_API_SECRET to .env.local, then restart NutriGuard.',
+          'Texting codes isn’t set up on this computer. Add VONAGE_API_KEY and VONAGE_API_SECRET to .env.local, then restart Sift.',
         );
       }
       const pending: PendingSetup = {
@@ -293,10 +293,10 @@ export class AppLock {
       if (!(await verifyPassword(password, credentials.password))) {
         return this.failAttempt('password', 'Wrong password.');
       }
-      if (this.lockEpoch !== epoch) return fail('NutriGuard was locked. Try again.');
+      if (this.lockEpoch !== epoch) return fail('Sift was locked. Try again.');
       this.lockFile().attempts.password = freshAttempts();
       await this.save();
-      if (this.lockEpoch !== epoch) return fail('NutriGuard was locked. Try again.');
+      if (this.lockEpoch !== epoch) return fail('Sift was locked. Try again.');
       this.phase = 'verify';
       this.challenge = 'unlock';
       this.restartIdleTimer();
@@ -346,7 +346,7 @@ export class AppLock {
       }
 
       // Guard against lock() firing while awaiting Vonage/scrypt: never unlock a locked app.
-      if (this.lockEpoch !== epoch) return fail('NutriGuard was locked. Unlock again.');
+      if (this.lockEpoch !== epoch) return fail('Sift was locked. Unlock again.');
 
       this.resetChallenge();
       if (forUnlock) {

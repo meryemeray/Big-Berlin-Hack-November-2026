@@ -76,7 +76,7 @@ const E164_PATTERN = /^\+[1-9]\d{7,14}$/;
 
 /** Error shown when strict mode blocks a change that needs a fresh code. */
 export const STRICT_MODE_ERROR = 'Strict mode is on: loosening your filters needs a fresh code.';
-export const LOCKED_ERROR = 'NutriGuard is locked.';
+export const LOCKED_ERROR = 'Sift is locked.';
 
 /** null if the password is fine, otherwise what's wrong with it. */
 export function checkPassword(password: string): string | null {

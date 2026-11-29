@@ -46,7 +46,7 @@ export async function launchApp(
       NUTRIGUARD_FAKE_VONAGE_URL: options.vonageUrl ?? NO_VONAGE,
       VONAGE_API_KEY: keys ? 'e2e-key' : '',
       VONAGE_API_SECRET: keys ? 'e2e-secret' : '',
-      VONAGE_BRAND_NAME: 'NutriGuard',
+      VONAGE_BRAND_NAME: 'Sift',
       NUTRIGUARD_IDLE_LOCK_MS: options.idleLockMs ? String(options.idleLockMs) : '',
     },
   });

@@ -137,10 +137,10 @@ export async function startVerify2FA(
   cfg: VonageConfig = {}
 ): Promise<{ requestId: string; cooldownSeconds: number }> {
   const to = normalizePhoneE164(rawPhone);
-  const brand = (cfg.brand ?? process.env.VONAGE_BRAND_NAME ?? "NutriGuard")
+  const brand = (cfg.brand ?? process.env.VONAGE_BRAND_NAME ?? "Sift")
     .replace(/[/{}:$]/g, "")
     .trim()
-    .slice(0, 18) || "NutriGuard";
+    .slice(0, 18) || "Sift";
   const fetchFn = cfg.fetchImpl ?? fetch;
 
   // Hard timeout + `redirect: "error"` prevent a stalled network from deadlocking the desktop

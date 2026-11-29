@@ -1,4 +1,4 @@
-# NutriGuard Desktop
+# Sift Desktop
 
 Cross-platform desktop app (macOS, Windows, Linux) for choosing what you don't want to see and managing the local model. Built with **Electron + electron-vite**, vanilla TypeScript, and the extension's design tokens (`browser-extension/src/styles/tokens.css`).
 
@@ -25,7 +25,7 @@ ml/.venv/bin/python ml/experiments/nutriscore-v2/serve_local.py
 | `npm run dev`                                  | App with hot reload                                          |
 | `npm run check`                                | Typecheck, lint, Prettier, Vitest unit tests, Playwright E2E |
 | `npm run test:e2e`                             | Builds, then drives the real app against a fake bridge       |
-| `npm run dist:mac` / `dist:win` / `dist:linux` | Installers in `release/${version}/` (unsigned, default icon) |
+| `npm run dist:mac` / `dist:win` / `dist:linux` | Installers in `release/${version}/` (unsigned, Sift icons)   |
 
 ## What it does
 
@@ -40,11 +40,11 @@ Sandboxed renderer with context isolation and a narrow preload API; enforced CSP
 
 ## App lock
 
-There's no account and no server: the lock lives on this computer. Because content filters can reveal sensitive personal topics (such as eating-disorder recovery or mental-health triggers), locking NutriGuard protects both your privacy on shared machines and prevents impulsive overrides.
+There's no account and no server: the lock lives on this computer. Because content filters can reveal sensitive personal topics (such as eating-disorder recovery or mental-health triggers), locking Sift protects both your privacy on shared machines and prevents impulsive overrides.
 
 1. **First launch:** choose a password and add your mobile number (E.164). A code is texted to confirm the number, then eight backup codes are shown once. "Set up later" skips it (App lock page sets it up later).
 2. **Every launch, after 15 min idle, on sleep, when the window closes:** password, then the texted code. No internet (e.g. the Wi-Fi-off demo)? Use a backup code. Each works once.
-3. **Locked = logged out:** "Lock NutriGuard" in the sidebar (or quitting, sleep, idle). Your filters keep working: the app keeps the bridge's filters and model in sync in the background, and the extension filters through the bridge. While locked, the bridge hides your filters, recent posts, and local stats (`GET /admin/diet`, `GET /live-log`, `GET /analytics/stats`), only takes admin changes the app signed, and the extension popup locks its looser switches.
+3. **Locked = logged out:** "Lock Sift" in the sidebar (or quitting, sleep, idle). Your filters keep working: the app keeps the bridge's filters and model in sync in the background, and the extension filters through the bridge. While locked, the bridge hides your filters, recent posts, and local stats (`GET /admin/diet`, `GET /live-log`, `GET /analytics/stats`), only takes admin changes the app signed, and the extension popup locks its looser switches.
 4. **Strict mode** (App lock page): loosening a filter, switching bridge URLs or to a non-fine-tuned model, turning strict mode off, regenerating backup codes, or removing the lock needs a fresh code, even while unlocked. The browser extension's popup locks its looser switches, and the bridge only takes admin changes the app signed.
 
 Texting codes needs Vonage keys. Copy `.env.example` to `.env.local` in the repo root (or `desktop-app/`) and fill in `VONAGE_API_KEY`, `VONAGE_API_SECRET` and optionally `VONAGE_BRAND_NAME`. The packaged app reads `.env.local` from its app data folder. Keys stay in the main process.

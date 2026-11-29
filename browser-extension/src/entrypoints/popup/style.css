@@ -30,24 +30,36 @@ header {
   gap: 10px;
 }
 
-/* Neutral graphite tile with a glass sheen. */
+/* Obsidian-graphite Sift tile with a glass sheen. */
 .logo {
   position: relative;
+  display: grid;
+  place-items: center;
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: linear-gradient(145deg, #8e8e93, #3a3a3c);
+  background: linear-gradient(145deg, #38383d, #141416);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.35),
-    0 1px 2px rgb(0 0 0 / 0.2);
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    0 1px 2px rgb(0 0 0 / 0.24);
   overflow: hidden;
+  flex: none;
 }
 
 .logo::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.35), transparent 55%);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.2), transparent 55%);
+  pointer-events: none;
+}
+
+.logo svg {
+  position: relative;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
+  color: rgb(255 255 255 / 0.95);
 }
 
 h1 {
