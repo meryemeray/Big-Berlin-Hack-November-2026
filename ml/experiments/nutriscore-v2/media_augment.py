@@ -27,6 +27,11 @@ Security Guardrails (Aikido / SSRF-safe):
 from __future__ import annotations
 
 import base64
+import binascii
+import functools
+import hashlib
+import importlib.util
+import io
 import json
 import logging
 import os
@@ -56,6 +61,12 @@ DEFAULT_STT_MAX_SECONDS: float = 15.0
 DEFAULT_STT_BRIDGE_URL: str = "http://127.0.0.1:8788/transcribe"
 DEFAULT_OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
 MEDIA_CACHE_MAX_SIZE: int = 512
+# Reel frames the browser extension grabs while a video plays (downscaled JPEG, ~30-120 KB).
+MAX_FRAME_BYTES: int = 768 * 1024
+MAX_FRAME_PIXELS: int = 4_000_000
+FRAME_CACHE_MAX_SIZE: int = 256
+_FRAME_FORMATS: frozenset[str] = frozenset({"JPEG", "PNG", "WEBP"})
+_DATA_URL_PREFIX_RE = re.compile(r"^data:image/(?:jpeg|png|webp);base64,", re.IGNORECASE)
 
 MAX_OCR_TEXT_CHARS: int = 1500
 MAX_TRANSCRIPT_CHARS: int = 1500
@@ -154,12 +165,14 @@ class _MediaLRUCache:
 
 _OCR_CACHE = _MediaLRUCache(MEDIA_CACHE_MAX_SIZE)
 _STT_CACHE = _MediaLRUCache(MEDIA_CACHE_MAX_SIZE)
+_FRAME_OCR_CACHE = _MediaLRUCache(FRAME_CACHE_MAX_SIZE)
 
 
 def clear_media_caches() -> None:
-    """Clear both in-memory OCR and STT LRU caches."""
+    """Clear the in-memory OCR, STT and Reel-frame OCR LRU caches."""
     _OCR_CACHE.clear()
     _STT_CACHE.clear()
+    _FRAME_OCR_CACHE.clear()
 
 
 def _env_flag(name: str, default: bool = False) -> bool:
@@ -174,6 +187,16 @@ def ocr_enabled_from_env() -> bool:
     if os.environ.get("ENABLE_OCR") is not None:
         return _env_flag("ENABLE_OCR", False)
     return _env_flag("NUTRIGUARD_ENABLE_OCR", False)
+
+
+@functools.lru_cache(maxsize=1)
+def _rapidocr_installed() -> bool:
+    return importlib.util.find_spec("rapidocr_onnxruntime") is not None
+
+
+def frame_ocr_available() -> bool:
+    """True when Reel frames can be read: OCR is switched on and RapidOCR is installed."""
+    return ocr_enabled_from_env() and _rapidocr_installed()
 
 
 def stt_enabled_from_env() -> bool:
@@ -444,6 +467,72 @@ def ocr_image_url(
     return ocr_text, elapsed_ms, False
 
 
+class FrameImageError(ValueError):
+    """The frame the extension sent is not a small, readable JPEG/PNG/WebP image."""
+
+
+def decode_frame_image(data: str) -> bytes:
+    """Decode a base64 (optionally `data:image/...;base64,`) Reel frame and check it is a sane image.
+
+    Refuses anything over `MAX_FRAME_BYTES` / `MAX_FRAME_PIXELS` or not JPEG/PNG/WebP, so a page
+    can't hand the OCR engine a decompression bomb through the extension.
+    """
+    if not isinstance(data, str) or not data.strip():
+        raise FrameImageError("Frame image is empty.")
+    payload = _DATA_URL_PREFIX_RE.sub("", data.strip(), count=1)
+    if len(payload) > (MAX_FRAME_BYTES * 4) // 3 + 4:
+        raise FrameImageError("Frame image exceeds the size cap.")
+    try:
+        raw = base64.b64decode(payload, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise FrameImageError("Frame image is not valid base64.") from exc
+    if not raw or len(raw) > MAX_FRAME_BYTES:
+        raise FrameImageError("Frame image exceeds the size cap.")
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(raw)) as img:
+            if img.format not in _FRAME_FORMATS:
+                raise FrameImageError("Frame image must be JPEG, PNG or WebP.")
+            if img.width <= 0 or img.height <= 0 or img.width * img.height > MAX_FRAME_PIXELS:
+                raise FrameImageError("Frame image dimensions exceed the cap.")
+    except FrameImageError:
+        raise
+    except Exception as exc:  # PIL raises many types for corrupt input
+        raise FrameImageError("Frame image could not be decoded.") from exc
+    return raw
+
+
+def ocr_frame_bytes(image_bytes: bytes, *, use_cache: bool = True) -> tuple[str, float, bool]:
+    """Read burned-in text from one Reel frame with local RapidOCR. Returns `(text, ms, cache_hit)`.
+
+    Cached by content hash: a static Reel sends the same pixels at every timestamp.
+    """
+    t0 = time.perf_counter()
+    key = ("frame", hashlib.sha256(image_bytes).hexdigest()) if use_cache else None
+    if key is not None:
+        hit, cached_text = _FRAME_OCR_CACHE.get(key)
+        if hit:
+            return str(cached_text), round((time.perf_counter() - t0) * 1000.0, 3), True
+    text, _ = run_rapid_ocr(image_bytes)
+    if key is not None:
+        _FRAME_OCR_CACHE.put(key, text)
+    return text, round((time.perf_counter() - t0) * 1000.0, 2), False
+
+
+def append_ocr_text(post_dict: dict[str, Any], ocr_text: str) -> dict[str, Any]:
+    """Return a copy of the post with `[OCR]: text` appended to `altText` (once)."""
+    enriched = dict(post_dict)
+    if not ocr_text:
+        return enriched
+    marker = f"[OCR]: {ocr_text}"
+    existing_alt = str(enriched.get("altText", "") or "").strip()
+    if marker not in existing_alt:
+        combined_alt = f"{existing_alt} | {marker}" if existing_alt else marker
+        enriched["altText"] = combined_alt[:MAX_ALT_TEXT_CHARS]
+    return enriched
+
+
 def transcribe_audio_url(
     audio_url: str,
     *,
@@ -593,12 +682,7 @@ def augment_post_dict(
                 trace["ocrCacheHit"] = cache_hit
                 trace["ocrText"] = ocr_text
                 trace["ocrStatus"] = "cache_hit" if cache_hit else "ok"
-                if ocr_text:
-                    marker = f"[OCR]: {ocr_text}"
-                    existing_alt = str(enriched.get("altText", "") or "").strip()
-                    if marker not in existing_alt:
-                        combined_alt = f"{existing_alt} | {marker}" if existing_alt else marker
-                        enriched["altText"] = combined_alt[:MAX_ALT_TEXT_CHARS]
+                enriched = append_ocr_text(enriched, ocr_text)
             except Exception:
                 trace["ocrStatus"] = "error"
 

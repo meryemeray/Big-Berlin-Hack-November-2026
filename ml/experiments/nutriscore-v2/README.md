@@ -11,6 +11,11 @@ ENABLE_OCR=1 python ml/experiments/nutriscore-v2/serve_local.py
 
 - Health check: `GET http://127.0.0.1:8787/health`
 - Classify post: `POST http://127.0.0.1:8787/classify`
+- Classify a Reel frame: `POST http://127.0.0.1:8787/classify/frame` — the `/classify` body plus
+  `frame: {timeSec, image}` (base64 JPEG/PNG/WebP, ≤ 768 KiB, ≤ 4 MP). RapidOCR reads the frame
+  locally; no text → `verdict: null`, else the `/classify` answer for caption + `[OCR]: …`.
+  Needs `pip install rapidocr_onnxruntime` (the bridge turns OCR on when it finds it); `/health`
+  reports `frameAnalysis`.
 - Diet presets: `GET http://127.0.0.1:8787/presets`
 - Live A/B model swap: `POST http://127.0.0.1:8787/admin/model` with `{"modelId":"distil-lfm2-350m-v7"}` *(or `"distil-lfm25-12b-v7"`; requires `X-NutriGuard-Unlock` when the desktop app is locked or in strict mode)*
 

@@ -1,4 +1,9 @@
 import type { BrowserContext } from '@playwright/test';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** A 4 s, 144×256 test clip (VP9 WebM, plays in Playwright's Chromium). */
+const REEL_VIDEO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'media/reel.webm');
 
 /**
  * Minimal stand-ins for the real feeds. They copy the landmarks the adapters rely
@@ -60,6 +65,16 @@ function instagramReel(i: number): string {
           style="width:40px;height:40px;margin-bottom:80px;border-radius:50%">♥</button>
   <span>reel ${i}</span></div>
 </div>`;
+}
+
+/** A reel that actually plays (like Instagram's autoplay), with a caption the model can read. */
+function instagramPlayingReel(i: number): string {
+  return instagramReel(i)
+    .replace('<video muted', '<video src="/e2e-media/reel.webm" autoplay loop muted')
+    .replace(
+      `<span>reel ${i}</span>`,
+      `<span dir="auto">Stretch routine for busy mornings ${i}</span>`,
+    );
 }
 
 /** A reel ad: same layout, plus the ad-redirect call-to-action. */
@@ -125,8 +140,17 @@ const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
 export async function routeMockFeeds(context: BrowserContext): Promise<void> {
   await context.route('https://www.instagram.com/**', (route) => {
-    const { pathname } = new URL(route.request().url());
-    const withAds = new URL(route.request().url()).searchParams.has('ads');
+    const { pathname, searchParams } = new URL(route.request().url());
+    const withAds = searchParams.has('ads');
+    if (pathname === '/e2e-media/reel.webm') {
+      return route.fulfill({ path: REEL_VIDEO, contentType: 'video/webm' });
+    }
+    if (pathname.startsWith('/reels/') && searchParams.has('playing')) {
+      return route.fulfill({
+        contentType: 'text/html',
+        body: page(instagramPlayingReel(1) + instagramPlayingReel(2), '#000'),
+      });
+    }
     if (pathname.startsWith('/reels/') && withAds) {
       const reels = [instagramReel(1), instagramReelAd(2), instagramReel(3)];
       return route.fulfill({

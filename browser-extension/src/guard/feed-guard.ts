@@ -4,6 +4,13 @@ import { PreloadIndex, subscribePreloadedPosts } from '../adapters/instagram-pre
 import type { PreloadedPost } from '../adapters/instagram-preload/types';
 import type { BlockMode } from '../core/block-mode';
 import type { Classifier } from '../core/classifier';
+import {
+  dueFrameMark,
+  type FrameProgress,
+  isFlagging,
+  mergeVerdicts,
+  newFrameProgress,
+} from '../core/frames';
 import type { GuardStatus } from '../core/messages';
 import { BLOCK_EVERY_NTH, MIN_POST_HEIGHT, shouldBlock } from '../core/policy';
 import type { PostKind, PostSignal, Verdict } from '../core/types';
@@ -15,6 +22,7 @@ import {
 } from '../overlay/blocked-card';
 import { detectSurfaceTheme } from '../overlay/theme';
 import { collapse, expand } from './compact';
+import { captureVideoFrame } from './frame-capture';
 
 /** Set to "blocked" on blocked posts; the content-script stylesheet keys the blur off it. */
 export const BLOCKED_ATTR = 'data-nutriguard';
@@ -50,6 +58,10 @@ interface Decision {
   kind?: PostKind;
   /** The post is a paid ad; it's blocked for that reason, not by the model. */
   ad?: boolean;
+  /** What the model was given for this post; its video frames are classified with it. */
+  signal?: PostSignal;
+  /** Video frames sampled so far and the worst verdict they gave (live SLM mode only). */
+  frames?: FrameProgress;
 }
 
 interface BlockedEntry {
@@ -126,6 +138,8 @@ export class FeedGuard {
   private blockedCount = 0;
   private adsBlocked = 0;
   private engine: 'slm' | 'demo' = 'demo';
+  /** The bridge can read video frames (it has local OCR): sample Reels while they play. */
+  private framesEnabled = false;
   private modelName: string | undefined;
   private configVersion: number | undefined;
   /** Incremented whenever the active diet/model resets so stale in-flight verdicts are ignored. */
@@ -162,6 +176,14 @@ export class FeedGuard {
       capture: true,
       passive: true,
     });
+    if (this.adapter.platform === 'instagram') {
+      // `timeupdate` doesn't bubble, but one capturing listener hears every video (~4×/s while
+      // one plays). The handler only looks up the post; it captures at most every 15 s per video.
+      ctx.addEventListener(document, 'timeupdate', (event) => this.onTimeUpdate(event), {
+        capture: true,
+        passive: true,
+      });
+    }
 
     const stopPreload =
       this.adapter.platform === 'instagram'
@@ -190,10 +212,16 @@ export class FeedGuard {
       document.documentElement.removeAttribute(MODE_ATTR);
     });
 
-    const applyHealth = (health: { online: boolean; model?: string; configVersion?: number }) => {
+    const applyHealth = (health: {
+      online: boolean;
+      model?: string;
+      configVersion?: number;
+      frames?: boolean;
+    }) => {
       if (this.invalidated) return;
       const wasReady = this.ready;
       this.ready = true;
+      this.framesEnabled = health.online && health.frames === true;
       if (health.online) {
         const changed =
           this.engine !== 'slm' ||
@@ -468,7 +496,7 @@ export class FeedGuard {
     if (!preloaded && !hasMeaningfulSignal(signal)) return;
 
     const seq = ++this.seenCount;
-    const decision: Decision = { seq, block: false, revealed: false };
+    const decision: Decision = { seq, block: false, revealed: false, signal };
     this.decisionsByElement.set(post, decision);
     if (key) setBounded(this.decisionsByKey, key, decision, MAX_DECISIONS_BY_KEY);
     post.setAttribute(SEQ_ATTR, String(seq));
@@ -518,16 +546,87 @@ export class FeedGuard {
     if (!post.isConnected || decision.revealed) return;
     // Live mode never blocks on the demo stand-in: the post stays visible, unjudged.
     if (verdict.unavailable) return;
-    decision.verdict = verdict;
+    // A frame of the video may already have been read while the post itself was classified.
+    const merged = mergeVerdicts(verdict, decision.frames?.verdict) ?? verdict;
+    decision.verdict = merged;
     decision.kind = kind;
-    const shouldFlag =
-      verdict.action === 'blur' ||
-      verdict.action === 'skip' ||
-      (verdict.action === 'warn' && verdict.flags.length > 0);
-    if (shouldFlag) {
+    if (isFlagging(merged)) {
       decision.block = true;
       this.blockedCount++;
-      this.applyBlockedVisual(post, decision, verdict, kind);
+      this.applyBlockedVisual(post, decision, merged, kind);
+    }
+  }
+
+  /**
+   * Samples the frame a playing Reel shows: shortly after it starts, then every 15 s
+   * (core/frames.ts). Each frame is read by the local bridge and can only make the post's
+   * verdict worse. Revealed ("Show anyway"), blocked and ad posts are left alone.
+   */
+  private onTimeUpdate(event: Event): void {
+    const video = event.target;
+    if (!(video instanceof HTMLVideoElement) || video.paused) return;
+    if (!this.framesEnabled || this.engine !== 'slm' || this.invalidated) return;
+    if (!this.classifier.classifyFrame) return;
+    const post = video.closest<HTMLElement>(`[${SEQ_ATTR}]`);
+    const decision = post ? this.decisionsByElement.get(post) : undefined;
+    if (!post || !decision?.signal || decision.revealed || decision.block || decision.ad) return;
+    const frames = (decision.frames ??= newFrameProgress());
+    if (frames.busy || frames.disabled) return;
+    const due = dueFrameMark(video.currentTime, video.duration, frames.done);
+    if (!due) return;
+    // Small preview / avatar videos aren't the post's content.
+    if (video.clientWidth < MEDIA_MIN_WIDTH || video.clientHeight < MEDIA_MIN_HEIGHT) return;
+    void this.sampleFrame(post, decision, frames, video, due);
+  }
+
+  private async sampleFrame(
+    post: HTMLElement,
+    decision: Decision,
+    frames: FrameProgress,
+    video: HTMLVideoElement,
+    due: { mark: number; skipped: number[] },
+  ): Promise<void> {
+    const signal = decision.signal;
+    if (!signal || !this.classifier.classifyFrame) return;
+    frames.busy = true;
+    const generation = this.slmGeneration;
+    try {
+      const timeSec = video.currentTime;
+      const capture = await captureVideoFrame(video);
+      if ('error' in capture) {
+        // Not ready: the next timeupdate tries again. Blocked: this video can't be read.
+        if (capture.error === 'blocked') frames.disabled = true;
+        return;
+      }
+      for (const mark of due.skipped) frames.done.add(mark);
+      frames.done.add(due.mark);
+      const verdict = await this.classifier.classifyFrame(signal, {
+        timeSec,
+        image: capture.image,
+      });
+      if (this.invalidated || generation !== this.slmGeneration) return;
+      if (!verdict || verdict.unavailable) return;
+      frames.verdict = mergeVerdicts(frames.verdict, verdict);
+      this.applyFrameVerdict(post, decision);
+    } catch {
+      // A failed frame never affects the post; the next mark tries again.
+    } finally {
+      frames.busy = false;
+    }
+  }
+
+  /** Blocks a post whose video frame turned out worse than its caption, while it plays. */
+  private applyFrameVerdict(post: HTMLElement, decision: Decision): void {
+    // The post's own verdict is still on its way: applyVerdictDecision merges the frames in.
+    if (!decision.verdict || decision.block || decision.revealed) return;
+    const merged = mergeVerdicts(decision.verdict, decision.frames?.verdict);
+    if (!merged) return;
+    decision.verdict = merged;
+    if (!isFlagging(merged)) return;
+    decision.block = true;
+    this.blockedCount++;
+    if (post.isConnected && this.decisionsByElement.get(post) === decision) {
+      this.applyBlockedVisual(post, decision, merged, decision.kind ?? 'reel');
     }
   }
 

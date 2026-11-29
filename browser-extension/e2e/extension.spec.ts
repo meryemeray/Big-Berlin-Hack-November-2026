@@ -278,6 +278,74 @@ test.describe('Instagram reels', () => {
   });
 });
 
+test.describe('Instagram reel frames (live model)', () => {
+  /** Fake local bridge: the posts themselves are fine, a frame of reel 1 shows a crypto scam. */
+  async function fakeBridge(context: BrowserContext, frames: { timeSec: number; image: string }[]) {
+    await context.route('http://127.0.0.1:8787/**', async (route) => {
+      const { pathname } = new URL(route.request().url());
+      const json = (body: object) => route.fulfill({ json: body });
+      if (pathname === '/health') {
+        return json({ status: 'ok', activeModel: 'distil-lfm2-350m-v7', frameAnalysis: true });
+      }
+      const body = route.request().postDataJSON() as {
+        caption: string;
+        frame?: { timeSec: number; image: string };
+      };
+      if (pathname === '/classify') {
+        return json({ action: 'allow', flags: [], reason: 'Fine.', healthScore: 92, grade: 'A' });
+      }
+      if (pathname === '/classify/frame' && body.frame) {
+        frames.push(body.frame);
+        // Only reel 1's video "shows" the scam; reel 2's frames have no text to read.
+        if (!body.caption.endsWith('1'))
+          return json({ verdict: null, frame: { status: 'no_text' } });
+        return json({
+          action: 'blur',
+          flags: ['scam_fomo'],
+          reason: 'Promises guaranteed crypto returns.',
+          healthScore: 5,
+          grade: 'E',
+          frame: { timeSec: body.frame.timeSec, status: 'ok' },
+        });
+      }
+      return route.fulfill({ status: 404 });
+    });
+  }
+
+  test('a frame of a playing reel is read and its verdict blocks the reel', async ({
+    context,
+    page,
+  }) => {
+    const frames: { timeSec: number; image: string }[] = [];
+    await fakeBridge(context, frames);
+    await page.goto('https://www.instagram.com/reels/abc123/?playing');
+    const [first, second] = [page.locator('.reel-slot').nth(0), page.locator('.reel-slot').nth(1)];
+
+    // The caption alone is fine, so the reel plays until its first frame (≈1 s) is read.
+    await expect(first).toHaveAttribute('data-nutriguard-seq', '1');
+    await expect(first).toHaveAttribute('data-nutriguard', 'blocked');
+    const card = overlay(first);
+    await expect(card).toHaveAttribute('data-layout', 'reel');
+    await expect(card.locator('.nutri-letter.is-active')).toHaveText('E');
+    await expect(card.locator('.flag')).toHaveText(['Scam / FOMO']);
+    await expect(card.locator('.reason')).toHaveText('Promises guaranteed crypto returns.');
+    await expect(card.locator('.reveal')).toHaveText('Show reel anyway');
+    expect(await first.locator('video').evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+
+    // What reached the bridge: a small JPEG taken about a second in.
+    expect(frames.length).toBeGreaterThanOrEqual(1);
+    expect(frames[0]?.image).toMatch(/^data:image\/jpeg;base64,/);
+    expect(frames[0]?.timeSec).toBeGreaterThanOrEqual(0.9);
+    expect(frames[0]?.timeSec).toBeLessThan(3);
+
+    // A frame with nothing to read leaves the post's own verdict alone.
+    await second.scrollIntoViewIfNeeded();
+    await second.locator('video').evaluate((v: HTMLVideoElement) => v.play());
+    await expect.poll(() => frames.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+    await expectNotBlocked(second);
+  });
+});
+
 test.describe('LinkedIn', () => {
   test('blocks every third post card and blurs through display:contents', async ({
     page,

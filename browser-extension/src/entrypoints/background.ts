@@ -2,8 +2,10 @@ import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { parseSlmVerdict } from '../core/classifier';
 import {
+  type FramePayload,
   isBackgroundRequest,
   type SlmClassifyResponse,
+  type SlmFrameResponse,
   type SlmHealthResponse,
 } from '../core/messages';
 import { createLimiter } from '../core/limiter';
@@ -29,6 +31,8 @@ const MAX_PARALLEL_TRANSCRIPTIONS = 2;
 const HEALTH_TIMEOUT_MS = 1_200;
 const CLASSIFY_TIMEOUT_MS = 26_000;
 const HEALTH_CACHE_MS = 2_000;
+/** OCR on one frame (~0.5 s) plus a model run, possibly queued behind feed posts. */
+const FRAME_TIMEOUT_MS = 20_000;
 const MAX_VERDICT_CACHE = 300;
 
 interface CachedHealth {
@@ -106,6 +110,7 @@ async function probeHealth(): Promise<SlmHealthResponse> {
       configVersion?: unknown;
       strictMode?: unknown;
       locked?: unknown;
+      frameAnalysis?: unknown;
     };
     const rawModel = data.activeModel ?? data.configuredModel;
     const model =
@@ -123,6 +128,7 @@ async function probeHealth(): Promise<SlmHealthResponse> {
       ...(configVersion !== undefined ? { configVersion } : {}),
       strictMode: data.strictMode === true,
       locked: data.locked === true,
+      frames: data.frameAnalysis === true,
     };
     cachedHealth = { at: now, value };
     return value;
@@ -261,6 +267,70 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
   }
 }
 
+/** Frames wait their turn: feed posts on screen matter more than a Reel's 45 s frame. */
+const limitFrames = createLimiter(1);
+
+/** The signal fields the bridge reads, without media links: a frame request reads the frame only. */
+function frameRequestBody(signal: PostSignal, frame: FramePayload): string {
+  return JSON.stringify({
+    platform: signal.platform,
+    kind: signal.kind,
+    author: signal.author ?? '@unknown',
+    isSponsored: Boolean(signal.isSponsored || signal.isAd),
+    isAd: Boolean(signal.isAd),
+    isSuggested: Boolean(signal.isSuggested),
+    isFollowing: Boolean(signal.isFollowing),
+    adLinkText: signal.adLinkText,
+    audioTitle: signal.audioTitle,
+    mediaType: signal.mediaType,
+    caption: signal.caption,
+    altText: signal.altText,
+    frame: { timeSec: Math.round(frame.timeSec * 100) / 100, image: frame.image },
+  });
+}
+
+async function classifyFrameViaBridge(
+  signal: PostSignal,
+  frame: FramePayload,
+): Promise<SlmFrameResponse> {
+  const health = await probeHealth();
+  if (!health.online || !health.frames) return { ok: false };
+  return limitFrames(async () => {
+    const started = Date.now();
+    try {
+      const res = await fetch(`${BRIDGE_BASE_URL}/classify/frame`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        redirect: 'error',
+        body: frameRequestBody(signal, frame),
+        signal: AbortSignal.timeout(FRAME_TIMEOUT_MS),
+      });
+      if (!res.ok) {
+        console.warn(`[Sift] frame analysis answered ${res.status}; keeping the post's verdict`);
+        return { ok: false };
+      }
+      const raw = (await res.json()) as Record<string, unknown>;
+      const info =
+        typeof raw.frame === 'object' && raw.frame !== null
+          ? (raw.frame as Record<string, unknown>)
+          : {};
+      // Timing and status only: never print what the frame said.
+      console.info(
+        '[Sift] frame at %ss read in %d ms (%s)',
+        frame.timeSec.toFixed(1),
+        Date.now() - started,
+        typeof info.status === 'string' ? info.status : 'ok',
+      );
+      if (raw.verdict === null) return { ok: true, verdict: null };
+      const verdict = parseSlmVerdict(raw);
+      return verdict ? { ok: true, verdict } : { ok: false };
+    } catch (error) {
+      console.warn("[Sift] frame analysis unreachable; keeping the post's verdict:", error);
+      return { ok: false };
+    }
+  });
+}
+
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // Only accept runtime messages from our own extension contexts.
@@ -280,6 +350,15 @@ export default defineBackground(() => {
       void classifyViaBridge(message.signal)
         .then(sendResponse)
         .catch(() => sendResponse({ ok: false } satisfies SlmClassifyResponse));
+      return true;
+    }
+
+    if (message.type === 'slm:frame') {
+      // Frames come from the feed content script in a tab, like classification requests.
+      if (!sender.tab) return false;
+      void classifyFrameViaBridge(message.signal, message.frame)
+        .then(sendResponse)
+        .catch(() => sendResponse({ ok: false } satisfies SlmFrameResponse));
       return true;
     }
 

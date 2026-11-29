@@ -40,6 +40,11 @@ one of the two at a time.
 - **Feed posts** (Instagram feed, LinkedIn) collapse to a short 230px strip, so blocked
   posts take little space.
 - **Reels** keep their size; the frosted pane is fitted to the video with rounded corners.
+- **Reel frames** (Instagram, live mode): while a video plays, the extension grabs the frame on
+  screen about a second in, then at 15 s, 30 s, 45 s… (8 frames at most), and the local bridge
+  reads the text burned into each one (`POST /classify/frame`, local RapidOCR). A frame can only
+  make the verdict worse: if it does, the Reel is blocked where it is playing. Only when the
+  bridge reports `frameAnalysis: true` in `/health`, i.e. RapidOCR is installed.
 - Everything follows the site's theme (light or dark).
 - Nothing behind the blur can be clicked or tabbed to (links, likes, the video); the reveal
   button is the only way in. Controls outside the blocked item, like Instagram's
@@ -128,6 +133,12 @@ e2e/live/                      # Playwright checks against the real sites (npm r
   and `http://127.0.0.1:8788/*`) so the background SW can reach the local SLM bridge and
   optional Reel STT server with zero cloud egress. The popup talks to our own content script
   via `tabs.sendMessage`, which needs no permission.
+- **Reel frames without new permissions.** Instagram plays Reels from `blob:` Media Source
+  streams, which a content-script canvas can read. A CDN video that taints the canvas is
+  re-loaded as a `crossorigin` copy from the same Instagram CDN and seeked to the same moment.
+  `tabs.captureVisibleTab` was ruled out: it needs `<all_urls>`, captures the page UI and our
+  overlays on top of the video, and only works on the visible tab. Frames are ~5–30 KB JPEGs
+  (768 px long side), go only to `127.0.0.1:8787`, and are never stored or logged.
 - **Zero-HTML sinks.** ESLint bans `innerHTML`, `outerHTML`, and `insertAdjacentHTML` across
   `src/**`; all scraped text and model reasons render strictly via Text nodes (`overlay/h.ts`).
 - **Destroy mode.** FeedGuard sets `data-nutriguard-mode` on `<html>` before its first scan
