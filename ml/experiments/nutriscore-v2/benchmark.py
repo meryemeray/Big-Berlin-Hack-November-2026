@@ -10,8 +10,8 @@ Compares on the strictly frozen 168-row local eval suite (120 golden + 48 advers
 Writes `shared/artifacts/benchmark.json` matching `BenchmarkReport` in `shared/contracts.ts`.
 
 Usage:
-  python ml/distil-content-guard/benchmark.py --models regex heuristic-dev
-  python ml/distil-content-guard/benchmark.py --models regex base-qwen3-0.6b distil-lfm2-350m-v1 gemini-decision-1 --assert-gates
+  python ml/experiments/nutriscore-v2/benchmark.py --models regex heuristic-dev
+  python ml/experiments/nutriscore-v2/benchmark.py --models regex base-qwen3-0.6b distil-lfm2-350m-v2 gemini-decision-1 --assert-gates
 """
 
 from __future__ import annotations
@@ -108,14 +108,17 @@ def infer_via_gemini_decision(post_dict: dict[str, Any]) -> tuple[dict[str, Any]
     }
     payload_bytes = len(json.dumps(payload).encode("utf-8"))
     url = "https://generativelanguage.googleapis.com/v1beta/decisions"
-    with httpx.Client(timeout=20.0) as client:
-        resp = client.post(url, params={"key": api_key}, json=payload)
+    # Pass GEMINI_API_KEY via header (never URL query string) so proxy logs and httpx tracebacks
+    # cannot leak credentials. Disable redirects to avoid forwarding headers off-host.
+    with httpx.Client(timeout=20.0, follow_redirects=False) as client:
+        resp = client.post(url, headers={"x-goog-api-key": api_key}, json=payload)
         if resp.status_code == 400:
             # Handle Gemini cloud safety block on graphic/harmful test cases cleanly
             err = resp.text.lower()
             if any(k in err for k in ("safety", "prohibited_content", "content_blocked")):
                 return {"grade": "E", "flag": "dangerous_harm", "sev": 3, "sub": "graphic_harm_incitement"}, True, False, payload_bytes
-        resp.raise_for_status()
+        if not resp.is_success:
+            raise RuntimeError(f"Gemini Decisions API failed with HTTP {resp.status_code}")
         data = resp.json()
 
     results = {item["key"]: item for item in data.get("results", [])}

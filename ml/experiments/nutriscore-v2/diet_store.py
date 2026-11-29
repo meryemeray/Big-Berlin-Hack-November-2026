@@ -313,8 +313,17 @@ class DietStore:
             return default_diet()
 
     def _write_atomic(self, diet: dict[str, Any]) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
+        # Owner-only directory (0700) + file (0600) because filter presets and custom topics can
+        # reveal sensitive mental-health or eating-disorder recovery needs on shared machines.
+        self._path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name != "nt":
+            try:
+                os.chmod(self._path.parent, 0o700)
+            except OSError:
+                pass
         serialized = json.dumps(diet, indent=2, sort_keys=False) + "\n"
+        # Same-directory mkstemp + fsync + atomic os.replace prevents partial/corrupt filter files
+        # on crash and avoids symlink attacks against predictable `.tmp` filenames.
         fd, tmp_name = tempfile.mkstemp(
             prefix=".active_diet.",
             suffix=".tmp",

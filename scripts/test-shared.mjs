@@ -64,12 +64,53 @@ test("TypeScript Local Diet Policy Engine matches Python presets & allowlist", (
   const allowlisted = applyLocalPolicy(ed, {
     author: "@SafeFriend",
     confidence: 92,
-    modelId: "distil-lfm2-350m-v1",
+    modelId: "distil-lfm2-350m-v2",
     inferenceMs: 0.4,
     cacheHit: true,
-    diet: { allowlistedAuthors: ["@safefriend"] },
+    diet: { allowlistedAuthors: ["@safefriend"], maxGrade: "C" },
   });
   assert.equal(allowlisted.action, "allow");
+
+  // Parity with policy_engine.py: followed accounts skip categories/maxGrade, custom topics override all
+  const followed = applyLocalPolicy(ed, {
+    author: "@friend",
+    confidence: 92,
+    modelId: "distil-lfm2-350m-v2",
+    inferenceMs: 0.2,
+    cacheHit: false,
+    diet: { alwaysShowFollowing: true, maxGrade: "B" },
+    post: { text: "hello", isFollowing: true },
+  });
+  assert.equal(followed.action, "allow");
+  assert.equal(followed.followed, true);
+
+  const topicHit = applyLocalPolicy(
+    { grade: "A", flag: "benign", sev: 0, sub: "none" },
+    {
+      author: "@friend",
+      confidence: 95,
+      modelId: "distil-lfm2-350m-v2",
+      inferenceMs: 0.2,
+      cacheHit: false,
+      diet: { customTopics: [{ term: "cat", action: "blur" }] },
+      post: { text: "Sunday vibes #CatsOfInstagram", isFollowing: true },
+    }
+  );
+  assert.equal(topicHit.action, "blur");
+  assert.equal(topicHit.topic, "cat");
+
+  const gradeLimited = applyLocalPolicy(
+    { grade: "D", flag: "benign", sev: 0, sub: "none" },
+    {
+      author: "@stranger",
+      confidence: 95,
+      modelId: "distil-lfm2-350m-v2",
+      inferenceMs: 0.2,
+      cacheHit: false,
+      diet: { maxGrade: "C" },
+    }
+  );
+  assert.equal(gradeLimited.action, "blur");
 });
 
 test("SSRF blocklist rejects private, loopback, metadata, hex/decimal, and userinfo attacks", () => {
@@ -115,7 +156,7 @@ test("Strict telemetry privacy gate rejects any raw text, author, or userId", ()
     flag: "scam_fomo",
     action: "skip",
     latencyMs: 47.5,
-    modelVersion: "distil-lfm2-350m-v1",
+    modelVersion: "distil-lfm2-350m-v2:fallback",
     count: 1,
   });
   assert.equal(valid.ok, true);

@@ -2,10 +2,14 @@ type AttrValue = string | number | boolean | null | undefined;
 type Child = Node | string | null | undefined | false;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const URL_ATTRS = new Set(['href', 'src', 'action', 'formaction']);
+const UNSAFE_URI_RE = /^\s*(?:javascript|data|vbscript):/i;
 
 /**
- * Safe DOM element builder. Text children are appended as text nodes so nothing
- * is ever parsed as raw HTML (zero innerHTML / zero XSS surface).
+ * Safe zero-innerHTML DOM element builder.
+ * Why: all text children become plain Text nodes, inline `on*` event attributes are rejected,
+ * and `javascript:`/`data:` URLs are blocked on navigation attributes — eliminating DOM XSS
+ * across the landing portal and interactive playground under strict `style-src 'self'` CSP.
  */
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -15,7 +19,10 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   const el = document.createElement(tag);
   for (const [name, value] of Object.entries(attrs)) {
     if (value === null || value === undefined || value === false) continue;
-    el.setAttribute(name, value === true ? '' : String(value));
+    if (/^on/i.test(name)) continue;
+    const strVal = value === true ? '' : String(value);
+    if (URL_ATTRS.has(name.toLowerCase()) && UNSAFE_URI_RE.test(strVal)) continue;
+    el.setAttribute(name, strVal);
   }
   for (const child of children.flat()) {
     if (child !== null && child !== undefined && child !== false) {

@@ -1,7 +1,8 @@
 """Generate realistic, strictly anonymous telemetry JSONEachRow batches for ClickHouse Cloud.
 
-Seeds 150,000+ anonymized grade/flag/latency events across 10 platforms over 30 days so
+Seeds 150,000+ anonymized grade/flag/latency events across 7 platforms over 30 days so
 ClickHouse `AggregatingMergeTree` rollups demonstrate sub-15ms real-time OLAP speed.
+Zero raw post text, author handles, URLs, or user IDs are ever generated or uploaded.
 
 Usage:
   python clickhouse/seed_telemetry.py --rows 150000 --out clickhouse/seed_preview.ndjson
@@ -16,10 +17,19 @@ import datetime as dt
 import json
 import os
 import random
+import sys
 from pathlib import Path
 from typing import Any
 
 import httpx
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "ml" / "experiments" / "nutriscore-v2"))
+from clickhouse_sink import (  # noqa: E402
+    DB_IDENT_RE,
+    INSERT_TELEMETRY_SQL,
+    is_safe_clickhouse_url,
+)
 
 PLATFORMS: list[tuple[str, dict[str, float]]] = [
     ("instagram.com", {"benign": 0.56, "ed_body_trigger": 0.12, "dark_pattern_urgency": 0.11, "scam_fomo": 0.08, "emotional_doom_manip": 0.06, "political_outrage_bait": 0.05, "dangerous_harm": 0.02}),
@@ -55,7 +65,7 @@ def generate_rows(total_rows: int, seed: int = 42) -> list[dict[str, Any]]:
         if flag == "benign" and rng.random() < 0.25:
             grade = "B"
         ts = now - dt.timedelta(seconds=rng.randint(0, 30 * 86400))
-        model = "distil-lfm2-350m-v1" if rng.random() < 0.7 else "distil-qwen3-0.6b-v1"
+        model = "distil-lfm2-350m-v2" if rng.random() < 0.7 else "distil-qwen3-0.6b-v1"
         base_lat = 42.0 if "350m" in model else 71.0
         latency = round(max(12.0, rng.gauss(base_lat, 11.0)), 2)
         rows.append(
@@ -77,17 +87,21 @@ def upload_to_clickhouse(rows: list[dict[str, Any]], batch_size: int = 25000) ->
     url = os.environ.get("CLICKHOUSE_URL", "").strip().rstrip("/")
     user = os.environ.get("CLICKHOUSE_USER", "default")
     password = os.environ.get("CLICKHOUSE_PASSWORD", "")
-    db = os.environ.get("CLICKHOUSE_DATABASE", "nutrilabel")
-    if not url:
-        raise RuntimeError("CLICKHOUSE_URL is required for --upload.")
+    db = os.environ.get("CLICKHOUSE_DATABASE", "nutrilabel").strip()
+    if not url or not is_safe_clickhouse_url(url):
+        raise RuntimeError("CLICKHOUSE_URL must be a valid https:// ClickHouse Cloud or loopback URL.")
+    if not DB_IDENT_RE.match(db):
+        raise RuntimeError(f"Unsafe CLICKHOUSE_DATABASE identifier: {db!r}")
 
-    with httpx.Client(timeout=60.0) as client:
+    # Disable redirects so Basic Auth credentials are never forwarded off-host; pass `database`
+    # as an HTTP query param so the INSERT statement remains a static constant (zero SQLi).
+    with httpx.Client(timeout=60.0, follow_redirects=False) as client:
         for i in range(0, len(rows), batch_size):
             batch = rows[i : i + batch_size]
             body = "\n".join(json.dumps(r) for r in batch) + "\n"
             resp = client.post(
                 f"{url}/",
-                params={"query": f"INSERT INTO {db}.feed_telemetry_raw FORMAT JSONEachRow"},
+                params={"database": db, "query": INSERT_TELEMETRY_SQL},
                 auth=(user, password),
                 content=body.encode("utf-8"),
             )

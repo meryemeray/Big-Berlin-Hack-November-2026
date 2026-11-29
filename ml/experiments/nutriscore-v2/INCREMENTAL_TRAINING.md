@@ -48,12 +48,12 @@ This document is the **single team contract** for training, evaluating, and ship
 
 ## 3. Iteration Ledger
 
-| Version | Status | Distil Labs SLM ID | Key Additions | Release Tag |
-| :--- | :--- | :--- | :--- | :--- |
-| **`v0.1`** | Released | `e294f9f3` | 150 train / 60 val IG+LinkedIn 7-class baseline (`94.0%` Macro-F1, `100%` safety recall) | `v0.1-lfm25-350m` |
-| **`v0.2`** | Released | `c3d30a87` | +48 satire/sarcasm/slang, anime homonyms (`Bleach > One Piece`), portraits & sensitive Reels | `v0.2-lfm25-350m` |
-| **`v0.3`** | Training | `e5b9518e` | +30 messy real-world shitposts (Kermit/Elmo/SpongeBob), deadpan/emoji Reels, Denglish slang (`messy_feed_seeds.py`) | *pending* |
-| **`v0.4`** | Training | `5973152d` *(from `ff33fea5` → `2f651732`)* | +22 `[OCR]:` image-text fusion (harm + benign), honest DE/EN brand ads (`@somat3886` class), obfuscated leetspeak, Reel `Spoken in the video:` / `[AUDIO]:` transcripts (`ocr_audio_ad_seeds.py` + `build_dataset_v4.py`) | *pending* |
+| Version | Status | Dataset (Train / Val / Frozen) | Distil Labs SLM ID | Key Additions | Release Tag |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`v0.1`** | Released | 378 (`150 / 60 / 168`) | `e294f9f3` | IG+LinkedIn 7-class baseline (`94.0%` Macro-F1, `100%` safety recall, `229 MB` Q4_K_M) | `v0.1-lfm25-350m` |
+| **`v0.2`** | Released | 446 (`198 / 80 / 168`) | `c3d30a87` | +48 train / +20 val satire/sarcasm/slang, anime homonyms (`Bleach > One Piece`), portraits & sensitive Reels (`219 MB` Q4_K_M) | `v0.2-lfm25-350m` |
+| **`v0.3`** | Training | 486 (`228 / 90 / 168`) | `e5b9518e` | +30 train / +10 val messy real-world shitposts (Kermit/Elmo/SpongeBob), deadpan/emoji Reels, Denglish slang (`messy_feed_seeds.py`) | *pending* |
+| **`v0.4`** | Training | 508 (`246 / 94 / 168`) | `5973152d` *(from `ff33fea5` → `2f651732`)* | +18 train / +4 val `[OCR]:` image-text fusion (harm + benign), honest DE/EN brand ads (`@somat3886` class), obfuscated leetspeak, Reel `Spoken in the video:` / `[AUDIO]:` transcripts (`ocr_audio_ad_seeds.py` + `build_dataset_v4.py`) | *pending* |
 
 ---
 

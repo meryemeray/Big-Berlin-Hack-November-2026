@@ -1,4 +1,11 @@
-"""Deterministic <0.1ms Local Diet Policy Engine (Python mirror of extension/src/content/policy.ts)."""
+"""Deterministic <0.1ms Local Diet Policy Engine (Python mirror of shared/policy.ts).
+
+Why perception and policy are decoupled:
+  The local SLM emits only a user-invariant 4-key perception tuple (`grade`, `flag`, `sev`, `sub`).
+  All enforcement actions, Nutri-Score limits, custom topics, and UI explanations are computed
+  deterministically here so (1) user diet edits re-evaluate cached posts in <0.1 ms with zero
+  re-inference, and (2) UI explanations can never be hallucinated or prompt-injected by the SLM.
+"""
 
 from __future__ import annotations
 
@@ -300,7 +307,8 @@ def apply_policy(
         and not post.get("isSuggested")
     )
     norm_author = normalize_author(author)
-    if norm_author and norm_author in diet["allowlistedAuthors"]:
+    allowlisted = bool(norm_author and norm_author in diet["allowlistedAuthors"])
+    if allowlisted:
         action = "allow"
     elif followed:
         action = "allow"
@@ -312,10 +320,11 @@ def apply_policy(
     explanation = SUB_EXPLANATIONS.get(sub, SUB_EXPLANATIONS["none"])
     title = FLAG_TITLES.get(flag, "Content Notice")
     # The user's Nutri-Score limit: a post graded worse than it is at least blurred. Like the
-    # categories, it doesn't apply to people the user follows.
+    # categories, it doesn't apply to people the user follows or explicitly allowlisted authors.
     max_grade = diet["maxGrade"]
     below_limit = (
         not followed
+        and not allowlisted
         and grade in NUTRI_GRADES
         and NUTRI_GRADES.index(grade) > NUTRI_GRADES.index(max_grade)
     )
@@ -323,6 +332,8 @@ def apply_policy(
         action = "blur"
         title = "Below your Nutri-Score limit"
         explanation = f"Nutri-Score {grade}: you only show posts graded A–{max_grade}."
+    # Custom topics apply even to followed/allowlisted accounts and are strictly monotonic
+    # (they can only tighten an action, never downgrade a `skip` into a `blur`).
     topic = find_topic(diet["customTopics"], post)
     if topic and ACTION_STRICTNESS[topic["action"]] > ACTION_STRICTNESS.get(action, 0):
         action = topic["action"]

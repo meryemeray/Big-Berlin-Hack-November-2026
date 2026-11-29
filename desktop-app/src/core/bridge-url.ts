@@ -1,4 +1,8 @@
-/** The model bridge must stay on this machine: posts and filters never leave the device. */
+/**
+ * Loopback-only bridge boundary: plain HTTP is allowed ONLY for local loopback addresses
+ * (127.0.0.1, localhost, [::1]) so social feed posts, captions, and sensitive personal
+ * filter diets never traverse a LAN or cloud network.
+ */
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const HAS_SCHEME = /^[a-z][a-z\d+.-]*:\/\//i;
 

@@ -174,12 +174,12 @@ export function createDownloadHub(
       h(
         'div',
         { class: 'install-note-body' },
-        h('p', { style: 'margin:0' }, meta.noteBody),
+        h('p', { class: 'install-note-copy' }, meta.noteBody),
         createCopySnippet(meta.noteCommand),
         !hasLiveBinary
           ? h(
               'div',
-              { style: 'display:flex;flex-direction:column;gap:6px;margin-top:4px' },
+              { class: 'install-build-block' },
               h('span', {}, `Or package your own ${meta.label} installer locally:`),
               createCopySnippet(meta.buildCommand),
             )
@@ -258,7 +258,7 @@ export function createDownloadHub(
     );
   }
 
-  // ---- Step 3: 229 MB Local Model Banner ----------------------------------
+  // ---- Step 3: 219 MB Local Model Banner ----------------------------------
   const modelBannerSlot = h('div', {});
 
   function renderModelBanner(): void {
@@ -279,12 +279,12 @@ export function createDownloadHub(
           h(
             'h3',
             { class: 'step-title' },
-            'Distil Labs LFM2.5-350M downloads once inside the app',
+            'Distil Labs LFM2.5-350M v2 downloads once inside the app',
           ),
           h(
             'p',
             { class: 'step-desc' },
-            'To keep desktop installers lightweight, NutriGuard streams the 4-bit quantized GGUF once into your local user folder (verified against GitHub Releases only) and runs completely offline thereafter.',
+            'To keep desktop installers lightweight, NutriGuard downloads the 219 MB Q4_K_M GGUF once into your local user folder (verified against GitHub Releases only) and pairs with the local bridge on 127.0.0.1:8787 to run completely offline.',
           ),
           createCopySnippet(meta.pullCommand),
         ),
@@ -378,7 +378,7 @@ export function createDownloadHub(
             extStepsSlot,
             h(
               'div',
-              { style: 'margin-top:auto;padding-top:4px;font-size:12px;color:var(--ng-muted)' },
+              { class: 'ext-source-note' },
               'Want to inspect every line first? ',
               h(
                 'a',
@@ -386,7 +386,7 @@ export function createDownloadHub(
                   href: `${GITHUB_REPO_URL}/tree/main/browser-extension`,
                   target: '_blank',
                   rel: 'noopener noreferrer',
-                  style: 'color:var(--ng-text);font-weight:600',
+                  class: 'ext-source-link',
                 },
                 'View extension source on GitHub →',
               ),
@@ -409,7 +409,7 @@ export function createDownloadHub(
             h(
               'span',
               { class: 'roadmap-pill-desc' },
-              'Run the 229 MB LFM2.5-350M inside an MV3 Offscreen Document via ONNX Runtime Web cached in IndexedDB.',
+              'Run the 219 MB LFM2.5-350M v2 inside an MV3 Offscreen Document via ONNX Runtime Web cached in IndexedDB.',
             ),
           ),
           h(

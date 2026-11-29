@@ -1,7 +1,12 @@
 /**
- * Security Guardrails shared by WP 3 API routes (Aikido 0-vulnerability posture):
- *   1. Strict public-domain SSRF validator (blocks private/loopback/metadata/hex/decimal/userinfo)
- *   2. Strict Anonymous Telemetry privacy gate (rejects any raw text/author/userId payload)
+ * Security Guardrails shared by partner clients and telemetry pipelines (Aikido 0-vuln posture):
+ *   1. Strict 17-vector public-domain SSRF validator (blocks private/loopback/metadata/hex/decimal/userinfo)
+ *   2. Fail-closed Anonymous Telemetry privacy gate (rejects any raw text/author/userId payload)
+ *
+ * Why both gates fail closed:
+ *   - Private social feeds and personal filter choices must NEVER leave the device.
+ *   - Rejecting unknown telemetry keys loudly (rather than silently stripping them) guarantees
+ *     any accidental caller regression attempting to log captions or authors is caught immediately.
  */
 
 import type { AnonymousTelemetryEvent, ContentFlag, EnforceAction, NutriGrade } from "./contracts.ts";
@@ -19,20 +24,6 @@ const BLOCKED_HOSTS = new Set([
   "instance-data",
 ]);
 
-function isPrivateIpv4(host: string): boolean {
-  const m = IPV4_RE.exec(host);
-  if (!m) return false;
-  const octets = m.slice(1).map((n) => Number(n));
-  if (octets.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
-  const [a, b] = octets;
-  if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 169 && b === 254) return true; // Cloud metadata / link-local
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
-  return false;
-}
-
 export interface SafeDomainResult {
   ok: boolean;
   domain?: string;
@@ -42,6 +33,10 @@ export interface SafeDomainResult {
 /**
  * Validates user-supplied domain or https:// URL strictly against SSRF vectors.
  * Returns normalized public hostname (e.g. "instagram.com") or `{ ok: false, reason }`.
+ *
+ * Security boundary note:
+ *   This is a syntactic pre-request gate paired with Tavily executing the remote crawl (our own
+ *   backend never opens direct sockets to user-supplied domains, eliminating DNS-rebinding risk).
  */
 export function validatePublicDomain(rawInput: string): SafeDomainResult {
   const trimmed = rawInput.trim();
@@ -49,7 +44,7 @@ export function validatePublicDomain(rawInput: string): SafeDomainResult {
     return { ok: false, reason: "Domain is empty or too long." };
   }
 
-  // Reject dangerous schemes or userinfo spoofing immediately
+  // Reject dangerous schemes, userinfo spoofing (`https://good.com@127.0.0.1`), and backslashes immediately.
   const lower = trimmed.toLowerCase();
   if (
     lower.startsWith("file:") ||
@@ -85,6 +80,7 @@ export function validatePublicDomain(rawInput: string): SafeDomainResult {
 
   hostname = hostname.replace(/^www\./, "").replace(/\.$/, "");
 
+  // Reject loopback, cloud metadata endpoints, internal TLDs, IPv6/IPv4 literals, and integer/hex IPs.
   if (
     BLOCKED_HOSTS.has(hostname) ||
     hostname.endsWith(".local") ||
@@ -92,8 +88,7 @@ export function validatePublicDomain(rawInput: string): SafeDomainResult {
     hostname.endsWith(".localhost") ||
     hostname.includes(":") ||
     DECIMAL_OR_HEX_HOST_RE.test(hostname) ||
-    IPV4_RE.test(hostname) ||
-    isPrivateIpv4(hostname)
+    IPV4_RE.test(hostname)
   ) {
     return { ok: false, reason: "Private, loopback, IP-literal, or metadata host blocked." };
   }
@@ -105,6 +100,7 @@ export function validatePublicDomain(rawInput: string): SafeDomainResult {
   return { ok: true, domain: hostname };
 }
 
+// Strict 7-field allowlist matching `clickhouse/schema.sql` and `clickhouse_sink.py`.
 const ALLOWED_TELEMETRY_KEYS = new Set([
   "domain",
   "grade",
@@ -128,8 +124,9 @@ const VALID_FLAGS = new Set<ContentFlag>([
 const VALID_ACTIONS = new Set<EnforceAction>(["allow", "warn", "blur", "skip"]);
 
 /**
- * Enforces the strict privacy contract on POST /api/v1/telemetry.
- * Rejects any payload carrying extra keys (text, caption, altText, author, userId, etc.).
+ * Enforces the strict zero-PII privacy contract on opt-in anonymous telemetry events.
+ * Hard-rejects any payload carrying extra keys (text, caption, altText, author, userId, etc.)
+ * and reconstructs a clean object from validated primitives to prevent prototype pollution.
  */
 export function validateAnonymousTelemetry(
   payload: unknown
@@ -140,7 +137,8 @@ export function validateAnonymousTelemetry(
   const rec = payload as Record<string, unknown>;
   for (const key of Object.keys(rec)) {
     if (!ALLOWED_TELEMETRY_KEYS.has(key)) {
-      return { ok: false, reason: `Privacy violation: disallowed field '${key}'.` };
+      const safeKey = key.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 32);
+      return { ok: false, reason: `Privacy violation: disallowed field '${safeKey}'.` };
     }
   }
 
@@ -160,7 +158,8 @@ export function validateAnonymousTelemetry(
   if (typeof rec.latencyMs !== "number" || !Number.isFinite(rec.latencyMs) || rec.latencyMs < 0 || rec.latencyMs > 60000) {
     return { ok: false, reason: "Invalid latencyMs." };
   }
-  if (typeof rec.modelVersion !== "string" || !/^[a-zA-Z0-9._-]{1,64}$/.test(rec.modelVersion)) {
+  // Allows `:` to match Ollama tags (`qwen3:0.6b`) and `:fallback` sentinels (`clickhouse_sink.py`).
+  if (typeof rec.modelVersion !== "string" || !/^[a-zA-Z0-9._:-]{1,64}$/.test(rec.modelVersion)) {
     return { ok: false, reason: "Invalid modelVersion." };
   }
   if (typeof rec.count !== "number" || !Number.isInteger(rec.count) || rec.count < 1 || rec.count > 1000) {

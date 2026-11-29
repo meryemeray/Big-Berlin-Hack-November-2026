@@ -22,7 +22,7 @@ export const MAX_TOPICS = 30;
 export const MAX_TOPIC_CHARS = 40;
 
 /**
- * The user's filters, in the shape the bridge takes (POST /admin/settings and /classify
+ * The user's filters, in the shape the bridge takes (PUT /admin/diet and POST /classify
  * `diet`). Trusted accounts are gone: "people I follow" replaced them, so
  * `allowlistedAuthors` is always empty.
  */

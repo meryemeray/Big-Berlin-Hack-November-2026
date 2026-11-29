@@ -106,15 +106,19 @@ function toVerifyError(error: unknown): VerifyError {
     if (error.status === 429) return new VerifyError('rate-limited');
     return new VerifyError('rejected');
   }
-  // fetch() throws a TypeError when there's no network or DNS.
-  return new VerifyError('offline');
+  // Network failures and AbortSignal timeouts map to 'offline'; validation errors map to 'rejected'.
+  const isNetworkOrTimeout =
+    error instanceof TypeError ||
+    (error instanceof DOMException &&
+      (error.name === 'TimeoutError' || error.name === 'AbortError'));
+  return new VerifyError(isNetworkOrTimeout ? 'offline' : 'rejected');
 }
 
 // ---- Keys from .env.local ----------------------------------------------------
 
 /** Minimal .env parser: KEY=value lines, # comments, optional quotes. */
 export function parseEnv(text: string): Record<string, string> {
-  const env: Record<string, string> = {};
+  const env: Record<string, string> = Object.create(null);
   for (const line of text.split(/\r?\n/)) {
     const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
     if (!match) continue;

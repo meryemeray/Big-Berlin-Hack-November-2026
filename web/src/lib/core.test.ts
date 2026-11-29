@@ -4,6 +4,7 @@ import { detectPlatform } from './platform.ts';
 import {
   GITHUB_REPO,
   MODEL_GGUF_URL,
+  createFallbackCatalog,
   formatBytes,
   isSafeGitHubUrl,
   resolveReleasesCatalog,
@@ -40,6 +41,10 @@ describe('releases resolver & URL allowlist', () => {
     expect(isSafeGitHubUrl('https://github.com/other-org/other-repo/releases/download/v1/x')).toBe(
       false,
     );
+    expect(
+      isSafeGitHubUrl(`https://github.com:8443/${GITHUB_REPO}/releases/download/v0.2/model.gguf`),
+    ).toBe(false);
+    expect(createFallbackCatalog().modelSizeLabel).toBe('219 MB');
   });
 
   it('matches desktop installers, extensions, and GGUF assets across GitHub releases', () => {
@@ -117,5 +122,19 @@ describe('Digital Diet policy evaluation', () => {
     const edRecovery = PRESET_OPTIONS.find((p) => p.id === 'ed_recovery')!;
     expect(evaluatePostAction(edPost!, balanced.rules)).toBe('blur');
     expect(evaluatePostAction(edPost!, edRecovery.rules)).toBe('skip');
+  });
+
+  it('covers all 6 harmful categories in DEMO_POSTS so every Playground control toggles', () => {
+    const flags = new Set(DEMO_POSTS.map((p) => p.flag));
+    for (const required of [
+      'political_outrage_bait',
+      'dangerous_harm',
+      'ed_body_trigger',
+      'emotional_doom_manip',
+      'scam_fomo',
+      'dark_pattern_urgency',
+    ] as const) {
+      expect(flags.has(required)).toBe(true);
+    }
   });
 });

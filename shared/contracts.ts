@@ -1,11 +1,12 @@
 /**
- * NutriLabel x NutriGuard — Canonical Shared Contracts (T0 Frozen Core)
+ * NutriLabel x NutriGuard — Canonical Shared Contracts
  *
  * Shared across:
- *   - WP 1: ml/distil-content-guard/ (Python bridge & benchmark mirror these shapes)
- *   - WP 2: extension/ (Instagram & LinkedIn extractors, MV3 SW bridge, Shadow DOM overlay)
- *   - WP 3: src/app/api/v1/ & src/lib/partners/ (Gemini, Tavily, ClickHouse, Vonage)
- *   - WP 4: src/app/ & src/components/ (Transparency Index, /demo-feed, /benchmark)
+ *   - Local ML Bridge: ml/experiments/nutriscore-v2/ (FastAPI bridge, policy engine, benchmark)
+ *   - Browser Extension: browser-extension/ (Instagram & LinkedIn extractors, MV3 SW, Shadow DOM)
+ *   - Desktop Companion: desktop-app/ (Electron settings, 2FA privacy lock, model downloader)
+ *   - Partner Integrations: src/lib/partners/ (Gemini, Tavily, ClickHouse, Vonage, Orchestrator)
+ *   - Web & Offline Demo: web/ (Vite landing/playground) & demo-offline/demo-feed.html
  */
 
 export type NutriGrade = "A" | "B" | "C" | "D" | "E";
@@ -88,6 +89,11 @@ export interface PostSignal {
 /**
  * Ultra-compact JSON emitted directly by the local Distil Labs SLM (~12-16 tokens).
  * Must match shared/schemas/verdict.schema.json 1:1.
+ *
+ * Why perception is decoupled from user policy:
+ *   The SLM emits only a user-invariant perception tuple (never enforcement actions or free-form
+ *   explanations). This allows perception-level caching so changing Digital Diet presets in the
+ *   Desktop App re-evaluates feeds in <0.1ms with zero re-inference and zero LLM copy hallucination.
  */
 export interface SlmPerception {
   grade: NutriGrade;
@@ -156,6 +162,10 @@ export interface LocalVerdict {
   explanation: string;
   /** Alias of explanation for browser-extension Verdict compatibility */
   reason: string;
+  /** Which of the user's custom topics decided the action, if any */
+  topic?: string | null;
+  /** Whether the post came from an organic followed account / 1st-degree connection */
+  followed?: boolean;
   modelId: string;
   inferenceMs: number;
   cacheHit: boolean;
@@ -234,6 +244,7 @@ export interface MacroLabelResponse {
   /** Calibrated 0.01-0.99 probabilities from gemini-decision-1 */
   decisionChecks: Record<string, number>;
   quotes: PolicyQuote[];
+  visualFindings?: string[];
   tavilyStats: {
     mappedUrls: number;
     extractedDocs: number;

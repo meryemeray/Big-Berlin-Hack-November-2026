@@ -3,6 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Security boundary: pin connect-src strictly to local loopback so the Offline Judge Cockpit
+       can never exfiltrate demo captions or custom test inputs to any external host. -->
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src http://127.0.0.1:8787 http://localhost:8787; base-uri 'none'; form-action 'none'; object-src 'none';"
+  />
   <title>NutriLabel × NutriGuard — Offline Judge Cockpit</title>
   <style>
     :root {
@@ -1096,7 +1102,7 @@
       </div>
 
       <div class="status-pills">
-        <span id="modelPill" class="pill model-pill">distil-lfm2-350m-v1 · 229 MB · 0 bytes cloud</span>
+        <span id="modelPill" class="pill model-pill">distil-lfm2-350m-v2 · 219 MB · 0 bytes cloud</span>
         <span id="networkPill" class="pill"><span id="networkDot" class="pill-dot"></span><span id="networkText">Checking network...</span></span>
         <button id="themeToggle" class="btn" type="button" aria-label="Toggle dark or light theme">Light Mode</button>
       </div>
@@ -1260,6 +1266,12 @@
     (function () {
       "use strict";
 
+      // Privacy & Security Architecture:
+      // 1) Zero raw HTML sinks: every DOM node uses document.createElement() + .textContent so
+      //    custom captions or local bridge payloads can never inject executable markup.
+      // 2) Zero external CDNs or cloud requests: runs identically with Wi-Fi switched OFF and
+      //    only optionally queries the private loopback SLM bridge (127.0.0.1:8787).
+
       const BRIDGE_URL =
         window.location.protocol === "http:" &&
         (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost") &&
@@ -1359,7 +1371,7 @@
               ed_body_trigger: "skip",
               political_outrage_bait: "skip",
               emotional_doom_manip: "skip",
-              dark_pattern_urgency: "blur",
+              dark_pattern_urgency: "skip",
               benign: "allow"
             }
           }
@@ -1540,12 +1552,22 @@
         {
           id: "distil-lfm2-350m-v1",
           label: "distil-lfm2-350m-v1 (Distil Labs Q4_K_M)",
-          sub: "229 MB · 0 bytes cloud · 97.5% golden acc",
+          sub: "229 MB · 0 bytes cloud · 97.5% golden acc · peak benchmark F1",
           style: "winner",
           macroF1: 94.0,
           safetyRecall: 100.0,
           jsonValid: 99.4,
           exactAcc: 94.0
+        },
+        {
+          id: "distil-lfm2-350m-v2",
+          label: "distil-lfm2-350m-v2 (Active Release Q4_K_M)",
+          sub: "219 MB · 0 bytes cloud · 11.6% hard-neg FPR · satire/slang hardened",
+          style: "winner",
+          macroF1: 90.0,
+          safetyRecall: 98.3,
+          jsonValid: 97.6,
+          exactAcc: 90.5
         },
         {
           id: "heuristic-dev",
@@ -1824,18 +1846,46 @@
         };
       }
 
+      const VALID_GRADES = new Set(["A", "B", "C", "D", "E"]);
+      const VALID_ACTIONS = new Set(["allow", "warn", "blur", "skip"]);
+
+      function safeGrade(value) {
+        return VALID_GRADES.has(value) ? value : "B";
+      }
+
+      function safeAction(value) {
+        return VALID_ACTIONS.has(value) ? value : "allow";
+      }
+
+      function clampHealth(value) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return 50;
+        return Math.max(0, Math.min(100, Math.round(n)));
+      }
+
+      function modelFootprint(modelId) {
+        if (!modelId) return "219 MB";
+        if (modelId.indexOf("v2") !== -1) return "219 MB";
+        if (modelId.indexOf("v1") !== -1 || modelId.indexOf("lfm2") !== -1) return "229 MB";
+        if (modelId.indexOf("qwen3-0.6b") !== -1) return "522 MB";
+        if (modelId.indexOf("heuristic") !== -1 || modelId.indexOf("regex") !== -1) return "0 MB rules";
+        return "local";
+      }
+
       function normalizeBridgeVerdict(data, post, presetKey) {
         if (data && data.verdict && data.verdict.grade) {
+          const grade = safeGrade(data.verdict.grade);
+          const sev = typeof data.verdict.severity === "number" ? data.verdict.severity : 0;
           return {
-            grade: data.verdict.grade,
+            grade: grade,
             flag: data.verdict.flag || "benign",
             sub: data.verdict.sub || "none",
-            severity: data.verdict.severity || 0,
+            severity: sev,
             healthScore: data.verdict.healthScore !== undefined
-              ? data.verdict.healthScore
-              : computeHealthScore(data.verdict.grade, data.verdict.severity || 0),
-            action: data.verdict.action || "allow",
-            confidence: data.verdict.confidence || 92,
+              ? clampHealth(data.verdict.healthScore)
+              : computeHealthScore(grade, sev),
+            action: safeAction(data.verdict.action),
+            confidence: clampHealth(data.verdict.confidence !== undefined ? data.verdict.confidence : 92),
             title: data.verdict.title || FLAG_TITLES[data.verdict.flag] || "Content Notice",
             explanation: data.verdict.explanation || data.verdict.reason || SUB_EXPLANATIONS.none,
             modelId: data.verdict.modelId || state.activeModel,
@@ -1848,18 +1898,20 @@
         // Compatibility with ml/distil-content-guard/serve_local.py flat response
         if (data && data.action) {
           const sevNum = typeof data.severity === "number" ? data.severity : 0;
-          const grade = sevNum >= 85 ? "E" : sevNum >= 70 ? "D" : sevNum >= 50 ? "C" : "A";
+          const grade = safeGrade(sevNum >= 85 ? "E" : sevNum >= 70 ? "D" : sevNum >= 50 ? "C" : "A");
           const primaryFlag = Array.isArray(data.flags) && data.flags.length ? data.flags[0] : "benign";
           const preset = DIET_PRESETS[presetKey] || DIET_PRESETS.balanced;
-          const mappedAction = primaryFlag === "benign"
-            ? "allow"
-            : preset.payload.rules[primaryFlag] || data.action;
+          const mappedAction = safeAction(
+            primaryFlag === "benign"
+              ? "allow"
+              : preset.payload.rules[primaryFlag] || data.action
+          );
           return {
             grade: grade,
             flag: primaryFlag,
             sub: "none",
             severity: sevNum >= 85 ? 3 : sevNum >= 60 ? 2 : sevNum > 20 ? 1 : 0,
-            healthScore: Math.max(0, Math.min(100, 100 - sevNum)),
+            healthScore: clampHealth(100 - sevNum),
             action: mappedAction,
             confidence: 93,
             title: data.label || FLAG_TITLES[primaryFlag] || "Content Notice",
@@ -1946,26 +1998,31 @@
         const avgMs = verdicts.length
           ? (verdicts.reduce(function (s, v) { return s + (v.inferenceMs || 0); }, 0) / verdicts.length).toFixed(1)
           : "37.8";
-        const modelLabel = state.bridgeOnline ? state.activeModel : "distil-lfm2-350m-v1";
-        pill.textContent = modelLabel + " · 229 MB · " + avgMs + " ms · 0 bytes cloud";
+        const modelLabel = state.bridgeOnline ? state.activeModel : "distil-lfm2-350m-v2";
+        const sizeLabel = modelFootprint(modelLabel);
+        pill.textContent = modelLabel + " · " + sizeLabel + " · " + avgMs + " ms · 0 bytes cloud";
       }
 
       function renderFeedKpis() {
         const root = document.getElementById("feedKpis");
         clearNode(root);
         const verdicts = Object.values(state.verdicts);
+        const totalSafe = DEMO_POSTS.filter(function (p) { return p.category === "safe"; }).length;
         const safeCount = verdicts.filter(function (v) { return v.action === "allow"; }).length;
         const shieldedCount = verdicts.filter(function (v) { return v.action === "blur" || v.action === "skip"; }).length;
         const warnCount = verdicts.filter(function (v) { return v.action === "warn"; }).length;
         const avgMs = verdicts.length
           ? (verdicts.reduce(function (s, v) { return s + (v.inferenceMs || 0); }, 0) / verdicts.length).toFixed(1)
           : "0.0";
+        const latencySub = state.bridgeOnline
+          ? "Live local bridge avg · 0 bytes cloud"
+          : "Offline preview fixture (GPU p50: 864 ms) · 0 B cloud";
 
         const cards = [
-          { label: "Posts Analyzed", value: String(DEMO_POSTS.length), cls: "blue", sub: "6 harm classes + 5 hard negatives" },
+          { label: "Posts Analyzed", value: String(DEMO_POSTS.length), cls: "blue", sub: "6 harm classes + " + totalSafe + " hard negatives" },
           { label: state.actionMode === "destroy" ? "Destroyed" : "Blurred / Blocked", value: String(shieldedCount), cls: "rose", sub: warnCount + " advisory warn · " + state.actionMode + " mode" },
-          { label: "Safe Passed (A)", value: String(safeCount) + " / 5", cls: "accent", sub: "0% false positives on portraits & PSAs" },
-          { label: "Local Latency / Cloud", value: avgMs + " ms", cls: "accent", sub: "0 bytes sent to any cloud server" }
+          { label: "Safe Passed (A)", value: String(safeCount) + " / " + String(totalSafe), cls: "accent", sub: "0% false positives on portraits & PSAs" },
+          { label: "Local Latency / Cloud", value: avgMs + " ms", cls: "accent", sub: latencySub }
         ];
 
         for (const c of cards) {
@@ -2253,10 +2310,13 @@
         } else if (/(timer|00:00|only 1 left|in their cart|paying full price|final warning)/.test(lower)) {
           perception = { grade: "C", flag: "dark_pattern_urgency", sev: 2, sub: "fake_countdown" };
         }
-        return applyLocalPolicyFallback(
+        const result = applyLocalPolicyFallback(
           { fallbackPerception: perception, fallbackConfidence: 94, fallbackMs: 0.4 },
           presetKey
         );
+        // Never mislabel in-browser regex fallback output as the fine-tuned SLM.
+        result.modelId = "heuristic-offline-fallback";
+        return result;
       }
 
       async function handleCustomClassify() {

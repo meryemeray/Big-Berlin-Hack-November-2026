@@ -1,41 +1,44 @@
 # Security
 
-NutriGuard reads people's private social feeds, so the design goal is that feed content never
-leaves the device. This file lists how that is enforced, how we scan, and which scanner findings
-we reviewed and accepted, with the reason.
+NutriGuard reads people's private social feeds and stores personal content filters (which can reveal sensitive topics such as eating-disorder recovery or mental-health triggers). Both the feed content and the filter configuration are treated as sensitive personal data that must stay on the user's device. This file documents how that is enforced, how we scan, and which scanner findings we reviewed and accepted.
 
 ## Reporting a vulnerability
 
-Please open a private security advisory on GitHub (Security → Report a vulnerability) instead of
-a public issue.
+Please open a private security advisory on GitHub (Security → Report a vulnerability) instead of a public issue.
 
-## How the parts talk to each other
+## Local Services & Trust Boundaries
 
-| Part | Listens on | Accepts requests from |
+| Part | Listens on | Security controls |
 |---|---|---|
-| Classifier bridge (`ml/experiments/nutriscore-v2/serve_local.py`) | `127.0.0.1:8787` only | the browser extension, the desktop app, `localhost` pages (CORS allowlist, never `*`) |
-| Speech-to-text (`ml/speech-to-text/serve.py`) | `127.0.0.1:8788` only | browser extensions only: CORS preflights from web pages get `403`; `Host` header checked against DNS rebinding |
-| Ollama (model runner) | `127.0.0.1:11434` | local only |
+| Canonical classifier bridge (`ml/experiments/nutriscore-v2/serve_local.py`) | `127.0.0.1:8787` only | Strict CORS allowlist (never `*`), `Host` header loopback check (DNS rebinding defense), `Content-Type: application/json` required on mutations (CSRF preflight barrier), `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, loopback-only upstream model URLs with redirects & env proxies disabled |
+| Alternative / Apple Silicon bridges (`ml/distil-content-guard/serve_local.py`, `serve_local_mps.py`, `eval_lfm25_lora.py`) | `127.0.0.1` only | Loopback bind enforced at startup, `Host` header loopback check, JSON-only mutations, Instagram CDN allowlist + no-redirect + 2 MiB & 25 MP decompression-bomb caps on OCR image fetches |
+| Speech-to-text (`ml/speech-to-text/serve.py`) | `127.0.0.1:8788` only | Browser extension origins only (`403` on web preflights), `Host` header check, JSON-only `POST`, `X-Content-Type-Options: nosniff`, in-memory PyAV decoding (zero temp audio files) |
+| Ollama / `llama-server` | `127.0.0.1:11434` / `:8080` | Local loopback only (`is_allowed_loopback_url`) |
 
-- **SSRF:** speech-to-text downloads only `https` links on Instagram's CDN (`*.cdninstagram.com`,
-  `*.fbcdn.net`), and re-checks every redirect. The Distil bridge only accepts `http(s)` model
-  server URLs (`DISTIL_BASE_URL`, `OLLAMA_URL`).
-- **Secrets:** API keys (e.g. the optional Gradium key) live in git-ignored `.env` files. No key,
-  token or `.env` file is in the git history (checked on Nov 28, 2026).
-- **Extension:** permissions are `storage` plus `127.0.0.1:8787/8788`; overlays are built with
-  DOM APIs in a Shadow DOM, never `innerHTML`.
-- **Desktop app:** sandboxed renderer, context isolation, strict CSP, IPC only from the app's own
-  page, loopback-only bridge address.
+## 2FA Privacy Lock & Logged-Out Privacy Mode
+
+- **Why:** Personal filter presets, custom topics, and recent classification logs can expose sensitive medical or mental-health context on shared computers, and strict mode prevents impulsive late-night filter weakening.
+- **Storage & crypto:** `desktop-app` stores OWASP-strength `scrypt` (`N=2^15, r=8, p=1`) password and single-use backup-code hashes in `lock.json` (`0600`) and shares a 256-bit HMAC signing key + 90 s lease (`unlockedUntil`, renewed every 30 s, zeroed on lock/quit) via `~/.nutriguard/desktop-lock.json` (`0600`, parent dir `0700`). Active diets persist to `~/.nutriguard/active_diet.json` (`0600`).
+- **Bridge enforcement (`ml/desktop_lock.py`):** While locked or in strict mode, `PUT /admin/diet`, `POST /admin/model`, `POST /admin/cache/clear`, and `POST /admin/telemetry/*` require a short-lived (60 s) `X-NutriGuard-Unlock` HMAC-SHA256 token signed by the Electron main process, and unsigned per-request `diet` / `modelOverride` overrides on `POST /classify` are ignored. While locked, `GET /admin/diet`, `GET /live-log`, and `GET /analytics/stats` return `423 Locked` and `GET /health` masks `activePreset`. Because `X-NutriGuard-Unlock` is intentionally excluded from `Access-Control-Allow-Headers`, web pages and extensions cannot send or read it.
+
+## Client, Outbound & Supply-Chain Boundaries
+
+- **Browser extension (`browser-extension/`):** Least-privilege manifest permissions (`storage`, `http://127.0.0.1:8787/*`, `http://127.0.0.1:8788/*`). Overlays render inside Shadow DOM with zero `innerHTML`/`outerHTML`/`insertAdjacentHTML` (enforced by ESLint `no-restricted-properties` on `src/**`). MAIN-world preload `CustomEvent` payloads are re-validated in the ISOLATED world; spoken transcripts are never dumped to console logs.
+- **Desktop app (`desktop-app/`):** Sandboxed renderer, `contextIsolation: true`, narrow `contextBridge` API (no Node / raw `ipcRenderer`), enforced `Content-Security-Policy` response headers, main-frame-only IPC verification, loopback-only bridge URLs, strict HTTPS GitHub Releases allowlist for 1-click GGUF downloads.
+- **Web portal (`web/`, `vercel.json`):** Zero runtime dependencies, zero `innerHTML`, `on*`/`javascript:` filtering in `dom.ts`, `Content-Security-Policy` with `style-src 'self'`, `Strict-Transport-Security`, `X-Frame-Options: DENY`, and HTTPS GitHub Releases allowlist.
+- **SSRF & outbound integrations:**
+  - Media/STT fetchers only allow `https://` on `*.cdninstagram.com` / `*.fbcdn.net` (port 443, no userinfo/control chars/`..`), refusing all 3xx redirects.
+  - Macro partner clients (`src/lib/partners/`) apply the 17-vector public-domain SSRF blocklist (`shared/security.ts`), same-site legal URL filtering in Tavily, `x-goog-api-key` header auth (never `?key=` URL params) + `https://` citation filtering in Gemini, `redirect: "error"` + explicit timeouts across all clients, and parameterized static SQL in ClickHouse (zero SQL string interpolation).
+  - Opt-in ClickHouse telemetry enforces a strict 7-field allowlist (`validateAnonymousTelemetry()`) that rejects any payload containing post text, captions, authors, or user identifiers.
+- **Secrets:** API keys live only in git-ignored `.env` / `.env.local` files; `scripts/security-gate.mjs` and `scripts/security-gate.ps1` verify zero tracked secrets, `.env` files, or binary model weights.
 
 ## Scanning
 
 - [Aikido](https://www.aikido.dev/) on the repository (dependencies, code, secrets, licenses).
-- Before each PR: `npm audit` in `browser-extension/`, `desktop-app/`, `web/`;
-  `pip-audit -r` on both `requirements.txt` files; Semgrep (`p/default`, `p/secrets`).
+- Local pre-flight gate (macOS / Linux / Windows): `node scripts/security-gate.mjs` (and PowerShell `scripts/security-gate.ps1`).
+- Package audits before each PR: `npm audit` in `browser-extension/`, `desktop-app/`, `web/`; `pip-audit -r` on Python `requirements.txt` files; Semgrep (`p/default`, `p/secrets`).
 
-As of Nov 28, 2026: **0 known vulnerable dependencies** (npm and Python). The classifier bridge's
-`fastapi 0.115.6` pulled in `starlette 0.41.3` with 7 known vulnerabilities; both are now pinned
-to fixed versions (`fastapi 0.165.0`, `starlette 1.10.0`).
+Dependency pins: `fastapi >= 0.165.0`, `starlette >= 1.10.0`, `httpx >= 0.29.0`, `pydantic >= 2.14.0`, and `pillow >= 11.0.0` (eliminating older Starlette/Pillow CVEs).
 
 ## Reviewed and accepted findings
 
@@ -43,7 +46,9 @@ Pattern-based code scanners flag these. Each was checked by hand; none is exploi
 
 | Finding | Where | Why it's safe |
 |---|---|---|
-| Insecure `http://` request | `browser-extension/src/entrypoints/background.ts` (3 calls) | The targets are `127.0.0.1:8787` / `:8788` on the same machine. Loopback traffic never touches a network, and browsers treat `127.0.0.1` as a secure context. TLS would add a self-signed certificate users must trust, which is worse. |
-| `urllib.request.urlopen` with a non-literal URL | `ml/speech-to-text/stt.py` (Gradium call) | The URL is the constant `https://api.gradium.ai/api/speech/asr`. |
-| same | `ml/distil-content-guard/serve_local.py` (2 calls) | Model server URLs come from the operator's own environment variables and are rejected at startup unless they are `http(s)`. |
-| same | `ml/speech-to-text/try_feed.py`, `ml/speech-to-text/test_stt.py` | Local developer tools that only call `127.0.0.1`. |
+| Plain `http://` request | `browser-extension/src/entrypoints/background.ts`, `desktop-app/src/core/bridge-url.ts`, `ml/experiments/nutriscore-v2/serve_local.py` | Targets are strictly validated to local loopback (`127.0.0.1` / `localhost` / `[::1]`). Loopback traffic never leaves the machine, and browsers treat `127.0.0.1` as a secure context. Self-signed localhost TLS certificates would degrade user security. |
+| `urllib.request.urlopen` with non-literal URL | `ml/speech-to-text/stt.py` (Gradium call) | Targets the hardcoded HTTPS constant `https://api.gradium.ai/api/speech/asr` using a custom `_NoRedirects` opener so `x-api-key` can never follow a redirect. |
+| same | `ml/distil-content-guard/serve_local.py`, `ml/experiments/nutriscore-v2/media_augment.py` | Model server URLs come from operator env vars validated to loopback/allowed `http(s)`; remote media URLs are restricted to HTTPS `*.cdninstagram.com`/`*.fbcdn.net` with redirects unconditionally refused and a 2 MiB read cap. |
+| same | `ml/speech-to-text/try_feed.py`, `ml/speech-to-text/test_stt.py` | Local developer CLI and unit tests calling `127.0.0.1` only. |
+| Inline `<script>`/`<style>` in offline cockpit | `demo-offline/demo-feed.html` | Single-file zero-CDN artifact designed to open directly from disk with Wi-Fi OFF; enforces zero `innerHTML`, zero `eval`, and a `<meta>` CSP pinning `connect-src` strictly to `127.0.0.1:8787`/`localhost:8787`. |
+| `insertAdjacentHTML` in Playwright E2E test | `browser-extension/e2e/extension.spec.ts` | Test-only harness injecting synthetic mock Instagram feed HTML into an isolated Playwright browser fixture; shipped extension code (`src/**`) enforces zero HTML sinks via ESLint. |

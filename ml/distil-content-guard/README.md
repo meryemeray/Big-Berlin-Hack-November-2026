@@ -5,10 +5,10 @@
 On-device Small Language Model (~350M–600M) post-trained with **Distil Labs** to pre-filter Instagram Web (and any social feed) offline in <100 ms with strict JSON verdicts (`allow` | `warn` | `blur` | `skip`).
 
 ## Files in This Folder
-- `config.yaml` — Distil Labs student/teacher config (default student: `Qwen3-0.6B`; adjust to any 350M–1B model listed by `distil`)
+- `config.yaml` — Distil Labs student/teacher config (student: `Qwen/Qwen3.5-0.8B`; adjust to any 350M–1B model listed by `distil`)
 - `job_description.json` — Exact task specification & rulebook
-- `train.jsonl` (+ `train.csv`) — **60** balanced seed examples across all 5 harm/dark-pattern rules + hard-negative benign posts (including caption + Instagram `alt_text` OCR cues)
-- `test.jsonl` (+ `test.csv`) — **24** strictly held-out test examples (4 per class, zero overlap) for the required **Fine-Tuned vs. Base Model** benchmark
+- `train.jsonl` — **60** balanced seed examples across all 5 harm/dark-pattern rules + hard-negative benign posts (including caption + Instagram `alt_text` OCR cues)
+- `test.jsonl` — **24** strictly held-out test examples (4 per class, zero overlap) for the required **Fine-Tuned vs. Base Model** benchmark
 - `build_dataset.py` — Deterministic dataset generator & schema/leakage validator
 
 ---
@@ -25,7 +25,7 @@ distil login
 ### 2. Upload Seed Dataset & Start Distillation
 Check exact subcommands for your installed CLI version (`distil --help`), then upload this folder:
 ```bash
-cd /Users/mnirwan/.gemini/antigravity/scratch/nutrilabel/ml/distil-content-guard
+cd ml/distil-content-guard
 
 # Option A (current Distil CLI workflow)
 distil seed-dataset create --data .

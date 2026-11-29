@@ -30,6 +30,10 @@ export const test = base.extend<Fixtures>({
   context: async ({}, use) => {
     const context = await launchWithExtension('');
     await routeMockFeeds(context);
+    // Isolate mock-feed E2E tests from any live local bridge running on the developer's machine
+    // so deterministic demo-mode assertions don't flake when serve_local.py is up.
+    await context.route('http://127.0.0.1:8787/**', (route) => route.abort('connectionrefused'));
+    await context.route('http://127.0.0.1:8788/**', (route) => route.abort('connectionrefused'));
     await use(context);
     await context.close();
   },

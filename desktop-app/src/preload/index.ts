@@ -2,7 +2,11 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { IPC, type ModelDownloadProgress, type NutriGuardApi } from '../core/api.ts';
 import type { LockStatus } from '../core/lock.ts';
 
-// The renderer gets this narrow API and nothing else: no Node, no raw ipcRenderer.
+// Security boundary (contextIsolation + sandbox):
+// The renderer gets this narrow typed bridge and nothing else — no Node APIs, no raw
+// `ipcRenderer`, and no filesystem/network primitives. Why: even if a renderer bug existed,
+// it could never read ~/.nutriguard/lock.json, forge HMAC tokens, or bypass main-process
+// 2FA lock checks.
 const api: NutriGuardApi = {
   platform: process.platform,
   settings: {

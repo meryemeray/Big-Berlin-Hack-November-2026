@@ -10,6 +10,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type {
   AnonymousTelemetryEvent,
   ContentFlag,
@@ -17,6 +18,43 @@ import type {
   NutriGrade,
 } from "../../../shared/contracts.ts";
 import { validateAnonymousTelemetry, validatePublicDomain } from "../../../shared/security.ts";
+
+const CLICKHOUSE_TIMEOUT_MS = 10_000;
+const MODULE_REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+
+// Static SQL constants: target database is passed via ClickHouse's HTTP `database` query param
+// so zero SQL string interpolation occurs anywhere in this client.
+const INSERT_TELEMETRY_SQL = "INSERT INTO feed_telemetry_raw FORMAT JSONEachRow";
+
+const OBSERVED_ROLLUP_SQL = `
+SELECT
+    grade,
+    flag,
+    sumMerge(total_events) AS events,
+    quantilesMerge(0.5, 0.95)(latency_quantiles) AS lat_q
+FROM feed_telemetry_hourly_agg
+WHERE domain = {domain:String}
+  AND hour_bucket >= now() - INTERVAL 30 DAY
+GROUP BY grade, flag
+ORDER BY events DESC
+FORMAT JSON
+`.trim();
+
+function isSafeClickhouseUrl(raw: string): boolean {
+  if (!raw || raw.length > 512) return false;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host === "127.0.0.1" || host === "localhost") {
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
+    }
+    if (parsed.protocol !== "https:") return false;
+    return validatePublicDomain(host).ok;
+  } catch {
+    return false;
+  }
+}
 
 export interface ClickHouseConfig {
   url?: string;
@@ -36,20 +74,6 @@ export interface ObservedDomainStats {
   querySql: string;
 }
 
-const OBSERVED_ROLLUP_SQL = `
-SELECT
-    grade,
-    flag,
-    sumMerge(total_events) AS events,
-    quantilesMerge(0.5, 0.95)(latency_quantiles) AS lat_q
-FROM nutrilabel.feed_telemetry_hourly_agg
-WHERE domain = {domain:String}
-  AND hour_bucket >= now() - INTERVAL 30 DAY
-GROUP BY grade, flag
-ORDER BY events DESC
-FORMAT JSON
-`.trim();
-
 export function getObservedRollupSql(): string {
   return OBSERVED_ROLLUP_SQL;
 }
@@ -68,6 +92,9 @@ export function computeObservedGrade(dist: Record<NutriGrade, number>): NutriGra
 
 function resolveConfig(cfg: ClickHouseConfig = {}) {
   const url = (cfg.url ?? process.env.CLICKHOUSE_URL ?? "").trim().replace(/\/+$/, "");
+  if (url && !isSafeClickhouseUrl(url)) {
+    throw new Error("CLICKHOUSE_URL must be an https:// public host or loopback URL without userinfo.");
+  }
   const user = (cfg.user ?? process.env.CLICKHOUSE_USER ?? "default").trim();
   const password = cfg.password ?? process.env.CLICKHOUSE_PASSWORD ?? "";
   const database = (cfg.database ?? process.env.CLICKHOUSE_DATABASE ?? "nutrilabel").trim();
@@ -86,6 +113,7 @@ export function loadLocalSeedLabels(repoRoot?: string): MacroLabelResponse[] {
   const candidates = [
     path.join(base, "shared", "fixtures", "sample_macro_labels.json"),
     path.join(base, "..", "shared", "fixtures", "sample_macro_labels.json"),
+    path.join(MODULE_REPO_ROOT, "shared", "fixtures", "sample_macro_labels.json"),
   ];
   for (const p of candidates) {
     if (fs.existsSync(p)) {
@@ -99,6 +127,8 @@ export async function insertAnonymousTelemetry(
   rawPayload: unknown,
   cfg: ClickHouseConfig = {}
 ): Promise<{ accepted: boolean; storedIn: "clickhouse" | "local_noop"; event?: AnonymousTelemetryEvent; reason?: string }> {
+  // Enforce the strict 7-field zero-PII privacy gate BEFORE checking network config so even
+  // local_noop mode catches accidental text/author/userId leaks loudly.
   const checked = validateAnonymousTelemetry(rawPayload);
   if (!checked.ok) {
     return { accepted: false, storedIn: "local_noop", reason: checked.reason };
@@ -119,8 +149,10 @@ export async function insertAnonymousTelemetry(
     event_count: ev.count,
   };
 
+  // `async_insert=1` batches single-event writes server-side to avoid MergeTree part explosion.
   const params = new URLSearchParams({
-    query: `INSERT INTO ${database}.feed_telemetry_raw FORMAT JSONEachRow`,
+    database,
+    query: INSERT_TELEMETRY_SQL,
     async_insert: "1",
     wait_for_async_insert: "1",
   });
@@ -132,6 +164,8 @@ export async function insertAnonymousTelemetry(
       "Content-Type": "application/json",
     },
     body: `${JSON.stringify(row)}\n`,
+    redirect: "error",
+    signal: AbortSignal.timeout(CLICKHOUSE_TIMEOUT_MS),
   });
   if (!res.ok) {
     throw new Error(`ClickHouse telemetry insert failed with HTTP ${res.status}`);
@@ -148,7 +182,7 @@ export async function queryObservedDomainStats(
     throw new Error(`Invalid domain: ${checked.reason ?? "blocked"}`);
   }
   const domain = checked.domain;
-  const { url, user, password, fetchFn } = resolveConfig(cfg);
+  const { url, user, password, database, fetchFn } = resolveConfig(cfg);
 
   const emptyDist: Record<NutriGrade, number> = { A: 0, B: 0, C: 0, D: 0, E: 0 };
 
@@ -166,8 +200,9 @@ export async function queryObservedDomainStats(
     };
   }
 
-  // Parameterized query binding via param_domain (zero string interpolation!)
+  // Parameterized query binding via param_domain + database query param (zero string interpolation).
   const params = new URLSearchParams({
+    database,
     param_domain: domain,
   });
 
@@ -178,6 +213,8 @@ export async function queryObservedDomainStats(
       "Content-Type": "text/plain; charset=utf-8",
     },
     body: OBSERVED_ROLLUP_SQL,
+    redirect: "error",
+    signal: AbortSignal.timeout(CLICKHOUSE_TIMEOUT_MS),
   });
   if (!res.ok) {
     throw new Error(`ClickHouse rollup query failed with HTTP ${res.status}`);

@@ -118,25 +118,44 @@ def join_segments(segments: list[Segment]) -> str:
 
 
 def is_allowed_media_url(url: str) -> bool:
-    """Only https links on Instagram's CDN, so callers can't make us fetch other addresses."""
+    """Only https links on Instagram's CDN (default port, no userinfo), so callers can't make us fetch other addresses."""
+    if not isinstance(url, str):
+        return False
+    cleaned = url.strip()
+    if not cleaned or len(cleaned) > 4096 or any(ch in cleaned for ch in ("\r", "\n", "\x00", "\t", " ")):
+        return False
     try:
-        parsed = urllib.parse.urlsplit(url)
+        parsed = urllib.parse.urlsplit(cleaned)
+        port = parsed.port
     except ValueError:
         return False
+    if parsed.scheme != "https" or parsed.username is not None or parsed.password is not None:
+        return False
+    if port not in (None, 443):
+        return False
     host = (parsed.hostname or "").lower()
-    return parsed.scheme == "https" and any(
-        host.endswith(suffix) or host == suffix[1:] for suffix in ALLOWED_HOST_SUFFIXES
-    )
+    if not host or host.startswith(".") or host.endswith(".") or ".." in host:
+        return False
+    return any(host.endswith(suffix) or host == suffix[1:] for suffix in ALLOWED_HOST_SUFFIXES)
 
 
 class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
+    # Instagram's CDN frequently redirects across regional edge nodes; re-check every hop
+    # against the same HTTPS CDN allowlist so an attacker can never pivot off-CDN (SSRF).
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D102
         if not is_allowed_media_url(newurl):
             raise TranscriptionError("refused a redirect away from Instagram's CDN")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    # Block all HTTP 3xx redirects when sending API keys so `x-api-key` can never leak off-host.
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D102
+        raise TranscriptionError("refused unexpected HTTP redirect from transcription API")
+
+
 _opener = urllib.request.build_opener(_CheckedRedirects)
+_no_redirect_opener = urllib.request.build_opener(_NoRedirects)
 
 
 def download_audio(url: str, max_bytes: int = MAX_DOWNLOAD_BYTES, timeout: float = 5) -> bytes:
@@ -150,8 +169,8 @@ def download_audio(url: str, max_bytes: int = MAX_DOWNLOAD_BYTES, timeout: float
             data = response.read(max_bytes + 1)
     except urllib.error.HTTPError as err:
         raise TranscriptionError(f"audio download failed: HTTP {err.code}") from None
-    except (urllib.error.URLError, TimeoutError, OSError) as err:
-        raise TranscriptionError(f"audio download failed: {err}") from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise TranscriptionError("audio download failed: network error") from None
     if len(data) > max_bytes:
         raise TranscriptionError("audio file is too large")
     return data
@@ -161,7 +180,11 @@ def download_audio(url: str, max_bytes: int = MAX_DOWNLOAD_BYTES, timeout: float
 
 
 def decode_pcm16(data: bytes, sample_rate: int, max_seconds: float = DEFAULT_MAX_SECONDS) -> bytes:
-    """Any audio/video container (AAC-in-MP4, WAV, MP3, …) → mono 16-bit PCM, trimmed."""
+    """Any audio/video container (AAC-in-MP4, WAV, MP3, …) → mono 16-bit PCM, trimmed.
+
+    Privacy choice: decodes strictly in memory via BytesIO + PyAV so private Reel audio is never
+    written to /tmp or left behind on disk if the process crashes.
+    """
     import av  # PyAV bundles its own FFmpeg, no system install needed
 
     limit = int(max_seconds * sample_rate) * 2
@@ -182,8 +205,8 @@ def decode_pcm16(data: bytes, sample_rate: int, max_seconds: float = DEFAULT_MAX
                     pcm += bytes(out.planes[0])[: out.samples * 2]
     except TranscriptionError:
         raise
-    except Exception as err:  # PyAV raises several error types for broken input
-        raise TranscriptionError(f"could not decode audio: {err}") from None
+    except Exception:  # PyAV raises several error types for broken input
+        raise TranscriptionError("could not decode audio stream") from None
     return bytes(pcm[:limit])
 
 
@@ -335,13 +358,12 @@ class GradiumEngine:
             },
         )
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with _no_redirect_opener.open(request, timeout=timeout) as response:
                 return parse_gradium_stream(response)
         except urllib.error.HTTPError as err:
-            detail = err.read(300).decode("utf-8", "replace").strip()
-            raise TranscriptionError(f"Gradium HTTP {err.code}: {detail}") from None
-        except (urllib.error.URLError, TimeoutError, OSError) as err:
-            raise TranscriptionError(f"Gradium request failed: {err}") from None
+            raise TranscriptionError(f"Gradium HTTP {err.code}") from None
+        except (urllib.error.URLError, TimeoutError, OSError):
+            raise TranscriptionError("Gradium request failed: network error") from None
 
 
 def parse_gradium_stream(lines: Iterable[bytes | str]) -> list[Segment]:
