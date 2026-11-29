@@ -5,7 +5,7 @@
  */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   --ng-font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', Roboto,
     Helvetica, Arial, sans-serif;

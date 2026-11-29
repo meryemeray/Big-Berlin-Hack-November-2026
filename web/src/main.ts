@@ -13,7 +13,11 @@ import {
 import { createHero, createTopbar } from './sections/hero.ts';
 import { createPlaygroundSection } from './sections/playground.ts';
 
-const THEME_STORAGE_KEY = 'nutriguard:theme';
+const THEME_STORAGE_KEY = 'sift:theme';
+const THEME_COLORS: Record<'light' | 'dark', string> = {
+  light: '#f5f5f7',
+  dark: '#141416',
+};
 
 function resolveInitialTheme(): 'light' | 'dark' {
   try {
@@ -22,11 +26,14 @@ function resolveInitialTheme(): 'light' | 'dark' {
   } catch {
     // Ignore storage errors in restricted contexts.
   }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return 'light';
 }
 
-function applyTheme(theme: 'light' | 'dark'): void {
+function applyTheme(theme: 'light' | 'dark', persist = false): void {
   document.documentElement.dataset.theme = theme;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) meta.content = THEME_COLORS[theme];
+  if (!persist) return;
   try {
     localStorage.setItem(THEME_STORAGE_KEY, theme);
   } catch {
@@ -49,7 +56,7 @@ function mount(): void {
 
   const topbar = createTopbar(() => {
     currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
-    applyTheme(currentTheme);
+    applyTheme(currentTheme, true);
     topbar.setThemeIcon(currentTheme);
   });
   topbar.setThemeIcon(currentTheme);
