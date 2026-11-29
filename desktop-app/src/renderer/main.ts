@@ -29,8 +29,9 @@ async function start(root: HTMLElement): Promise<void> {
   let screen: LockScreen | null = null;
   let appShown = false;
 
-  // Locked while the app was open (idle, sleep, Lock now): drop the whole page so no
-  // filter or setting stays in the window, and start again at the lock screen.
+  // Logged-out privacy mode: reload the entire renderer on lock (idle, sleep, Lock now) so
+  // sensitive mental-health/ED filter settings and custom topics are purged from DOM and JS memory,
+  // while BridgeKeeper keeps applying those saved filters in the browser via the local bridge.
   lock.subscribe((status) => {
     if (appShown && status.phase !== 'unlocked') window.location.reload();
   });
@@ -130,7 +131,10 @@ async function boot(root: HTMLElement, api: NutriGuardApi, lock: LockState): Pro
     h('span', {}, 'Lock NutriGuard'),
   );
   lockButton.addEventListener('click', () => {
-    void api.lock.lockNow().then((result) => lock.set(result.status));
+    void api.lock
+      .lockNow()
+      .then((result) => lock.set(result.status))
+      .catch(() => undefined);
   });
 
   const statusDot = h('span', { class: 'dot', 'aria-hidden': 'true' });
@@ -181,7 +185,11 @@ async function boot(root: HTMLElement, api: NutriGuardApi, lock: LockState): Pro
   });
 
   function show(id: string, anchor?: string): void {
-    for (const view of views) view.el.hidden = view.id !== id;
+    for (const view of views) {
+      const nextHidden = view.id !== id;
+      if (nextHidden && !view.el.hidden) view.onHide?.();
+      view.el.hidden = nextHidden;
+    }
     for (const button of navButtons) {
       if (button.dataset.view === id) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');

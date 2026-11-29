@@ -86,7 +86,10 @@ test("Tavily 3-stage pipeline rejects SSRF and calls map -> extract -> search", 
 test("Gemini Dual-Engine uses v1beta Decisions (`noul`/`score`) and post-May-2026 `response_format`", async () => {
   let decisionPayload = null;
   const mockDecisionFetch = async (url, init) => {
-    assert.ok(String(url).includes("/v1beta/decisions"));
+    assert.ok(String(url).endsWith("/v1beta/decisions"));
+    assert.ok(!String(url).includes("key="), "API key must never appear in query string");
+    assert.equal(init.headers["x-goog-api-key"], "test-gemini");
+    assert.equal(init.redirect, "error");
     decisionPayload = JSON.parse(String(init.body));
     return jsonResponse({
       results: [
@@ -116,7 +119,9 @@ test("Gemini Dual-Engine uses v1beta Decisions (`noul`/`score`) and post-May-202
 
   let interactionPayload = null;
   const mockInteractionFetch = async (url, init) => {
-    assert.ok(String(url).includes("/v1beta/interactions"));
+    assert.ok(String(url).endsWith("/v1beta/interactions"));
+    assert.ok(!String(url).includes("key="), "API key must never appear in query string");
+    assert.equal(init.headers["x-goog-api-key"], "test-gemini");
     interactionPayload = JSON.parse(String(init.body));
     return jsonResponse({
       output_text: JSON.stringify({
@@ -125,6 +130,12 @@ test("Gemini Dual-Engine uses v1beta Decisions (`noul`/`score`) and post-May-202
             pillar: "ai_training",
             quote: "We use public posts to train AI.",
             sourceUrl: "https://instagram.com/legal/privacy",
+            severity: "high",
+          },
+          {
+            pillar: "dark_patterns",
+            quote: "Injected XSS link",
+            sourceUrl: "javascript:alert(1)",
             severity: "high",
           },
         ],

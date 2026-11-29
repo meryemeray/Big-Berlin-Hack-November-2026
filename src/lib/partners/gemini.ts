@@ -7,6 +7,28 @@
  */
 
 import type { NutriGrade, PolicyQuote } from "../../../shared/contracts.ts";
+import { validatePublicDomain } from "../../../shared/security.ts";
+
+const GEMINI_TIMEOUT_MS = 25_000;
+const MAX_SCREENSHOT_BASE64_CHARS = 8 * 1024 * 1024;
+const VALID_PILLARS = new Set<PolicyQuote["pillar"]>([
+  "data_privacy",
+  "ai_training",
+  "dark_patterns",
+  "algorithmic_addiction",
+  "user_agency",
+]);
+const VALID_SEVERITIES = new Set<PolicyQuote["severity"]>(["low", "medium", "high"]);
+
+function isSafeHttpsUrl(raw: unknown): raw is string {
+  if (typeof raw !== "string") return false;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
 
 export interface GeminiDecisionResult {
   pillars: {
@@ -102,10 +124,15 @@ function getApiKey(explicit?: string): string {
 }
 
 export async function runGeminiDecisionAudit(
-  domain: string,
+  rawDomain: string,
   corpusMarkdown: string,
   opts: GeminiOptions = {}
 ): Promise<GeminiDecisionResult> {
+  const checked = validatePublicDomain(rawDomain);
+  if (!checked.ok || !checked.domain) {
+    throw new Error(`Invalid domain: ${checked.reason ?? "blocked"}`);
+  }
+  const domain = checked.domain;
   const apiKey = getApiKey(opts.apiKey);
   const fetchFn = opts.fetchImpl ?? fetch;
   const model = opts.decisionModel ?? process.env.GEMINI_DECISION_MODEL ?? "gemini-decision-1";
@@ -133,10 +160,17 @@ export async function runGeminiDecisionAudit(
     ],
   };
 
-  const res = await fetchFn(`${GEMINI_BASE}/decisions?key=${encodeURIComponent(apiKey)}`, {
+  // Send GEMINI_API_KEY via header (never `?key=` in the URL) so proxy/HTTP logs cannot leak it,
+  // and disable redirects + enforce a hard timeout to avoid credential forwarding or stalled calls.
+  const res = await fetchFn(`${GEMINI_BASE}/decisions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
     body: JSON.stringify(payload),
+    redirect: "error",
+    signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
   });
   if (!res.ok) {
     throw new Error(`Gemini Decisions API failed with HTTP ${res.status}`);
@@ -226,10 +260,15 @@ const CITATIONS_JSON_SCHEMA = {
 };
 
 export async function runGeminiPolicyCitations(
-  domain: string,
+  rawDomain: string,
   corpusMarkdown: string,
   opts: GeminiOptions & { screenshotBase64?: string } = {}
 ): Promise<GeminiCitationsResult> {
+  const checked = validatePublicDomain(rawDomain);
+  if (!checked.ok || !checked.domain) {
+    throw new Error(`Invalid domain: ${checked.reason ?? "blocked"}`);
+  }
+  const domain = checked.domain;
   const apiKey = getApiKey(opts.apiKey);
   const fetchFn = opts.fetchImpl ?? fetch;
   const model = opts.model ?? process.env.GEMINI_MODEL ?? "gemini-4-hydrogen";
@@ -245,9 +284,13 @@ export async function runGeminiPolicyCitations(
     },
   ];
   if (opts.screenshotBase64) {
+    const cleanedB64 = opts.screenshotBase64.replace(/\s+/g, "");
+    if (cleanedB64.length > MAX_SCREENSHOT_BASE64_CHARS || !/^[A-Za-z0-9+/=]+$/.test(cleanedB64)) {
+      throw new Error("Invalid screenshotBase64 payload.");
+    }
     inputParts.push({
       type: "image",
-      data: opts.screenshotBase64,
+      data: cleanedB64,
       mime_type: "image/png",
     });
   }
@@ -263,10 +306,15 @@ export async function runGeminiPolicyCitations(
     },
   };
 
-  const res = await fetchFn(`${GEMINI_BASE}/interactions?key=${encodeURIComponent(apiKey)}`, {
+  const res = await fetchFn(`${GEMINI_BASE}/interactions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
     body: JSON.stringify(payload),
+    redirect: "error",
+    signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
   });
   if (!res.ok) {
     throw new Error(`Gemini Interactions API failed with HTTP ${res.status}`);
@@ -281,9 +329,29 @@ export async function runGeminiPolicyCitations(
     (data.outputs ?? []).find((o) => typeof o.text === "string")?.text ??
     '{"quotes":[],"visualFindings":[]}';
 
-  const parsed = JSON.parse(rawText) as Partial<GeminiCitationsResult>;
-  return {
-    quotes: Array.isArray(parsed.quotes) ? parsed.quotes : [],
-    visualFindings: Array.isArray(parsed.visualFindings) ? parsed.visualFindings : [],
-  };
+  let parsed: Partial<GeminiCitationsResult> = {};
+  try {
+    const cleaned = rawText.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    parsed = JSON.parse(cleaned) as Partial<GeminiCitationsResult>;
+  } catch {
+    return { quotes: [], visualFindings: [] };
+  }
+
+  // Validate every model-emitted citation URL is `https://` so LLM output can never inject
+  // `javascript:` or `data:` links into downstream UI cards.
+  const quotes: PolicyQuote[] = Array.isArray(parsed.quotes)
+    ? parsed.quotes.filter(
+        (q): q is PolicyQuote =>
+          Boolean(q && typeof q === "object") &&
+          VALID_PILLARS.has(q.pillar) &&
+          typeof q.quote === "string" &&
+          q.quote.trim().length > 0 &&
+          isSafeHttpsUrl(q.sourceUrl) &&
+          VALID_SEVERITIES.has(q.severity)
+      )
+    : [];
+  const visualFindings = Array.isArray(parsed.visualFindings)
+    ? parsed.visualFindings.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+    : [];
+  return { quotes, visualFindings };
 }

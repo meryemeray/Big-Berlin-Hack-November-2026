@@ -1,8 +1,9 @@
 import { app, session } from 'electron';
 
 /**
- * Builds the check for "is this URL our own renderer": the Vite dev server in
- * development, the bundled index.html in production.
+ * Electron renderer containment: builds the check for "is this URL our own renderer"
+ * (Vite dev server in development, bundled index.html in production).
+ * Checking both protocol AND hostname on `file:` prevents UNC/remote-host path spoofing.
  */
 export function createAppUrlCheck(devServerUrl: string | undefined, rendererFileUrl: string) {
   const dev = devServerUrl ? new URL(devServerUrl) : null;
@@ -15,8 +16,37 @@ export function createAppUrlCheck(devServerUrl: string | undefined, rendererFile
       return false;
     }
     if (dev) return url.origin === dev.origin;
-    return url.protocol === 'file:' && url.pathname === file.pathname;
+    return (
+      url.protocol === 'file:' && url.hostname === file.hostname && url.pathname === file.pathname
+    );
   };
+}
+
+/**
+ * Enforces a strict Content-Security-Policy via HTTP response headers in addition to the
+ * build-time meta tag so `frame-ancestors 'none'` and navigation isolation are enforced by Chromium.
+ */
+export function enforceCspHeaders(devServerUrl: string | undefined): void {
+  const styleSrc = devServerUrl ? "'self' 'unsafe-inline'" : "'self'";
+  const connectSrc = devServerUrl ? "'self'" : "'none'";
+  const csp = [
+    "default-src 'none'",
+    "script-src 'self'",
+    `style-src ${styleSrc}`,
+    "img-src 'self'",
+    `connect-src ${connectSrc}`,
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        'Content-Security-Policy': [csp],
+      },
+    });
+  });
 }
 
 /** No new windows, no navigation away from the app, no <webview>. */

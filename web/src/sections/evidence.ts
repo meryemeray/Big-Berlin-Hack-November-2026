@@ -19,15 +19,15 @@ export function createHowItWorksSection(): HTMLElement {
     },
     {
       num: '02',
-      title: 'Scores offline with a 229 MB SLM',
+      title: 'Scores offline with a 219 MB SLM',
       desc: 'A Distil Labs post-trained LFM2.5-350M model runs strictly on 127.0.0.1 and outputs a compact 14-token Nutri-Score perception JSON. Turn Wi-Fi off completely—protection never pauses.',
-      foot: '0 bytes sent to cloud · 99.4% unconstrained JSON',
+      foot: '0 bytes sent to cloud · 99.4% v1 / 97.6% v2 JSON',
     },
     {
       num: '03',
-      title: 'Enforces your Digital Diet in <0.1 ms',
-      desc: 'Your desktop presets (Balanced, ED recovery, No politics, or custom per-category controls) blur posts behind frosted Shadow DOM glass or remove them entirely—while always preserving Show anyway.',
-      foot: 'Zero innerHTML · SPA-safe across React re-renders',
+      title: 'Enforces your Digital Diet + 2FA Lock',
+      desc: 'Your desktop presets, Nutri-Score A–E floor, People I Follow toggle, and Custom Topics re-apply in <0.1 ms—optionally protected by password + Vonage SMS 2FA and Logged-Out Privacy Mode so sensitive filters stay hidden.',
+      foot: 'Zero innerHTML · 2FA privacy lock · SPA-safe',
     },
   ];
 
@@ -164,29 +164,29 @@ export function createBenchmarksSection(): HTMLElement {
           'div',
           { class: 'card kpi-card', 'data-glass': true },
           h('div', { class: 'kpi-value tabular' }, '94.0%'),
-          h('div', { class: 'kpi-label' }, 'Macro-F1 Score'),
-          h('div', { class: 'kpi-sub' }, '+86.7 pts over untuned LFM2.5-350M'),
+          h('div', { class: 'kpi-label' }, 'Macro-F1 Score (v1)'),
+          h('div', { class: 'kpi-sub' }, '+86.7 pts over untuned Base LFM2-350M (v2: 90.0%)'),
         ),
         h(
           'div',
           { class: 'card kpi-card', 'data-glass': true },
           h('div', { class: 'kpi-value tabular' }, '100%'),
-          h('div', { class: 'kpi-label' }, 'Safety Recall'),
-          h('div', { class: 'kpi-sub' }, 'Zero missed severe harms across 168 posts'),
+          h('div', { class: 'kpi-label' }, 'Safety Recall (v1)'),
+          h('div', { class: 'kpi-sub' }, 'Zero missed severe harms on v1 (v2: 98.3%)'),
         ),
         h(
           'div',
           { class: 'card kpi-card', 'data-glass': true },
           h('div', { class: 'kpi-value tabular' }, '99.4%'),
           h('div', { class: 'kpi-label' }, 'Unconstrained JSON'),
-          h('div', { class: 'kpi-sub' }, '100% valid on golden set · 0% think leaks'),
+          h('div', { class: 'kpi-sub' }, '100% valid on golden set (v1 & v2) · 0% think leaks'),
         ),
         h(
           'div',
           { class: 'card kpi-card', 'data-glass': true },
-          h('div', { class: 'kpi-value tabular' }, '229 MB'),
-          h('div', { class: 'kpi-label' }, 'Q4_K_M Quantized GGUF'),
-          h('div', { class: 'kpi-sub' }, '38× faster media via RapidOCR (477 ms)'),
+          h('div', { class: 'kpi-value tabular' }, '219 MB'),
+          h('div', { class: 'kpi-label' }, 'Active v2 Q4_K_M GGUF'),
+          h('div', { class: 'kpi-sub' }, '38× faster media via 477 ms RapidOCR extraction'),
         ),
       ),
       h(
@@ -343,7 +343,7 @@ export function createMacroIndexSection(): HTMLElement {
         ),
         h(
           'div',
-          { style: 'display:flex;flex-direction:column;gap:14px' },
+          { class: 'macro-receipt-col' },
           h('h3', { class: 'panel-title' }, 'Verbatim Policy Receipt (Tavily + Gemini)'),
           h(
             'blockquote',
@@ -365,7 +365,7 @@ export function createMacroIndexSection(): HTMLElement {
           h(
             'div',
             {},
-            h('div', { class: 'panel-title', style: 'margin-bottom:8px' }, 'Top observed feed triggers (ClickHouse rollups)'),
+            h('div', { class: 'panel-title panel-title-spaced' }, 'Top observed feed triggers (ClickHouse rollups)'),
             h(
               'div',
               { class: 'hero-trust-strip' },
@@ -417,8 +417,8 @@ export function createTrustAndFooter(): HTMLElement {
   const guarantees = [
     {
       iconName: 'lock' as const,
-      title: '127.0.0.1 loopback only',
-      desc: 'Post text, captions, alt text, and your personal Digital Diet filters never leave your machine.',
+      title: '127.0.0.1 + 2FA Privacy Lock',
+      desc: 'Feeds and filters stay on-device. Optional password + Vonage SMS 2FA locks the desktop app so sensitive triggers (e.g. ED recovery) stay hidden on shared machines.',
     },
     {
       iconName: 'shield' as const,
@@ -488,13 +488,13 @@ export function createTrustAndFooter(): HTMLElement {
         { class: 'container footer-inner' },
         h(
           'div',
-          { style: 'display:flex;align-items:center;gap:10px' },
+          { class: 'footer-brand' },
           h('span', { class: 'logo-tile', 'aria-hidden': 'true' }, icon('shield')),
           h(
             'div',
             {},
-            h('strong', { style: 'color:var(--ng-text)' }, 'NutriLabel × NutriGuard'),
-            h('div', { style: 'font-size:12px' }, 'Built for Big Berlin Hack · Nov 28–29, 2026'),
+            h('strong', { class: 'footer-brand-title' }, 'NutriLabel × NutriGuard'),
+            h('div', { class: 'footer-brand-sub' }, 'Built for Big Berlin Hack · Nov 28–29, 2026'),
           ),
         ),
         h(

@@ -40,13 +40,26 @@ SCHEMA_PATH = REPO_ROOT / "clickhouse" / "schema.sql"
 MACRO_FIXTURES = REPO_ROOT / "shared" / "fixtures" / "sample_macro_labels.json"
 BENCHMARK_JSON = REPO_ROOT / "shared" / "artifacts" / "benchmark.json"
 
+# Static allowlisted INSERT and verification SQL statements — database selection is passed
+# via ClickHouse's `database` HTTP query parameter so zero SQL string interpolation occurs.
+INSERT_SQL_BY_TABLE: dict[str, str] = {
+    "platform_audit_snapshots": "INSERT INTO platform_audit_snapshots FORMAT JSONEachRow",
+    "ai_benchmark_traces": "INSERT INTO ai_benchmark_traces FORMAT JSONEachRow",
+    "feed_telemetry_raw": "INSERT INTO feed_telemetry_raw FORMAT JSONEachRow",
+}
+VERIFY_MV_SQL = (
+    "SELECT domain, sumMerge(total_events) AS events, "
+    "quantilesMerge(0.5, 0.95)(latency_quantiles) AS lat_q "
+    "FROM feed_telemetry_hourly_agg GROUP BY domain ORDER BY events DESC FORMAT JSON"
+)
+
 
 def split_sql_statements(schema_sql: str, database: str) -> list[str]:
     """Split DDL file cleanly into individual statements substituting target database safely."""
     if not DB_IDENT_RE.match(database):
         raise ValueError(f"Unsafe database identifier: {database!r}")
     lines = [line for line in schema_sql.splitlines() if not line.strip().startswith("--")]
-    cleaned = "\n".join(lines).replace("nutrilabel", database)
+    cleaned = re.sub(r"\bnutrilabel\b", database, "\n".join(lines))
     return [stmt.strip() for stmt in cleaned.split(";") if stmt.strip()]
 
 
@@ -135,19 +148,23 @@ def _insert_ndjson(
     client: httpx.Client,
     url: str,
     auth: tuple[str, str],
+    database: str,
     table: str,
     rows: list[dict[str, Any]],
     batch_size: int = 20000,
 ) -> int:
-    if not re.match(r"^[a-zA-Z0-9_]+\.[a-zA-Z0-9_]+$", table):
-        raise ValueError(f"Unsafe table name: {table}")
+    if not DB_IDENT_RE.match(database):
+        raise ValueError(f"Unsafe database identifier: {database!r}")
+    insert_sql = INSERT_SQL_BY_TABLE.get(table)
+    if insert_sql is None:
+        raise ValueError(f"Unsupported table name: {table!r}")
     inserted = 0
     for i in range(0, len(rows), batch_size):
         chunk = rows[i : i + batch_size]
         payload = "\n".join(json.dumps(r, separators=(",", ":")) for r in chunk) + "\n"
         resp = client.post(
             f"{url}/",
-            params={"query": f"INSERT INTO {table} FORMAT JSONEachRow"},
+            params={"database": database, "query": insert_sql},
             auth=auth,
             content=payload.encode("utf-8"),
         )
@@ -198,19 +215,19 @@ def main() -> int:
             resp.raise_for_status()
             print(f"  [DDL {idx}/{len(stmts)}] OK")
 
-        n_snap = _insert_ndjson(client, url, auth, f"{db}.platform_audit_snapshots", snapshots)
-        n_tr = _insert_ndjson(client, url, auth, f"{db}.ai_benchmark_traces", traces)
-        n_tel = _insert_ndjson(client, url, auth, f"{db}.feed_telemetry_raw", telemetry)
+        n_snap = _insert_ndjson(client, url, auth, db, "platform_audit_snapshots", snapshots)
+        n_tr = _insert_ndjson(client, url, auth, db, "ai_benchmark_traces", traces)
+        n_tel = _insert_ndjson(client, url, auth, db, "feed_telemetry_raw", telemetry)
         print(f"[ClickHouse] Inserted snapshots={n_snap}, benchmark_traces={n_tr}, telemetry_raw={n_tel}")
 
-        # Verify real-time AggregatingMergeTree Materialized View latency!
-        verify_sql = (
-            f"SELECT domain, sumMerge(total_events) AS events, "
-            f"quantilesMerge(0.5, 0.95)(latency_quantiles) AS lat_q "
-            f"FROM {db}.feed_telemetry_hourly_agg GROUP BY domain ORDER BY events DESC FORMAT JSON"
-        )
+        # Verify real-time AggregatingMergeTree Materialized View latency (zero SQL interpolation).
         t0 = time.perf_counter()
-        vresp = client.post(f"{url}/", auth=auth, content=verify_sql.encode("utf-8"))
+        vresp = client.post(
+            f"{url}/",
+            params={"database": db},
+            auth=auth,
+            content=VERIFY_MV_SQL.encode("utf-8"),
+        )
         vresp.raise_for_status()
         ms = round((time.perf_counter() - t0) * 1000.0, 1)
         data = (vresp.json() or {}).get("data") or []

@@ -53,11 +53,16 @@ export interface ReleaseCatalog {
   source: 'github-live' | 'fallback';
 }
 
+/**
+ * Allowlists every release download link returned by the GitHub Releases API strictly to
+ * official HTTPS GitHub release hosts for this repository (no credentials, no custom ports).
+ * Why: defends users against tampered or spoofed installer/model links in the download hub.
+ */
 export function isSafeGitHubUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw);
     if (parsed.protocol !== 'https:') return false;
-    if (parsed.username || parsed.password) return false;
+    if (parsed.username || parsed.password || parsed.port) return false;
     const host = parsed.hostname.toLowerCase();
     if (!ALLOWED_RELEASE_HOSTS.has(host)) return false;
     if (host === 'github.com' && !parsed.pathname.startsWith(`/${GITHUB_REPO}/`)) {
@@ -90,7 +95,7 @@ export function createFallbackCatalog(): ReleaseCatalog {
         {
           id: 'mac-dmg',
           label: 'NutriGuard for macOS',
-          subtitle: 'Universal disk image · macOS 13 Ventura or later',
+          subtitle: 'Disk image · macOS 13 Ventura or later (Apple Silicon / Intel)',
           format: '.dmg',
           url: GITHUB_RELEASES_URL,
           sizeLabel: 'Build via dist:mac',
@@ -171,7 +176,11 @@ export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): R
   const allAssets: Array<{ tag: string; asset: RawReleaseAsset }> = [];
   for (const rel of published) {
     for (const asset of rel.assets ?? []) {
-      if (isSafeGitHubUrl(asset.browser_download_url)) {
+      if (
+        typeof asset?.name === 'string' &&
+        typeof asset?.browser_download_url === 'string' &&
+        isSafeGitHubUrl(asset.browser_download_url)
+      ) {
         allAssets.push({ tag: rel.tag_name, asset });
       }
     }
@@ -179,6 +188,14 @@ export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): R
 
   const findAsset = (matcher: (name: string) => boolean) =>
     allAssets.find(({ asset }) => matcher(asset.name.toLowerCase()));
+
+  let appVersionResolved = false;
+  const setAppVersionOnce = (tag: string) => {
+    if (!appVersionResolved && tag) {
+      catalog.appVersion = tag;
+      appVersionResolved = true;
+    }
+  };
 
   const gguf =
     findAsset((n) => n.endsWith('.gguf') && n.includes('350m')) ??
@@ -191,7 +208,7 @@ export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): R
 
   const macDmg = findAsset((n) => n.endsWith('.dmg'));
   if (macDmg) {
-    catalog.appVersion = macDmg.tag;
+    setAppVersionOnce(macDmg.tag);
     catalog.desktop.macos[0] = {
       ...catalog.desktop.macos[0],
       url: macDmg.asset.browser_download_url,
@@ -212,7 +229,7 @@ export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): R
 
   const winExe = findAsset((n) => n.endsWith('.exe'));
   if (winExe) {
-    catalog.appVersion = winExe.tag;
+    setAppVersionOnce(winExe.tag);
     catalog.desktop.windows[0] = {
       ...catalog.desktop.windows[0],
       url: winExe.asset.browser_download_url,
@@ -223,7 +240,7 @@ export function resolveReleasesCatalog(releases: readonly RawGitHubRelease[]): R
 
   const linuxAppImage = findAsset((n) => n.endsWith('.appimage'));
   if (linuxAppImage) {
-    catalog.appVersion = linuxAppImage.tag;
+    setAppVersionOnce(linuxAppImage.tag);
     catalog.desktop.linux[0] = {
       ...catalog.desktop.linux[0],
       url: linuxAppImage.asset.browser_download_url,

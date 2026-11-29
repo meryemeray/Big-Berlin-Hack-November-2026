@@ -38,19 +38,36 @@ export class BridgeClient {
     return status;
   }
 
-  async selectModel(bridgeUrl: string, modelId: string): Promise<Result<ModelStatus>> {
+  async selectModel(
+    bridgeUrl: string,
+    modelId: string,
+    unlockToken: string | null = null,
+  ): Promise<Result<ModelStatus>> {
     const origin = parseBridgeUrl(bridgeUrl);
     if (!origin) return nonLoopback();
     if (this.kinds.get(origin) === 'slm') return singleModel();
-    const res = await this.request(origin, '/admin/model', json({ modelId }), STATUS_TIMEOUT_MS);
+    const res = await this.request(
+      origin,
+      '/admin/model',
+      json({ modelId }, unlockToken),
+      STATUS_TIMEOUT_MS,
+    );
     return res.ok ? this.status(origin) : res;
   }
 
-  async clearCache(bridgeUrl: string): Promise<Result<ModelStatus>> {
+  async clearCache(
+    bridgeUrl: string,
+    unlockToken: string | null = null,
+  ): Promise<Result<ModelStatus>> {
     const origin = parseBridgeUrl(bridgeUrl);
     if (!origin) return nonLoopback();
     if (this.kinds.get(origin) === 'slm') return singleModel();
-    const res = await this.request(origin, '/admin/cache/clear', json({}), STATUS_TIMEOUT_MS);
+    const res = await this.request(
+      origin,
+      '/admin/cache/clear',
+      json({}, unlockToken),
+      STATUS_TIMEOUT_MS,
+    );
     return res.ok ? this.status(origin) : res;
   }
 
@@ -119,6 +136,7 @@ export class BridgeClient {
     bridgeUrl: string,
     text: string,
     diet: UserDietProfile,
+    unlockToken: string | null = null,
   ): Promise<Result<TestVerdict>> {
     const origin = parseBridgeUrl(bridgeUrl);
     if (!origin) return nonLoopback();
@@ -139,14 +157,30 @@ export class BridgeClient {
         altText: [],
         policy: dietToSlmPolicy(diet),
       };
-      const res = await this.request(origin, '/classify', json(body), CLASSIFY_TIMEOUT_MS);
+      const res = await this.request(
+        origin,
+        '/classify',
+        json(body, unlockToken),
+        CLASSIFY_TIMEOUT_MS,
+      );
       if (!res.ok) return res;
       const verdict = parseSlmVerdict(res.data);
       return verdict ? { ok: true, data: verdict } : unexpected();
     }
 
-    const body = { post: { postId: 'nutriguard-desktop-test', platform: 'other', text }, diet };
-    const res = await this.request(origin, '/classify', json(body), CLASSIFY_TIMEOUT_MS);
+    // Omit strictModeLocked on the wire for consistency with pushDiet; bridge reads desktop-lock.json.
+    const wireDiet = { ...diet };
+    delete (wireDiet as { strictModeLocked?: boolean }).strictModeLocked;
+    const body = {
+      post: { postId: 'nutriguard-desktop-test', platform: 'other', author: '@desktop-test', text },
+      diet: wireDiet,
+    };
+    const res = await this.request(
+      origin,
+      '/classify',
+      json(body, unlockToken),
+      CLASSIFY_TIMEOUT_MS,
+    );
     if (!res.ok) return res;
     const verdict = isRecord(res.data) ? parseVerdict(res.data.verdict) : null;
     return verdict ? { ok: true, data: verdict } : unexpected();
@@ -193,10 +227,13 @@ export class BridgeClient {
   }
 }
 
-function json(body: unknown): RequestInit {
+function json(body: unknown, unlockToken: string | null = null): RequestInit {
   return {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(unlockToken ? { [UNLOCK_HEADER]: unlockToken } : {}),
+    },
     body: JSON.stringify(body),
   };
 }

@@ -1,11 +1,19 @@
 """Local Offline Inference Bridge for NutriGuard (127.0.0.1:8787).
 
+Why the model runs 100% locally on loopback:
+  Social feed captions, image alt-text, spoken Reel transcripts, and followed-account signals
+  are deeply private personal data. Sending them to a cloud LLM exposes a user's browsing habits
+  and mental-health triggers and fails completely offline. By running our distilled LFM2.5-350M
+  SLM strictly on `127.0.0.1`, zero feed bytes ever leave the user's machine.
+
 Security & Reliability Guardrails:
-  - Binds strictly to 127.0.0.1 (never 0.0.0.0)
-  - Strict CORS origin allowlist (no wildcard `*`) + LNA Private-Network header
+  - Binds strictly to 127.0.0.1 (never 0.0.0.0) and rejects non-loopback `Host` headers (DNS rebinding)
+  - Strict CORS origin allowlist (never `*`) + JSON Content-Type CSRF barrier + conditional LNA header
+  - Desktop 2FA lock (`ml/desktop_lock.py`) hides private filters/logs/presets while locked and
+    requires a CORS-excluded HMAC `X-NutriGuard-Unlock` header for admin/policy mutations
+  - Loopback-only Ollama / llama-server upstream checks with redirects disabled (zero off-device bounce)
   - Top-level `"think": false` and `"keep_alive": -1` for Ollama (prevents Qwen3 <think> bomb)
   - Perception-level LRU cache so user diet changes re-apply in <0.1ms with zero re-inference
-  - Live `/admin/model` hot-swap between heuristic, base SLM, and Distil Labs variants
 """
 
 from __future__ import annotations
@@ -26,7 +34,7 @@ import httpx
 import yaml
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 HERE = Path(__file__).resolve().parent
@@ -41,6 +49,7 @@ from heuristics import heuristic_dev_classifier, regex_baseline
 from media_augment import (
     augment_post_dict,
     clear_media_caches,
+    is_allowed_loopback_url,
     ocr_enabled_from_env,
     stt_enabled_from_env,
 )
@@ -257,6 +266,7 @@ def compute_post_hash(post_dict: dict[str, Any]) -> str:
     payload = "|".join(
         [
             str(post_dict.get("platform", "")),
+            str(post_dict.get("mediaType", "")),
             str(post_dict.get("author", "")),
             str(post_dict.get("text", "")),
             str(post_dict.get("altText", "")),
@@ -289,6 +299,14 @@ def parse_slm_output(raw_text: str) -> tuple[dict[str, Any] | None, bool, bool]:
     return parsed, True, think_leaked
 
 
+def _require_loopback_upstream(env_name: str, default_url: str) -> str:
+    """Guarantee private social posts can only be forwarded to a local loopback model daemon."""
+    base_url = os.environ.get(env_name, default_url).strip().rstrip("/")
+    if not is_allowed_loopback_url(base_url):
+        raise ValueError(f"Refusing non-loopback {env_name}: private posts must stay on 127.0.0.1.")
+    return base_url
+
+
 def infer_via_ollama(
     post_dict: dict[str, Any],
     profile: dict[str, Any],
@@ -297,7 +315,7 @@ def infer_via_ollama(
     timeout_s: float = 15.0,
 ) -> tuple[dict[str, Any], int, bool, bool, str]:
     """Call local Ollama `/api/chat` with top-level `think: false` and `keep_alive: -1`."""
-    base_url = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+    base_url = _require_loopback_upstream("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
     body: dict[str, Any] = {
         "model": profile["ollama_model"],
         "stream": False,
@@ -316,7 +334,8 @@ def infer_via_ollama(
     if use_schema_grammar:
         body["format"] = load_strict_grammar_schema()
 
-    with httpx.Client(timeout=timeout_s) as client:
+    # Disable redirects and env proxies so misconfigured HTTP_PROXY never leaks private feed text.
+    with httpx.Client(timeout=timeout_s, follow_redirects=False, trust_env=False) as client:
         resp = client.post(f"{base_url}/api/chat", json=body)
         resp.raise_for_status()
         data = resp.json()
@@ -346,7 +365,7 @@ def infer_via_llama_server(
     timeout_s: float = 15.0,
 ) -> tuple[dict[str, Any], int, bool, bool, str]:
     """Call local `llama-server` OpenAI-compatible endpoint."""
-    base_url = os.environ.get("LLAMA_SERVER_URL", "http://127.0.0.1:8080").rstrip("/")
+    base_url = _require_loopback_upstream("LLAMA_SERVER_URL", "http://127.0.0.1:8080")
     body: dict[str, Any] = {
         "model": profile.get("llama_model", "local"),
         "temperature": float(profile.get("temperature", 0.0)),
@@ -367,7 +386,7 @@ def infer_via_llama_server(
             },
         }
 
-    with httpx.Client(timeout=timeout_s) as client:
+    with httpx.Client(timeout=timeout_s, follow_redirects=False, trust_env=False) as client:
         resp = client.post(f"{base_url}/v1/chat/completions", json=body)
         resp.raise_for_status()
         data = resp.json()
@@ -393,9 +412,9 @@ INSTALLED_CACHE_TTL_S = 10.0
 
 def ollama_installed_models(timeout_s: float = 1.0) -> set[str]:
     """Model names Ollama has pulled on this machine (empty when Ollama isn't running)."""
-    base_url = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
     try:
-        with httpx.Client(timeout=timeout_s) as client:
+        base_url = _require_loopback_upstream("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+        with httpx.Client(timeout=timeout_s, follow_redirects=False, trust_env=False) as client:
             resp = client.get(f"{base_url}/api/tags")
             resp.raise_for_status()
             models = resp.json().get("models", [])
@@ -411,9 +430,9 @@ def ollama_installed_models(timeout_s: float = 1.0) -> set[str]:
 
 
 def llama_server_reachable(timeout_s: float = 1.0) -> bool:
-    base_url = os.environ.get("LLAMA_SERVER_URL", "http://127.0.0.1:8080").rstrip("/")
     try:
-        with httpx.Client(timeout=timeout_s) as client:
+        base_url = _require_loopback_upstream("LLAMA_SERVER_URL", "http://127.0.0.1:8080")
+        with httpx.Client(timeout=timeout_s, follow_redirects=False, trust_env=False) as client:
             return client.get(f"{base_url}/health").status_code == 200
     except Exception:
         return False
@@ -445,6 +464,8 @@ def usable_model_ids(registry: dict[str, Any]) -> list[str]:
 
 class BridgeState:
     def __init__(self, max_cache: int = 2048) -> None:
+        self._lock = threading.Lock()
+        self._flush_in_flight = False
         self.registry = load_registry()
         self._usable: tuple[float, list[str]] | None = None
         env_model = os.environ.get("NUTRIGUARD_MODEL", "").strip()
@@ -458,8 +479,27 @@ class BridgeState:
         self.live_log: deque[dict[str, Any]] = deque(maxlen=50)
 
     def bump_config_version(self) -> int:
-        self.config_version += 1
-        return self.config_version
+        # Monotonic counter polled by the browser extension so Desktop App filter/model edits
+        # automatically re-evaluate open Instagram/LinkedIn tabs without a page reload.
+        with self._lock:
+            self.config_version += 1
+            return self.config_version
+
+    def _trigger_background_flush(self) -> None:
+        # Single-flight guard prevents unbounded thread spawning if ClickHouse is slow/offline.
+        with self._lock:
+            if self._flush_in_flight:
+                return
+            self._flush_in_flight = True
+
+        def _run() -> None:
+            try:
+                self.analytics.flush()
+            finally:
+                with self._lock:
+                    self._flush_in_flight = False
+
+        threading.Thread(target=_run, daemon=True).start()
 
     def record_live_event(
         self,
@@ -472,30 +512,30 @@ class BridgeState:
     ) -> None:
         ocr_chars = len(str(media_trace.get("ocrText") or ""))
         stt_chars = len(str(media_trace.get("transcript") or media_trace.get("sttText") or ""))
-        self.live_log.append(
-            {
-                "ts": round(time.time(), 3),
-                "platform": post_dict.get("platform", "other"),
-                "mediaType": post_dict.get("mediaType", "text"),
-                "author": str(post_dict.get("author", ""))[:80],
-                "isSponsored": bool(post_dict.get("isSponsored")),
-                "isFollowing": bool(post_dict.get("isFollowing")),
-                "fastPath": bool(fast_path),
-                "textPreview": str(post_dict.get("text", ""))[:180],
-                "altPreview": str(post_dict.get("altText", ""))[:120],
-                "metaPreview": str(post_dict.get("metadataSummary", ""))[:120],
-                "ocrChars": ocr_chars,
-                "sttChars": stt_chars,
-                "grade": perception.get("grade"),
-                "flag": perception.get("flag"),
-                "sev": perception.get("sev"),
-                "sub": perception.get("sub"),
-                "action": verdict.get("action"),
-                "modelId": verdict.get("modelId"),
-                "inferenceMs": verdict.get("inferenceMs"),
-                "cacheHit": verdict.get("cacheHit"),
-            }
-        )
+        entry = {
+            "ts": round(time.time(), 3),
+            "platform": post_dict.get("platform", "other"),
+            "mediaType": post_dict.get("mediaType", "text"),
+            "author": str(post_dict.get("author", ""))[:80],
+            "isSponsored": bool(post_dict.get("isSponsored")),
+            "isFollowing": bool(post_dict.get("isFollowing")),
+            "fastPath": bool(fast_path),
+            "textPreview": str(post_dict.get("text", ""))[:180],
+            "altPreview": str(post_dict.get("altText", ""))[:120],
+            "metaPreview": str(post_dict.get("metadataSummary", ""))[:120],
+            "ocrChars": ocr_chars,
+            "sttChars": stt_chars,
+            "grade": perception.get("grade"),
+            "flag": perception.get("flag"),
+            "sev": perception.get("sev"),
+            "sub": perception.get("sub"),
+            "action": verdict.get("action"),
+            "modelId": verdict.get("modelId"),
+            "inferenceMs": verdict.get("inferenceMs"),
+            "cacheHit": verdict.get("cacheHit"),
+        }
+        with self._lock:
+            self.live_log.append(entry)
         self.analytics.record_classification(
             platform=str(post_dict.get("platform", "other")),
             grade=str(verdict.get("grade") or perception.get("grade") or "B"),
@@ -513,14 +553,23 @@ class BridgeState:
             and self.analytics.configured
             and self.analytics.status()["queuedEvents"] >= 10
         ):
-            threading.Thread(target=self.analytics.flush, daemon=True).start()
+            self._trigger_background_flush()
+
+    def invalidate_usable_cache(self) -> None:
+        with self._lock:
+            self._usable = None
 
     def usable_models(self) -> list[str]:
         """Cached briefly: clients poll /health every few seconds."""
         now = time.monotonic()
-        if self._usable is None or now - self._usable[0] > INSTALLED_CACHE_TTL_S:
-            self._usable = (now, usable_model_ids(self.registry))
-        return self._usable[1]
+        with self._lock:
+            cached = self._usable
+        if cached is None or now - cached[0] > INSTALLED_CACHE_TTL_S:
+            fresh = usable_model_ids(self.registry)
+            with self._lock:
+                self._usable = (now, fresh)
+            return list(fresh)
+        return list(cached[1])
 
     def get_profile(self, model_id: str) -> dict[str, Any]:
         models = self.registry["models"]
@@ -529,24 +578,34 @@ class BridgeState:
         return models[model_id]
 
     def cache_get(self, key: str) -> tuple[dict[str, Any], int] | None:
-        if key not in self.cache:
-            return None
-        self.cache.move_to_end(key)
-        return self.cache[key]
+        with self._lock:
+            if key not in self.cache:
+                return None
+            self.cache.move_to_end(key)
+            return self.cache[key]
 
     def cache_set(self, key: str, value: tuple[dict[str, Any], int]) -> None:
-        self.cache[key] = value
-        self.cache.move_to_end(key)
-        while len(self.cache) > self.max_cache:
-            self.cache.popitem(last=False)
+        with self._lock:
+            self.cache[key] = value
+            self.cache.move_to_end(key)
+            while len(self.cache) > self.max_cache:
+                self.cache.popitem(last=False)
+
+    def cache_clear(self) -> None:
+        with self._lock:
+            self.cache.clear()
 
 
 state = BridgeState()
 
 app = FastAPI(title="NutriGuard Local Offline Inference Bridge", version="1.0.0")
 
+_LOOPBACK_HOST_HEADER_RE = re.compile(r"^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?\Z")
+
 # Aikido-safe explicit origin allowlist (never wildcard `*`). Chrome extension ids are 32 letters
 # a-p; Firefox gives each installed extension a random UUID origin.
+# IMPORTANT: `X-NutriGuard-Unlock` is intentionally OMITTED from `allow_headers` so browsers block
+# any web page or extension from invoking desktop-signed admin/filter endpoints over CORS.
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=(
@@ -560,11 +619,33 @@ app.add_middleware(
 )
 
 
+def _is_loopback_host_header(request: Request) -> bool:
+    """Reject DNS-rebinding requests whose `Host` header is not a loopback address."""
+    host = (request.headers.get("host") or "").strip().lower()
+    if _LOOPBACK_HOST_HEADER_RE.match(host):
+        return True
+    # Permit Starlette's in-process ASGI TestClient (`testserver`), never reachable over TCP.
+    return host == "testserver" and request.client is not None and request.client.host == "testclient"
+
+
 @app.middleware("http")
-async def add_private_network_header(request: Request, call_next: Any) -> Any:
+async def security_guard_middleware(request: Request, call_next: Any) -> Any:
+    if not _is_loopback_host_header(request):
+        return JSONResponse(status_code=403, content={"detail": "Forbidden Host header."})
+    # Requiring application/json on POST/PUT forces a CORS preflight, stopping CORS-simple CSRF
+    # from arbitrary websites attempting form/text-plain POSTs against 127.0.0.1:8787.
+    if request.method in ("POST", "PUT"):
+        content_type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if content_type != "application/json":
+            return JSONResponse(
+                status_code=415,
+                content={"detail": "Content-Type must be application/json."},
+            )
     response = await call_next(request)
-    response.headers["Access-Control-Allow-Private-Network"] = "true"
+    if request.headers.get("access-control-request-private-network") == "true":
+        response.headers["Access-Control-Allow-Private-Network"] = "true"
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "no-store"
     return response
 
 
@@ -579,12 +660,14 @@ def demo_feed() -> FileResponse:
 @app.get("/health")
 def health() -> dict[str, Any]:
     profile = state.get_profile(state.active_model)
+    lock_info = _lock_status()
     return {
         "status": "ok",
         "activeModel": state.active_model,
         "configuredModel": state.active_model,
         "configVersion": state.config_version,
-        "activePreset": state.diet_store.get().get("preset", "balanced"),
+        # Hide preset name (e.g. "ed_recovery") while the desktop 2FA privacy lock is engaged.
+        "activePreset": None if lock_info["locked"] else state.diet_store.get().get("preset", "balanced"),
         "backend": profile["backend"],
         # Only models that can run on this machine; the full plan is in registeredModels.
         "availableModels": state.usable_models(),
@@ -596,7 +679,7 @@ def health() -> dict[str, Any]:
         "telemetryOptIn": state.analytics.opt_in,
         "offline": True,
         # The desktop app's lock and strict mode: the extension popup locks its looser switches.
-        **_lock_status(),
+        **lock_info,
     }
 
 
@@ -614,8 +697,10 @@ def _refuse_if(reason: str | None) -> None:
 
 
 @app.get("/analytics/stats")
-def analytics_stats() -> dict[str, Any]:
+def analytics_stats(unlock_token: UnlockToken = None) -> dict[str, Any]:
     """Local zero-PII session Digital Nutrition stats & ClickHouse opt-in sink status."""
+    # Guarded while locked so session flag/action counts cannot reveal active personal filters.
+    _refuse_if(private_read_refusal(unlock_token))
     return state.analytics.status()
 
 
@@ -635,12 +720,18 @@ def analytics_benchmarks() -> dict[str, Any]:
 
 
 @app.post("/admin/telemetry/opt-in")
-def set_telemetry_opt_in(req: TelemetryOptInModel) -> dict[str, Any]:
+def set_telemetry_opt_in(
+    req: TelemetryOptInModel,
+    unlock_token: UnlockToken = None,
+) -> dict[str, Any]:
+    # Prevent unauthorized toggling of external telemetry while locked or in strict mode.
+    _refuse_if(diet_change_refusal(unlock_token))
     return state.analytics.set_opt_in(req.enabled)
 
 
 @app.post("/admin/telemetry/flush")
-def flush_telemetry() -> dict[str, Any]:
+def flush_telemetry(unlock_token: UnlockToken = None) -> dict[str, Any]:
+    _refuse_if(diet_change_refusal(unlock_token))
     return state.analytics.flush()
 
 
@@ -648,11 +739,13 @@ def flush_telemetry() -> dict[str, Any]:
 def live_log(unlock_token: UnlockToken = None) -> dict[str, Any]:
     """In-memory ring buffer of the last 50 local classifications (never written to disk)."""
     _refuse_if(private_read_refusal(unlock_token))  # hidden while the desktop app is locked
+    with state._lock:
+        entries = list(state.live_log)
     return {
-        "count": len(state.live_log),
+        "count": len(entries),
         "activeModel": state.active_model,
         "configVersion": state.config_version,
-        "entries": list(state.live_log),
+        "entries": entries,
     }
 
 
@@ -662,17 +755,26 @@ def presets() -> dict[str, Any]:
 
 
 @app.post("/admin/model")
-def switch_model(req: ModelSwitchModel) -> dict[str, Any]:
+def switch_model(
+    req: ModelSwitchModel,
+    unlock_token: UnlockToken = None,
+) -> dict[str, Any]:
+    # Locked or strict mode: prevent downgrading the local model (e.g. to heuristic-dev) without
+    # a signed desktop-app token. BridgeKeeper signs its sync requests so restarts stay consistent.
+    _refuse_if(diet_change_refusal(unlock_token))
     _ = state.get_profile(req.modelId)
     state.active_model = req.modelId
-    state.cache.clear()
+    state.cache_clear()
+    # Clear the 10 s Ollama availability cache so a newly downloaded model appears immediately.
+    state.invalidate_usable_cache()
     version = state.bump_config_version()
     return {"activeModel": state.active_model, "cacheCleared": True, "configVersion": version}
 
 
 @app.post("/admin/cache/clear")
-def clear_cache() -> dict[str, Any]:
-    state.cache.clear()
+def clear_cache(unlock_token: UnlockToken = None) -> dict[str, Any]:
+    _refuse_if(diet_change_refusal(unlock_token))
+    state.cache_clear()
     clear_media_caches()
     version = state.bump_config_version()
     return {"cacheCleared": True, "cacheSize": 0, "configVersion": version}
@@ -723,12 +825,20 @@ def _format_classify_response(verdict: dict[str, Any], perception: dict[str, Any
 
 
 @app.post("/classify")
-def classify(req: ClassifyRequestModel) -> dict[str, Any]:
+def classify(
+    req: ClassifyRequestModel,
+    unlock_token: UnlockToken = None,
+) -> dict[str, Any]:
     t0 = time.perf_counter()
-    model_id = req.modelOverride or state.active_model
+    # When locked or in strict mode, ignore untrusted per-request diet/model overrides so no local
+    # page or extension can pass a permissive diet or downgrade to heuristic-dev per request.
+    allow_overrides = diet_change_refusal(unlock_token) is None
+    model_id = (req.modelOverride if allow_overrides else None) or state.active_model
     profile = state.get_profile(model_id)
     post_dict = req.resolve_post()
-    effective_diet = req.diet if req.diet is not None else state.diet_store.get()
+    effective_diet = (
+        req.diet if (allow_overrides and req.diet is not None) else state.diet_store.get()
+    )
     resolved_diet = resolve_diet(effective_diet)
     image_url = req.post.imageUrl if req.post is not None else req.imageUrl
     audio_url = req.post.audioUrl if req.post is not None else req.audioUrl
@@ -774,6 +884,8 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
         enable_ocr=ocr_enabled_from_env(),
         enable_stt=stt_enabled_from_env(),
     )
+    # Perception-level cache key intentionally excludes `diet`: the SLM outputs only user-invariant
+    # perception (`grade/flag/sev/sub`), so switching presets re-evaluates in <0.1ms with 0 inference.
     cache_key = f"{model_id}:{compute_post_hash(post_dict)}"
 
     cached = state.cache_get(cache_key)
@@ -796,6 +908,8 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
     backend = profile["backend"]
     used_fallback = False
     sparse_fast_path = False
+    # Sparse-post hallucination guard: captionless video/image Reels with no OCR, speech, or ad CTA
+    # short-circuit cleanly to benign Grade A instead of tempting a 350M model to guess.
     if is_sparse_empty_post(post_dict):
         perception = {"grade": "A", "flag": "benign", "sev": 0, "sub": "none"}
         confidence = 95
@@ -806,7 +920,9 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
         perception, confidence = regex_baseline(post_dict)
     elif backend == "ollama":
         try:
-            perception, confidence, _, _, _ = infer_via_ollama(post_dict, profile)
+            perception, confidence, valid, _, _ = infer_via_ollama(post_dict, profile)
+            if valid is False:
+                used_fallback = True
         except Exception as exc:
             # Fail-safe local fallback if Ollama daemon is restarting — never poison SLM cache!
             perception, confidence = heuristic_dev_classifier(post_dict)
@@ -815,7 +931,9 @@ def classify(req: ClassifyRequestModel) -> dict[str, Any]:
             _ = exc
     elif backend == "llama_server":
         try:
-            perception, confidence, _, _, _ = infer_via_llama_server(post_dict, profile)
+            perception, confidence, valid, _, _ = infer_via_llama_server(post_dict, profile)
+            if valid is False:
+                used_fallback = True
         except Exception:
             perception, confidence = heuristic_dev_classifier(post_dict)
             model_id = f"{model_id}:fallback"

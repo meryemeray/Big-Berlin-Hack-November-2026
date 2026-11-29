@@ -17,6 +17,22 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/**'],
+    rules: {
+      // Guardrail: enforce zero-innerHTML DOM construction across shipped extension code so
+      // untrusted social-media captions or model reasons can never inject HTML/scripts.
+      'no-restricted-properties': [
+        'error',
+        { property: 'innerHTML', message: 'Use textContent or overlay/h.ts instead of innerHTML.' },
+        { property: 'outerHTML', message: 'Use DOM APIs instead of outerHTML.' },
+        {
+          property: 'insertAdjacentHTML',
+          message: 'Use textContent or overlay/h.ts instead of insertAdjacentHTML.',
+        },
+      ],
+    },
+  },
+  {
     files: ['scripts/**'],
     languageOptions: { globals: globals.node },
   },

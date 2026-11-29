@@ -6,6 +6,13 @@ import {
   normalizeBackupCode,
 } from '../core/lock.ts';
 
+/**
+ * Cryptographic primitives for NutriGuard's 2FA Privacy Lock.
+ * Why: filter rules reveal sensitive personal topics (e.g., ED recovery, mental health), so
+ * credentials are hashed with OWASP-grade scrypt (NFKC-normalized to avoid Unicode surprises),
+ * verified strictly with `timingSafeEqual`, and backup codes share one salt while scanning
+ * every slot in constant time to prevent timing side-channels without 8× CPU cost.
+ */
 /** scrypt cost. N = 2^15, r = 8 is OWASP's minimum and takes ~50–100 ms on a laptop. */
 export interface ScryptParams {
   N: number;

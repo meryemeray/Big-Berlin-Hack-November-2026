@@ -16,7 +16,12 @@ import { BridgeKeeper } from './bridge-keeper.ts';
 import { registerIpc } from './ipc.ts';
 import { BridgeLockWriter, LockFileStore } from './lock-store.ts';
 import { ModelDownloader } from './model-downloader.ts';
-import { createAppUrlCheck, denyAllPermissions, lockDownWebContents } from './security.ts';
+import {
+  createAppUrlCheck,
+  denyAllPermissions,
+  enforceCspHeaders,
+  lockDownWebContents,
+} from './security.ts';
 import { SettingsStore } from './settings-store.ts';
 import { createVonageVerifier, loadVonageKeys, redirectVonageTo } from './verifier.ts';
 
@@ -63,15 +68,22 @@ function createAppLock(store: SettingsStore): AppLock {
         join(homedir(), '.nutriguard', 'desktop-lock.json'),
     ),
     ...(idleOverride > 0 && { idleLockMs: idleOverride }),
-    onChange: (status) => mainWindow?.webContents.send(IPC.lockChanged, status),
+    onChange: (status) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(IPC.lockChanged, status);
+      }
+    },
   });
 }
 
+// Enforce OS-level Chromium sandboxing globally before creating any BrowserWindow.
 app.enableSandbox();
 lockDownWebContents(isAppUrl);
 
 let mainWindow: BrowserWindow | null = null;
 let appLock: AppLock | null = null;
+let bridgeKeeper: BridgeKeeper | null = null;
+let quitting = false;
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -153,34 +165,55 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow.focus();
   });
 
-  void app.whenReady().then(async () => {
-    app.setAppUserModelId('dev.nutriguard.desktop');
-    denyAllPermissions();
-    buildMenu();
-    const store = new SettingsStore(join(app.getPath('userData'), 'settings.json'));
-    const lock = createAppLock(store);
-    await lock.init();
-    appLock = lock;
-    powerMonitor.on('lock-screen', () => lock.lock());
-    powerMonitor.on('suspend', () => lock.lock());
-    const bridge = new BridgeClient();
-    // Filters stay applied while locked: the extension filters through the bridge, and
-    // this keeps the bridge's filters and model in step with the saved settings.
-    const keeper = new BridgeKeeper(store, bridge, () => lock.bridgeToken());
-    keeper.start();
-    registerIpc({
-      store,
-      bridge,
-      downloader: new ModelDownloader({ modelsDir: join(app.getPath('userData'), 'models') }),
-      lock,
-      keeper,
-      isAppUrl,
-    });
-    mainWindow = createWindow();
+  void app
+    .whenReady()
+    .then(async () => {
+      app.setAppUserModelId('dev.nutriguard.desktop');
+      denyAllPermissions();
+      enforceCspHeaders(devServerUrl);
+      buildMenu();
+      const store = new SettingsStore(join(app.getPath('userData'), 'settings.json'));
+      const lock = createAppLock(store);
+      await lock.init();
+      appLock = lock;
+      powerMonitor.on('lock-screen', () => lock.lock());
+      powerMonitor.on('suspend', () => lock.lock());
+      const bridge = new BridgeClient();
+      // Filters stay applied while locked: the extension filters through the bridge, and
+      // this keeps the bridge's filters and model in step with the saved settings.
+      const keeper = new BridgeKeeper(store, bridge, () => lock.bridgeToken());
+      bridgeKeeper = keeper;
+      keeper.start();
+      registerIpc({
+        store,
+        bridge,
+        downloader: new ModelDownloader({ modelsDir: join(app.getPath('userData'), 'models') }),
+        lock,
+        keeper,
+        isAppUrl,
+      });
+      mainWindow = createWindow();
 
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();
+      app.on('activate', () => {
+        if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow();
+      });
+    })
+    .catch((err) => {
+      console.error('[NutriGuard] startup failed:', err);
+      app.exit(1);
     });
+
+  // Flush `unlockedUntil: 0` to desktop-lock.json on quit so the bridge locks immediately
+  // rather than waiting out the 90 s lease window.
+  app.on('before-quit', (event) => {
+    bridgeKeeper?.stop();
+    if (quitting || !appLock?.configured) {
+      appLock?.dispose();
+      return;
+    }
+    event.preventDefault();
+    quitting = true;
+    void appLock.lockAndFlush().finally(() => app.quit());
   });
 
   app.on('window-all-closed', () => {

@@ -33,9 +33,19 @@ REPO_ROOT = HERE.parents[2]
 MACRO_FIXTURES_PATH = REPO_ROOT / "shared" / "fixtures" / "sample_macro_labels.json"
 BENCHMARK_ARTIFACT_PATH = REPO_ROOT / "shared" / "artifacts" / "benchmark.json"
 
-DB_IDENT_RE = re.compile(r"^[a-zA-Z0-9_]{1,64}$")
-MODEL_VERSION_RE = re.compile(r"^[a-zA-Z0-9._:-]{1,64}$")
-DOMAIN_RE = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+DB_IDENT_RE = re.compile(r"^[a-zA-Z0-9_]{1,64}\Z")
+MODEL_VERSION_RE = re.compile(r"^[a-zA-Z0-9._:-]{1,64}\Z")
+DOMAIN_RE = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\Z")
+_IPV4_RE = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}\Z")
+_BLOCKED_CLOUD_HOSTS = frozenset(
+    {
+        "localhost.localdomain",
+        "ip6-localhost",
+        "metadata.google.internal",
+        "metadata.goog",
+        "instance-data",
+    }
+)
 
 VALID_GRADES = frozenset({"A", "B", "C", "D", "E"})
 VALID_FLAGS = frozenset(
@@ -50,13 +60,17 @@ VALID_FLAGS = frozenset(
     }
 )
 VALID_ACTIONS = frozenset({"allow", "warn", "blur", "skip"})
+# Fail-closed 7-field privacy allowlist: rejecting unknown keys (instead of silently stripping)
+# guarantees no accidental raw post text, author handle, URL, or user ID can ever leave the device.
 ALLOWED_TELEMETRY_KEYS = frozenset(
     {"domain", "grade", "flag", "action", "latency_ms", "model_version", "event_count"}
 )
 
 PLATFORM_TO_DOMAIN: dict[str, str] = {
     "instagram": "instagram.com",
+    "demo_instagram": "instagram.com",
     "linkedin": "linkedin.com",
+    "demo_linkedin": "linkedin.com",
     "x": "x.com",
     "twitter": "x.com",
     "tiktok": "tiktok.com",
@@ -64,23 +78,42 @@ PLATFORM_TO_DOMAIN: dict[str, str] = {
     "youtube": "youtube.com",
 }
 
-OBSERVED_ROLLUP_SQL_TEMPLATE = """
+# Static SQL constants — the target database is passed separately via ClickHouse's HTTP
+# `database` query parameter so there is zero string interpolation anywhere in SQL queries.
+INSERT_TELEMETRY_SQL = "INSERT INTO feed_telemetry_raw FORMAT JSONEachRow"
+
+OBSERVED_ROLLUP_ALL_SQL = """
 SELECT
     domain,
     grade,
     flag,
     sumMerge(total_events) AS events,
     quantilesMerge(0.5, 0.95)(latency_quantiles) AS lat_q
-FROM {db}.feed_telemetry_hourly_agg
+FROM feed_telemetry_hourly_agg
 WHERE hour_bucket >= now() - INTERVAL 30 DAY
-{domain_filter}
 GROUP BY domain, grade, flag
 ORDER BY events DESC
 LIMIT 500
 FORMAT JSON
 """.strip()
 
-BENCHMARK_SUMMARY_SQL_TEMPLATE = """
+OBSERVED_ROLLUP_DOMAIN_SQL = """
+SELECT
+    domain,
+    grade,
+    flag,
+    sumMerge(total_events) AS events,
+    quantilesMerge(0.5, 0.95)(latency_quantiles) AS lat_q
+FROM feed_telemetry_hourly_agg
+WHERE hour_bucket >= now() - INTERVAL 30 DAY
+  AND domain = {domain:String}
+GROUP BY domain, grade, flag
+ORDER BY events DESC
+LIMIT 500
+FORMAT JSON
+""".strip()
+
+BENCHMARK_SUMMARY_SQL = """
 SELECT
     model_id,
     model_tier,
@@ -91,7 +124,7 @@ SELECT
     round(avg(think_leaked), 4) AS think_leak,
     round(quantile(0.5)(latency_ms), 2) AS p50_ms,
     round(quantile(0.95)(latency_ms), 2) AS p95_ms
-FROM {db}.ai_benchmark_traces
+FROM ai_benchmark_traces
 GROUP BY model_id, model_tier, dataset_split
 ORDER BY model_tier, model_id, dataset_split
 FORMAT JSON
@@ -139,6 +172,15 @@ def is_safe_clickhouse_url(raw_url: str) -> bool:
     if host in ("127.0.0.1", "localhost"):
         return parsed.scheme in ("http", "https")
     if parsed.scheme != "https":
+        return False
+    # Block internal/metadata suffixes and IP literals to prevent SSRF via CLICKHOUSE_URL.
+    if (
+        host in _BLOCKED_CLOUD_HOSTS
+        or host.endswith(".internal")
+        or host.endswith(".local")
+        or host.endswith(".localhost")
+        or _IPV4_RE.match(host)
+    ):
         return False
     return bool(DOMAIN_RE.match(host))
 
@@ -370,7 +412,8 @@ class ClickHouseAnalyticsManager:
 
         body = "\n".join(json.dumps(row, separators=(",", ":")) for row in batch) + "\n"
         params = {
-            "query": f"INSERT INTO {self.database}.feed_telemetry_raw FORMAT JSONEachRow",
+            "database": self.database,
+            "query": INSERT_TELEMETRY_SQL,
             "async_insert": "1",
             "wait_for_async_insert": "1",
         }
@@ -392,12 +435,18 @@ class ClickHouseAnalyticsManager:
                     )
             resp.raise_for_status()
         except Exception as exc:
-            # Re-queue failed batch cleanly so offline periods never lose opt-in aggregates
+            # Re-queue failed batch cleanly so offline periods never lose opt-in aggregates;
+            # expose only a sanitized status/type label (never full URLs or auth context).
+            safe_err = (
+                f"HTTP {exc.response.status_code}"
+                if isinstance(exc, httpx.HTTPStatusError)
+                else type(exc).__name__
+            )
             with self._lock:
                 for row in reversed(batch):
                     self._queue.appendleft(row)
-                self._last_flush_error = str(exc)[:200]
-            return {"flushed": 0, "queued": len(self._queue), "status": "error", "error": str(exc)[:200]}
+                self._last_flush_error = safe_err
+            return {"flushed": 0, "queued": len(self._queue), "status": "error", "error": safe_err}
 
         with self._lock:
             self._flushed_events += len(batch)
@@ -444,11 +493,10 @@ class ClickHouseAnalyticsManager:
         if domain and not norm_domain:
             raise ValueError("Invalid domain filter.")
 
-        domain_filter = "AND domain = {domain:String}" if norm_domain else ""
-        sql = OBSERVED_ROLLUP_SQL_TEMPLATE.format(db=self.database, domain_filter=domain_filter)
+        sql = OBSERVED_ROLLUP_DOMAIN_SQL if norm_domain else OBSERVED_ROLLUP_ALL_SQL
 
         if self.configured:
-            params: dict[str, str] = {}
+            params: dict[str, str] = {"database": self.database}
             if norm_domain:
                 params["param_domain"] = norm_domain
             t0 = time.perf_counter()
@@ -475,7 +523,12 @@ class ClickHouseAnalyticsManager:
                 query_ms = round((time.perf_counter() - t0) * 1000.0, 2)
                 return self._aggregate_clickhouse_rows(payload.get("data") or [], sql=sql, query_ms=query_ms)
             except Exception as exc:
-                return self._offline_platform_fallback(norm_domain=norm_domain, sql=sql, error=str(exc)[:180])
+                safe_err = (
+                    f"HTTP {exc.response.status_code}"
+                    if isinstance(exc, httpx.HTTPStatusError)
+                    else type(exc).__name__
+                )
+                return self._offline_platform_fallback(norm_domain=norm_domain, sql=sql, error=safe_err)
 
         return self._offline_platform_fallback(norm_domain=norm_domain, sql=sql, error=None)
 
@@ -617,13 +670,15 @@ class ClickHouseAnalyticsManager:
 
     def query_benchmark_leaderboard(self, *, client: httpx.Client | None = None) -> dict[str, Any]:
         """Query ClickHouse `ai_benchmark_traces` (or fallback to `shared/artifacts/benchmark.json`)."""
-        sql = BENCHMARK_SUMMARY_SQL_TEMPLATE.format(db=self.database)
+        sql = BENCHMARK_SUMMARY_SQL
         if self.configured:
+            params = {"database": self.database}
             t0 = time.perf_counter()
             try:
                 if client is not None:
                     resp = client.post(
                         f"{self.url}/",
+                        params=params,
                         auth=(self.user, self.password),
                         content=sql.encode("utf-8"),
                         headers={"Content-Type": "text/plain; charset=utf-8"},
@@ -632,6 +687,7 @@ class ClickHouseAnalyticsManager:
                     with httpx.Client(timeout=4.0, follow_redirects=False) as own_client:
                         resp = own_client.post(
                             f"{self.url}/",
+                            params=params,
                             auth=(self.user, self.password),
                             content=sql.encode("utf-8"),
                             headers={"Content-Type": "text/plain; charset=utf-8"},

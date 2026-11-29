@@ -46,8 +46,23 @@ export function isGuardRequest(value: unknown): value is GuardRequest {
   return (value as { type?: unknown }).type === 'guard:status';
 }
 
+function isPostSignal(value: unknown): value is PostSignal {
+  if (typeof value !== 'object' || value === null) return false;
+  const s = value as Partial<PostSignal>;
+  return (
+    (s.platform === 'instagram' || s.platform === 'linkedin') &&
+    (s.kind === 'post' || s.kind === 'reel') &&
+    (s.author === null || typeof s.author === 'string') &&
+    typeof s.caption === 'string' &&
+    Array.isArray(s.altText) &&
+    s.altText.every((entry) => typeof entry === 'string')
+  );
+}
+
 export function isBackgroundRequest(value: unknown): value is BackgroundRequest {
   if (typeof value !== 'object' || value === null) return false;
-  const type = (value as { type?: unknown }).type;
-  return type === 'slm:health' || type === 'slm:classify';
+  const req = value as { type?: unknown; signal?: unknown };
+  if (req.type === 'slm:health') return true;
+  if (req.type === 'slm:classify') return isPostSignal(req.signal);
+  return false;
 }

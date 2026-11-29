@@ -72,6 +72,21 @@ describe('parseSlmVerdict', () => {
     expect(parseSlmVerdict({ action: 'delete', flags: [] })).toBeNull();
   });
 
+  it('ignores prototype keys in flags and supports 0-3 severity fallback', () => {
+    const parsed = parseSlmVerdict({
+      action: 'blur',
+      severity: 3,
+      flags: ['constructor', 'toString', 'scam_fomo'],
+      reason: 'High severity scam',
+    });
+    expect(parsed).toEqual({
+      action: 'blur',
+      flags: ['scam_fomo'],
+      reason: 'High severity scam',
+      healthScore: 10,
+    });
+  });
+
   it('extracts optional Nutri-Score grade A-E and ignores invalid grades', () => {
     const withTopGrade = parseSlmVerdict({
       action: 'blur',

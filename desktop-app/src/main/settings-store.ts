@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import {
   type AppSettings,
@@ -70,9 +71,16 @@ export class SettingsStore {
   }
 
   private async write(settings: AppSettings): Promise<void> {
-    await mkdir(dirname(this.filePath), { recursive: true });
-    const temp = `${this.filePath}.tmp`;
-    await writeFile(temp, `${JSON.stringify(settings, null, 2)}\n`, { mode: 0o600 });
-    await rename(temp, this.filePath);
+    // Owner-only permissions (0700 dir / 0600 file) because saved filters can reveal sensitive
+    // personal triggers (e.g. ED recovery or custom blocked words).
+    await mkdir(dirname(this.filePath), { recursive: true, mode: 0o700 });
+    const temp = `${this.filePath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+    try {
+      await writeFile(temp, `${JSON.stringify(settings, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+      await rename(temp, this.filePath);
+    } catch (error) {
+      await rm(temp, { force: true }).catch(() => undefined);
+      throw error;
+    }
   }
 }

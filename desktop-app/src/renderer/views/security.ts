@@ -64,11 +64,16 @@ export function createSecurityView(
   });
 
   async function setStrict(on: boolean): Promise<void> {
-    if (!on && lock.current.strictMode && lock.current.stepUpSecondsLeft <= 0) {
-      const confirmed = await stepUp.request('Turning strict mode off needs a fresh code.');
-      if (!confirmed) {
-        strict.set('on');
-        return;
+    if (!on && lock.current.strictMode) {
+      // Refresh live step-up status from main process so an expired 3-min window prompts cleanly.
+      const fresh = await api.lock.status();
+      lock.set(fresh);
+      if (fresh.stepUpSecondsLeft <= 0) {
+        const confirmed = await stepUp.request('Turning strict mode off needs a fresh code.');
+        if (!confirmed) {
+          strict.set('on');
+          return;
+        }
       }
     }
     if (!(await run(() => api.lock.setStrictMode(on))))
@@ -202,7 +207,17 @@ export function createSecurityView(
     codesTitle.textContent = `${status.backupCodesLeft} of ${BACKUP_CODE_COUNT} left`;
   });
 
-  return { id: 'security', title: 'App lock', icon: 'lock', el };
+  return {
+    id: 'security',
+    title: 'App lock',
+    icon: 'lock',
+    el,
+    // Clear freshly displayed plaintext backup codes from the DOM as soon as the user leaves this page.
+    onHide: () => {
+      codesPanel.hidden = true;
+      codesPanel.replaceChildren();
+    },
+  };
 }
 
 function row(title: string, desc: string | HTMLElement, control: HTMLElement): HTMLElement {

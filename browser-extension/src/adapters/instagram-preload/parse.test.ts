@@ -321,6 +321,9 @@ test('dash helpers: audio link only from Instagram CDN over https, duration pars
   assert.equal(durationFromDash('<MPD/>'), null);
   assert.equal(isInstagramCdnUrl('https://instagram.fber1-1.fna.fbcdn.net/v/x.jpg'), true);
   assert.equal(isInstagramCdnUrl('https://cdninstagram.com.evil.example/x.jpg'), false);
+  assert.equal(isInstagramCdnUrl('https://user:pass@scontent.cdninstagram.com/x.jpg'), false);
+  assert.equal(isInstagramCdnUrl('https://scontent.cdninstagram.com:8443/x.jpg'), false);
+  assert.equal(isInstagramCdnUrl('https://scontent.cdninstagram.com/v/../secret.jpg'), false);
   assert.equal(isInstagramCdnUrl('not a url'), false);
 });
 

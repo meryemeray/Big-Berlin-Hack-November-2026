@@ -112,7 +112,10 @@ describe('BridgeClient', () => {
     const [, init] = fetchMock.mock.calls[1] as unknown as [URL, RequestInit];
     const body = JSON.parse(String(init.body));
     expect(body.post).toMatchObject({ text: 'some post', platform: 'other' });
-    expect(body.diet).toEqual(diet);
+    const expectedDiet = { ...diet };
+    delete (expectedDiet as { strictModeLocked?: boolean }).strictModeLocked;
+    expect(body.diet).toEqual(expectedDiet);
+    expect(body.diet).not.toHaveProperty('strictModeLocked');
   });
 
   it('rejects a verdict with an unknown action', async () => {

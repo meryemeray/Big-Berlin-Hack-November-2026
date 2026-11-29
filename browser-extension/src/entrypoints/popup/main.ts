@@ -51,6 +51,11 @@ const RESTRICTION_NOTES: Record<Exclude<Restriction, null>, string> = {
 
 /** Reported by the local bridge: the desktop app is locked or in strict mode. */
 let restricted: Restriction = null;
+/**
+ * Hold restriction-sensitive toggles disabled until the first bridge health probe finishes.
+ * Why: prevents a brief unlocked click window when opening the popup while strict/2FA lock is active.
+ */
+let lockStateResolved = false;
 
 function currentMode(): BlockMode {
   const checked = modeInputs.find((input) => input.checked)?.value;
@@ -59,8 +64,10 @@ function currentMode(): BlockMode {
 
 function renderLocks(): void {
   const locks = popupLocks(restricted !== null, currentMode(), adsToggle.checked);
-  for (const input of modeInputs) input.disabled = input.value === 'blur' && locks.blur;
-  adsToggle.disabled = locks.blockAds;
+  for (const input of modeInputs) {
+    input.disabled = !lockStateResolved || (input.value === 'blur' && locks.blur);
+  }
+  adsToggle.disabled = !lockStateResolved || locks.blockAds;
   strictNoteEl.hidden = restricted === null;
   strictNoteEl.textContent = restricted ? RESTRICTION_NOTES[restricted] : '';
 }
@@ -73,6 +80,7 @@ async function refreshStrictMode(): Promise<void> {
   } catch {
     restricted = null; // bridge or background unavailable: nothing to enforce here
   }
+  lockStateResolved = true;
   renderLocks();
 }
 
@@ -179,17 +187,18 @@ function renderStatus(status: GuardStatus | null): void {
   seenLabelEl.textContent = status.kind === 'reel' ? 'Reels seen' : 'Posts seen';
   policyEl.textContent =
     status.engine === 'slm'
-      ? `Local AI (${status.modelName ?? 'Qwen3.5-0.8B-LoRA'}): flagging harmful posts offline.`
+      ? `Local AI (${status.modelName ?? 'LFM2.5-350M-LoRA'}): flagging harmful posts offline.`
       : `Demo: every ${ordinal(status.everyNth)} post and reel is flagged.`;
 }
 
 function ordinal(n: number): string {
+  const mod100 = n % 100;
   const suffix =
-    n % 10 === 1 && n !== 11
+    n % 10 === 1 && mod100 !== 11
       ? 'st'
-      : n % 10 === 2 && n !== 12
+      : n % 10 === 2 && mod100 !== 12
         ? 'nd'
-        : n % 10 === 3 && n !== 13
+        : n % 10 === 3 && mod100 !== 13
           ? 'rd'
           : 'th';
   return `${n}${suffix}`;

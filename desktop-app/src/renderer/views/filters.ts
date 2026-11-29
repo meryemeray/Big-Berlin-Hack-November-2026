@@ -274,8 +274,9 @@ export function createFiltersView(state: SettingsState, navigate: Navigate): Vie
     following.set(diet.alwaysShowFollowing ? 'on' : 'off');
     maxGrade.set(diet.maxGrade);
     const worse = NUTRI_GRADES.slice(NUTRI_GRADES.indexOf(diet.maxGrade) + 1);
+    const followSuffix = diet.alwaysShowFollowing ? ' People you follow are always shown.' : '';
     gradeHint.textContent = worse.length
-      ? `${worse.join(' and ').replace(/ and (?=.* and )/g, ', ')} ${worse.length === 1 ? 'is' : 'are'} blurred. People you follow are always shown.`
+      ? `${worse.join(' and ').replace(/ and (?=.* and )/g, ', ')} ${worse.length === 1 ? 'is' : 'are'} blurred.${followSuffix}`
       : 'Every grade is shown; only the categories below apply.';
     topicList.replaceChildren(
       ...(diet.customTopics.length

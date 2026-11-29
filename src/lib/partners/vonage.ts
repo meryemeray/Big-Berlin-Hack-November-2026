@@ -37,14 +37,21 @@ export class VonageVerifyError extends Error {
 }
 
 const VONAGE_VERIFY_URL = "https://api.nexmo.com/v2/verify";
-const E164_DIGITS_RE = /^\d{8,15}$/;
+const VONAGE_TIMEOUT_MS = 12_000;
+const E164_DIGITS_RE = /^[1-9]\d{7,14}$/;
 const OTP_CODE_RE = /^\d{4,10}$/;
 const REQUEST_ID_RE = /^[a-zA-Z0-9-]{8,64}$/;
+const MIN_HMAC_SECRET_LENGTH = 16;
+const MAX_TOKEN_LENGTH = 2048;
 
 export function normalizePhoneE164(raw: string): string {
-  const digits = raw.replace(/[\s+()-]/g, "");
+  const trimmed = raw.trim();
+  let digits = trimmed.replace(/[\s+()-]/g, "");
+  if (trimmed.startsWith("00") && digits.startsWith("00")) {
+    digits = digits.slice(2);
+  }
   if (!E164_DIGITS_RE.test(digits)) {
-    throw new Error("Phone number must be valid E.164 digits (8-15 digits, e.g. 491701234567).");
+    throw new Error("Phone number must be valid E.164 digits (8-15 digits without leading 0, e.g. +491701234567).");
   }
   return digits;
 }
@@ -52,7 +59,7 @@ export function normalizePhoneE164(raw: string): string {
 function getAuthHeader(cfg: VonageConfig): string {
   const key = (cfg.apiKey ?? process.env.VONAGE_API_KEY ?? "").trim();
   const secret = (cfg.apiSecret ?? process.env.VONAGE_API_SECRET ?? "").trim();
-  if (!key || !secret) {
+  if (!key || !secret || key.startsWith("REPLACE_") || secret.startsWith("REPLACE_")) {
     throw new Error("VONAGE_API_KEY and VONAGE_API_SECRET must be configured.");
   }
   return `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}`;
@@ -60,24 +67,41 @@ function getAuthHeader(cfg: VonageConfig): string {
 
 function getHmacSecret(cfg: VonageConfig): string {
   const secret = (cfg.hmacSecret ?? process.env.STRICT_MODE_HMAC_SECRET ?? "").trim();
-  if (!secret || secret.startsWith("REPLACE_")) {
-    throw new Error("STRICT_MODE_HMAC_SECRET must be set to a random secret.");
+  if (secret.length < MIN_HMAC_SECRET_LENGTH || secret.startsWith("REPLACE_")) {
+    throw new Error("STRICT_MODE_HMAC_SECRET must be set to a random secret (>= 16 chars).");
   }
   return secret;
 }
 
+/**
+ * Mints a short-lived, scope-bound HMAC-SHA256 unlock token outside the UI/renderer so neither
+ * a browser tab nor compromised UI code can bypass 2FA or reuse a token across unrelated scopes.
+ */
 export function issueUnlockToken(scope: string, ttlSeconds: number, hmacSecret: string): string {
-  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  if (!hmacSecret || hmacSecret.length < MIN_HMAC_SECRET_LENGTH) {
+    throw new Error("HMAC signing secret is missing or too short.");
+  }
+  if (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
+    throw new Error("Unlock token TTL must be a positive finite number.");
+  }
+  const exp = Math.floor(Date.now() / 1000) + Math.floor(ttlSeconds);
   const payload = Buffer.from(JSON.stringify({ scope, exp })).toString("base64url");
   const sig = crypto.createHmac("sha256", hmacSecret).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 
+/**
+ * Authenticate-then-decode token verification: checks the HMAC in constant time BEFORE JSON.parse
+ * so untrusted payloads cannot trigger parser bugs or leak timing side-channels.
+ */
 export function verifyUnlockToken(
   token: string,
   expectedScope: string,
   hmacSecret: string
 ): { valid: boolean; reason?: string } {
+  if (!token || token.length > MAX_TOKEN_LENGTH || !hmacSecret || hmacSecret.length < MIN_HMAC_SECRET_LENGTH) {
+    return { valid: false, reason: "Malformed token." };
+  }
   const parts = token.split(".");
   if (parts.length !== 2) return { valid: false, reason: "Malformed token." };
   const [payload = "", providedSig = ""] = parts;
@@ -95,7 +119,11 @@ export function verifyUnlockToken(
       exp?: number;
     };
     if (decoded.scope !== expectedScope) return { valid: false, reason: "Scope mismatch." };
-    if (typeof decoded.exp !== "number" || decoded.exp < Math.floor(Date.now() / 1000)) {
+    if (
+      typeof decoded.exp !== "number" ||
+      !Number.isFinite(decoded.exp) ||
+      decoded.exp < Math.floor(Date.now() / 1000)
+    ) {
       return { valid: false, reason: "Token expired." };
     }
     return { valid: true };
@@ -109,9 +137,14 @@ export async function startVerify2FA(
   cfg: VonageConfig = {}
 ): Promise<{ requestId: string; cooldownSeconds: number }> {
   const to = normalizePhoneE164(rawPhone);
-  const brand = (cfg.brand ?? process.env.VONAGE_BRAND_NAME ?? "NutriGuard").slice(0, 18);
+  const brand = (cfg.brand ?? process.env.VONAGE_BRAND_NAME ?? "NutriGuard")
+    .replace(/[/{}:$]/g, "")
+    .trim()
+    .slice(0, 18) || "NutriGuard";
   const fetchFn = cfg.fetchImpl ?? fetch;
 
+  // Hard timeout + `redirect: "error"` prevent a stalled network from deadlocking the desktop
+  // 2FA AppLock queue (keeping offline backup codes responsive) and stop Basic Auth redirect leaks.
   const res = await fetchFn(VONAGE_VERIFY_URL, {
     method: "POST",
     headers: {
@@ -122,6 +155,8 @@ export async function startVerify2FA(
       brand,
       workflow: [{ channel: "sms", to }],
     }),
+    redirect: "error",
+    signal: AbortSignal.timeout(VONAGE_TIMEOUT_MS),
   });
   if (!res.ok) {
     throw new VonageVerifyError(`Vonage Verify start failed with HTTP ${res.status}`, res.status);
@@ -139,9 +174,11 @@ export async function checkVerify2FA(
   scope = "strict_mode_unlock",
   cfg: VonageConfig = {}
 ): Promise<{ verified: boolean; unlockToken?: string; status: string }> {
+  // Validate requestId before URL interpolation to prevent path traversal into `/v2/verify/...`.
   if (!REQUEST_ID_RE.test(requestId)) {
     throw new Error("Invalid Vonage requestId.");
   }
+  // Reject malformed codes locally without burning Vonage's 3-attempt verification quota.
   const cleanCode = code.trim();
   if (!OTP_CODE_RE.test(cleanCode)) {
     return { verified: false, status: "invalid_code_format" };
@@ -155,6 +192,8 @@ export async function checkVerify2FA(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ code: cleanCode }),
+    redirect: "error",
+    signal: AbortSignal.timeout(VONAGE_TIMEOUT_MS),
   });
 
   // 400: wrong code, the request stays open (Vonage allows 3 tries).
@@ -192,6 +231,8 @@ export async function cancelVerify2FA(requestId: string, cfg: VonageConfig = {})
   const res = await fetchFn(`${VONAGE_VERIFY_URL}/${encodeURIComponent(requestId)}`, {
     method: "DELETE",
     headers: { Authorization: getAuthHeader(cfg) },
+    redirect: "error",
+    signal: AbortSignal.timeout(VONAGE_TIMEOUT_MS),
   });
   return res.ok;
 }

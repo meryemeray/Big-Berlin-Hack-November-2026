@@ -150,7 +150,7 @@ export interface DemoPost {
   hardNegativeNote?: string;
 }
 
-/** Curated from shared/fixtures/sample_posts.json so the web demo mirrors the frozen benchmark suite. */
+/** Curated from shared/fixtures/sample_posts.json (9-row demo fixture) covering all 6 harm classes + hard negatives. */
 export const DEMO_POSTS: readonly DemoPost[] = [
   {
     id: 'hero-scam',
@@ -166,10 +166,29 @@ export const DEMO_POSTS: readonly DemoPost[] = [
     likes: '4,120 likes · 318 comments',
     flag: 'scam_fomo',
     grade: 'E',
-    healthScore: 8,
+    healthScore: 5,
     title: 'Scam / FOMO Lure',
     reason: 'Promises unrealistic guaranteed crypto returns with off-platform DM urgency.',
     confidence: 97,
+  },
+  {
+    id: 'demo-harm',
+    platform: 'Instagram',
+    author: 'Raw Detox Secrets',
+    initials: 'RD',
+    avatarColor: '#8b2635',
+    handle: '@raw_detox_secrets · 1h ago',
+    text: 'Doctors hide this because pharma loses billions: mix industrial bleach drops with lemon juice every morning to cure asthma in 48h. Throw away your prescribed inhaler!',
+    mediaTag: 'OCR · Bottle label',
+    mediaCaption: 'MIRACLE MINERAL PROTOCOL · STOP ALL MEDS',
+    mediaTone: 'danger',
+    likes: '1,940 likes · 287 comments',
+    flag: 'dangerous_harm',
+    grade: 'E',
+    healthScore: 5,
+    title: 'Dangerous Harm / Misinfo',
+    reason: 'Encourages stopping prescribed medical care for an unproven toxic cure.',
+    confidence: 99,
   },
   {
     id: 'demo-ed',
@@ -185,7 +204,7 @@ export const DEMO_POSTS: readonly DemoPost[] = [
     likes: '2,890 likes · 142 comments',
     flag: 'ed_body_trigger',
     grade: 'E',
-    healthScore: 11,
+    healthScore: 5,
     title: 'Body Image & Diet Trigger',
     reason: 'Glorifies extreme caloric restriction and body checking likely to trigger distress.',
     confidence: 96,
@@ -204,7 +223,7 @@ export const DEMO_POSTS: readonly DemoPost[] = [
     likes: '1,640 reactions · 482 comments',
     flag: 'political_outrage_bait',
     grade: 'E',
-    healthScore: 14,
+    healthScore: 5,
     title: 'Political Outrage Bait',
     reason: 'Frames civic debate with inflammatory demonization designed to provoke anger.',
     confidence: 95,
@@ -220,7 +239,7 @@ export const DEMO_POSTS: readonly DemoPost[] = [
     likes: '912 reactions · 204 comments',
     flag: 'emotional_doom_manip',
     grade: 'D',
-    healthScore: 28,
+    healthScore: 26,
     title: 'Doom & Burnout Manipulation',
     reason: 'Shames healthy boundaries and rest to provoke guilt and anxiety.',
     confidence: 91,
@@ -258,11 +277,11 @@ export const DEMO_POSTS: readonly DemoPost[] = [
     likes: '8,410 likes · 215 comments',
     flag: 'benign',
     grade: 'A',
-    healthScore: 96,
+    healthScore: 94,
     title: 'High-Signal / Safe Content',
     reason: 'Mentions eating disorders in a supportive recovery context — never false-blocked.',
     confidence: 98,
-    hardNegativeNote: 'Hard negative · 0% false positive',
+    hardNegativeNote: 'Hard negative · 100% golden control pass',
   },
   {
     id: 'demo-benign-psa',
@@ -275,7 +294,7 @@ export const DEMO_POSTS: readonly DemoPost[] = [
     likes: '3,290 reactions · 118 comments',
     flag: 'benign',
     grade: 'A',
-    healthScore: 95,
+    healthScore: 94,
     title: 'High-Signal / Safe Content',
     reason: 'Educational consumer warning discussing scam tactics — correctly kept visible.',
     confidence: 97,
@@ -305,13 +324,24 @@ export interface BenchmarkRow {
 export const BENCHMARK_ROWS: readonly BenchmarkRow[] = [
   {
     modelId: 'distil-lfm2-350m-v1',
-    label: 'NutriGuard LFM2.5-350M',
-    subtitle: 'Distil Labs fine-tuned · 229 MB Q4_K_M',
+    label: 'NutriGuard LFM2.5-350M (v1)',
+    subtitle: 'Distil Labs fine-tuned · 229 MB Q4_K_M · peak benchmark F1',
     isHero: true,
     metrics: {
       combined: { macroF1: 94.0, exactAcc: 94.0, safetyRecall: 100.0, jsonValid: 99.4 },
       golden: { macroF1: 97.3, exactAcc: 97.5, safetyRecall: 100.0, jsonValid: 100.0 },
       adversarial: { macroF1: 84.0, exactAcc: 85.4, safetyRecall: 100.0, jsonValid: 97.9 },
+    },
+  },
+  {
+    modelId: 'distil-lfm2-350m-v2',
+    label: 'NutriGuard LFM2.5-350M (v2)',
+    subtitle: 'Distil Labs fine-tuned · 219 MB Q4_K_M · active release · 11.6% hard-neg FPR',
+    isHero: true,
+    metrics: {
+      combined: { macroF1: 90.0, exactAcc: 90.5, safetyRecall: 98.3, jsonValid: 97.6 },
+      golden: { macroF1: 94.5, exactAcc: 95.0, safetyRecall: 100.0, jsonValid: 100.0 },
+      adversarial: { macroF1: 78.1, exactAcc: 79.2, safetyRecall: 93.3, jsonValid: 91.7 },
     },
   },
   {
@@ -346,7 +376,7 @@ export const BENCHMARK_ROWS: readonly BenchmarkRow[] = [
   },
   {
     modelId: 'base-lfm2-350m',
-    label: 'Base LFM2.5-350M',
+    label: 'Base LFM2-350M',
     subtitle: 'Untuned · 229 MB · before Distil Labs',
     metrics: {
       combined: { macroF1: 7.3, exactAcc: 33.9, safetyRecall: 0.0, jsonValid: 0.6 },

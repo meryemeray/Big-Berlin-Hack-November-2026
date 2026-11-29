@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -15,6 +16,13 @@ ML_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = ML_DIR.parents[2]
 sys.path.insert(0, str(ML_DIR))
 sys.path.insert(0, str(REPO_ROOT / "clickhouse"))
+
+# Isolate unit tests from the developer's real ~/.nutriguard/ filters and desktop lock file.
+_TEST_TMP = tempfile.TemporaryDirectory()
+os.environ.setdefault("NUTRIGUARD_DIET_PATH", str(Path(_TEST_TMP.name) / "active_diet.json"))
+os.environ.setdefault(
+    "NUTRIGUARD_DESKTOP_LOCK_PATH", str(Path(_TEST_TMP.name) / "desktop-lock.json")
+)
 
 import bootstrap_clickhouse  # noqa: E402
 import serve_local  # noqa: E402

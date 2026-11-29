@@ -1917,6 +1917,53 @@ body {
   color: var(--ng-text);
 }
 
+.install-note-copy {
+  margin: 0;
+}
+
+.install-build-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.ext-source-note {
+  margin-top: auto;
+  padding-top: 4px;
+  font-size: 12px;
+  color: var(--ng-muted);
+}
+
+.ext-source-link {
+  color: var(--ng-text);
+  font-weight: 600;
+}
+
+.macro-receipt-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.panel-title-spaced {
+  margin-bottom: 8px;
+}
+
+.footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.footer-brand-title {
+  color: var(--ng-text);
+}
+
+.footer-brand-sub {
+  font-size: 12px;
+}
+
 /* ---- Responsive Breakpoints --------------------------------------------- */
 
 @media (max-width: 980px) {
