@@ -1,4 +1,10 @@
-"""Build, validate, and zero-leakage audit the NutriGuard 378-row dataset.
+"""Build, validate, and zero-leakage audit the NutriGuard 378-row baseline dataset.
+
+Design Rationale (Mathematical Zero-Leakage Audit):
+  Benchmark integrity requires proving the fine-tuned SLM generalizes instead of memorizing.
+  `--strict` enforces zero shared authors across splits, zero golden 5-gram text collisions,
+  and TF-IDF cosine similarity ceilings between Distil Labs training seeds and the frozen
+  168-row local test suite (120 golden + 48 adversarial).
 
 Outputs:
   - data/distil_upload/train.jsonl         (150 seeds for Distil Labs upload)
@@ -8,7 +14,7 @@ Outputs:
   - data/dataset_audit.json                (stratification & zero-leakage proof)
 
 Usage:
-  python ml/distil-content-guard/build_dataset.py [--format messages|qa] [--strict]
+  python ml/experiments/nutriscore-v2/build_dataset.py [--format messages|qa] [--strict]
 """
 
 from __future__ import annotations

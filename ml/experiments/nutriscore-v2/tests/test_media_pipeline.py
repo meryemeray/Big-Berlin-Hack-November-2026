@@ -13,6 +13,7 @@ Covers:
 from __future__ import annotations
 
 import email.message
+import importlib.util
 import io
 import json
 import os
@@ -450,6 +451,10 @@ class TestLocalSTTBridgeIntegration(unittest.TestCase):
         self.assertEqual(len(media_augment._STT_CACHE), 0)
 
 
+@unittest.skipUnless(
+    importlib.util.find_spec("rapidocr_onnxruntime") is not None,
+    "rapidocr_onnxruntime optional dependency not installed in this venv",
+)
 class TestRealRapidOCRMemeExtraction(unittest.TestCase):
     def setUp(self) -> None:
         media_augment.clear_media_caches()

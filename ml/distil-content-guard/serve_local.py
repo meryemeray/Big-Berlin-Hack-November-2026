@@ -18,16 +18,18 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # ml/: shared desktop_lock
-from desktop_lock import read_lock  # noqa: E402
+from desktop_lock import UNLOCK_HEADER, diet_change_refusal, read_lock  # noqa: E402
 
 HOST = os.environ.get("NUTRIGUARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("NUTRIGUARD_PORT", "8787"))
+MAX_UPSTREAM_BYTES = 2 * 1024 * 1024
 
 # OpenAI-compatible server (local mlx_lm / vllm / llama-server, or Distil hosted endpoint)
 OPENAI_BASE_URL = os.environ.get("DISTIL_BASE_URL", "http://127.0.0.1:8000/v1").rstrip("/")
@@ -37,11 +39,22 @@ OPENAI_MODEL = os.environ.get("DISTIL_MODEL", "model")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    # Never follow 3xx redirects when sending private post text or Bearer tokens to a model server.
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
+        return None
+
+
+_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirectHandler())
+
+
 def _require_http_url(name: str, url: str) -> str:
-    """urllib also opens file:// and ftp:// URLs; a model server is only ever http(s)."""
-    scheme = url.split("://", 1)[0].lower() if "://" in url else ""
-    if scheme not in ("http", "https"):
+    """Reject non-http(s) schemes and embedded credentials so urllib can never open file:// or leak auth."""
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise SystemExit(f"{name} must be an http:// or https:// URL, got {url!r}")
+    if parsed.username is not None or parsed.password is not None:
+        raise SystemExit(f"{name} must not contain embedded credentials.")
     return url
 
 
@@ -157,15 +170,15 @@ def classify_via_openai_compat(user_prompt: str, model: str = OPENAI_MODEL) -> t
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        with _NO_REDIRECT_OPENER.open(req, timeout=10) as resp:
+            data = json.loads(resp.read(MAX_UPSTREAM_BYTES).decode("utf-8"))
         content = data["choices"][0]["message"]["content"]
         parsed = parse_verdict_json(content)
         if parsed is None:
-            return None, f"invalid_json: {content[:120]}"
+            return None, "invalid_json"
         return parsed, None
     except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError) as exc:
-        return None, str(exc)
+        return None, type(exc).__name__
 
 
 def classify_via_ollama(user_prompt: str, model: str = OLLAMA_MODEL) -> tuple[dict[str, Any] | None, str | None]:
@@ -173,6 +186,8 @@ def classify_via_ollama(user_prompt: str, model: str = OLLAMA_MODEL) -> tuple[di
         {
             "model": model,
             "stream": False,
+            "think": False,
+            "keep_alive": -1,
             "format": "json",
             "options": {"temperature": 0.0, "num_predict": 160},
             "messages": [
@@ -188,15 +203,15 @@ def classify_via_ollama(user_prompt: str, model: str = OLLAMA_MODEL) -> tuple[di
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        with _NO_REDIRECT_OPENER.open(req, timeout=8) as resp:
+            data = json.loads(resp.read(MAX_UPSTREAM_BYTES).decode("utf-8"))
         content = data.get("message", {}).get("content", "")
         parsed = parse_verdict_json(content)
         if parsed is None:
-            return None, f"invalid_json: {content[:120]}"
+            return None, "invalid_json"
         return parsed, None
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        return None, str(exc)
+        return None, type(exc).__name__
 
 
 def heuristic_fallback(payload: dict[str, Any]) -> dict[str, Any]:
@@ -240,39 +255,67 @@ def apply_user_policy(verdict: dict[str, Any], policy: dict[str, str] | None) ->
     return {**verdict, "action": chosen}
 
 
+# Strict extension + loopback origin allowlist (never page-context social domains or wildcard `*`).
 ALLOWED_ORIGIN_RE = re.compile(
-    r"^(chrome-extension://[a-z]{32}|moz-extension://[a-f0-9-]+|https://([a-z0-9-]+\.)?(instagram|linkedin)\.com|http://(127\.0\.0\.1|localhost)(:\d+)?)$"
+    r"^(chrome-extension://[a-p]{32}"
+    r"|moz-extension://[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    r"|http://(127\.0\.0\.1|localhost)(:\d+)?)\Z"
 )
 
 
 class Handler(BaseHTTPRequestHandler):
+    server_version = "nutriguard-bridge"
+    sys_version = ""
+
+    def _host_ok(self) -> bool:
+        """Reject DNS-rebinding requests whose Host header is not our loopback socket."""
+        host = (self.headers.get("Host") or "").strip().lower()
+        port = self.server.server_port
+        return host in {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    def _allowed_origin(self) -> str | None:
+        origin = self.headers.get("Origin", "")
+        return origin if origin and ALLOWED_ORIGIN_RE.fullmatch(origin) else None
+
     def _send_json(self, status: int, body: dict[str, Any]) -> None:
         raw = json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
-        origin = self.headers.get("Origin", "")
-        if origin and ALLOWED_ORIGIN_RE.match(origin):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        origin = self._allowed_origin()
+        if origin:
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
-        self.send_header("Access-Control-Allow-Private-Network", "true")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            if self.headers.get("Access-Control-Request-Private-Network") == "true":
+                self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
         self.wfile.write(raw)
 
     def do_OPTIONS(self) -> None:
+        if not self._host_ok():
+            self._send_json(403, {"error": "forbidden_host"})
+            return
+        if not self._allowed_origin():
+            self._send_json(403, {"error": "forbidden_origin"})
+            return
         self._send_json(200, {"ok": True})
 
     def do_GET(self) -> None:
+        if not self._host_ok():
+            self._send_json(403, {"error": "forbidden_host"})
+            return
         if self.path == "/health":
             self._send_json(
                 200,
                 {
                     "status": "ok",
-                    "openaiBaseUrl": OPENAI_BASE_URL,
                     "configuredModel": OPENAI_MODEL,
                     "slmId": "fd206df0-7899-47f6-9781-bd35c8898c87",
+                    "offline": True,
                     # The desktop app's lock and strict mode: the extension popup locks its switches.
                     **{k: bool(v) for k, v in read_lock().items() if k in ("strictMode", "locked")},
                 },
@@ -281,8 +324,15 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "not_found"})
 
     def do_POST(self) -> None:
+        if not self._host_ok():
+            self._send_json(403, {"error": "forbidden_host"})
+            return
         if self.path != "/classify":
             self._send_json(404, {"error": "not_found"})
+            return
+        content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if content_type != "application/json":
+            self._send_json(415, {"error": "content_type_must_be_json"})
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -290,13 +340,17 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(400, {"error": "invalid_payload_size"})
                 return
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
-        except (ValueError, json.JSONDecodeError):
+            if not isinstance(payload, dict):
+                self._send_json(400, {"error": "invalid_json"})
+                return
+        except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
             self._send_json(400, {"error": "invalid_json"})
             return
 
         t0 = time.perf_counter()
         prompt = format_post_prompt(payload)
-        model_name = str(payload.get("model") or OPENAI_MODEL)
+        allow_overrides = diet_change_refusal(self.headers.get(UNLOCK_HEADER)) is None
+        model_name = str(payload.get("model") or OPENAI_MODEL) if allow_overrides else OPENAI_MODEL
 
         verdict, err = classify_via_openai_compat(prompt, model=model_name)
         engine = f"distil-slm:{model_name}"
@@ -308,9 +362,10 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 verdict = heuristic_fallback(payload)
                 engine = "heuristic_fallback"
-                err = f"openai_compat=({err}); ollama=({err2})"
+                err = f"openai_compat={err}; ollama={err2}"
 
-        verdict = apply_user_policy(verdict, payload.get("policy"))
+        if allow_overrides:
+            verdict = apply_user_policy(verdict, payload.get("policy"))
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 1)
         severity = max(0, min(100, int(verdict.get("severity", 0))))
         self._send_json(
@@ -327,6 +382,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if HOST not in ("127.0.0.1", "localhost"):
+        raise ValueError("Refusing to bind local bridge outside loopback (127.0.0.1).")
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"NutriGuard bridge listening on http://{HOST}:{PORT} -> upstream {OPENAI_BASE_URL} (model={OPENAI_MODEL})")
+    print(f"NutriGuard bridge listening on http://{HOST}:{PORT} (model={OPENAI_MODEL})")
     server.serve_forever()

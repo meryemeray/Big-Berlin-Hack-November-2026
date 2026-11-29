@@ -170,6 +170,58 @@ class DesktopLockTestCase(unittest.TestCase):
         self.assertEqual(res.status_code, 423)
         self.assertIn("Strict mode", res.json()["detail"])
 
+    def test_locked_hides_preset_stats_and_guards_admin_and_classify_overrides(self) -> None:
+        self.write_lock(strict=False, unlocked=False)
+        health = self.client.get("/health").json()
+        self.assertTrue(health["locked"])
+        self.assertIsNone(health["activePreset"])
+
+        # /analytics/stats is hidden while locked (could leak active trigger counts)
+        self.assertEqual(self.client.get("/analytics/stats").status_code, 423)
+        self.assertEqual(self.client.get("/analytics/stats", headers=self.signed()).status_code, 200)
+
+        # Admin model/cache/telemetry endpoints require a signed desktop token while locked
+        for path, body in (
+            ("/admin/model", {"modelId": "heuristic-dev"}),
+            ("/admin/cache/clear", {}),
+            ("/admin/telemetry/opt-in", {"enabled": True}),
+            ("/admin/telemetry/flush", {}),
+        ):
+            self.assertEqual(self.client.post(path, json=body).status_code, 423, path)
+            self.assertEqual(
+                self.client.post(path, json=body, headers=self.signed()).status_code, 200, path
+            )
+
+        # Unsigned per-request diet override on /classify must NOT weaken locked filters
+        self.client.put(
+            "/admin/diet",
+            json={"preset": "ed_recovery", "rules": {"scam_fomo": "skip"}},
+            headers=self.signed(),
+        )
+        bypass_attempt = self.client.post(
+            "/classify",
+            json={
+                "post": {
+                    "platform": "instagram",
+                    "author": "@scammer",
+                    "text": "Guaranteed 10x crypto sniper bot DM me cash!",
+                },
+                "diet": {"preset": "custom", "rules": {"scam_fomo": "allow"}},
+            },
+        )
+        self.assertEqual(bypass_attempt.status_code, 200)
+        self.assertEqual(bypass_attempt.json()["action"], "skip")
+
+    def test_dns_rebinding_host_and_non_json_post_are_refused(self) -> None:
+        bad_host = self.client.get("/health", headers={"Host": "evil.example.com:8787"})
+        self.assertEqual(bad_host.status_code, 403)
+        non_json = self.client.post(
+            "/admin/cache/clear",
+            content="not-json",
+            headers={"Content-Type": "text/plain"},
+        )
+        self.assertEqual(non_json.status_code, 415)
+
 
 if __name__ == "__main__":
     unittest.main()

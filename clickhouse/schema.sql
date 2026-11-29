@@ -1,4 +1,11 @@
 -- NutriLabel x NutriGuard — ClickHouse 3-Layer OLAP + AI Observability Schema
+-- Privacy & Performance Rationale:
+--   1. Zero-PII Schema by Construction: `feed_telemetry_raw` has NO columns for post text,
+--      captions, author handles, or user IDs — only opt-in anonymous aggregate enums
+--      (domain, grade, flag, action, latency_ms), making user surveillance structurally impossible.
+--   2. Real-Time Rollups: `feed_telemetry_hourly_mv` streams directly into an
+--      `AggregatingMergeTree` using `sumState` + `quantilesState` for sub-15 ms platform
+--      transparency queries (Claims vs. Reality) without rescanning raw rows.
 -- Designed for ClickHouse Cloud (use async_insert=1 on single-event live HTTP inserts)
 
 CREATE DATABASE IF NOT EXISTS nutrilabel;

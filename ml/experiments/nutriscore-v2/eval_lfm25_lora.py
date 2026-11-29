@@ -8,9 +8,10 @@
 #   "accelerate>=1.0.0",
 #   "safetensors>=0.4.0",
 #   "pyyaml>=6.0",
-#   "httpx>=0.27.0",
-#   "fastapi>=0.115.0",
-#   "pydantic>=2.0.0",
+#   "httpx>=0.29.0",
+#   "fastapi>=0.165.0",
+#   "starlette>=1.10.0",
+#   "pydantic>=2.14.0",
 # ]
 # ///
 """
@@ -360,32 +361,68 @@ def run_frozen_eval(runner: LocalLFM25Runner, output_path: Path, max_rows: int |
 
 
 def serve_openai_compat(runner: LocalLFM25Runner, host: str, port: int) -> None:
+    # Private on-device model: refuse binding outside loopback so sensitive feed posts never leave localhost.
+    if host not in ("127.0.0.1", "localhost"):
+        raise ValueError("Refusing to bind local model server outside loopback (127.0.0.1).")
+
     class Handler(BaseHTTPRequestHandler):
+        server_version = "nutriguard-lfm25"
+        sys_version = ""
+
+        def _host_ok(self) -> bool:
+            hdr = (self.headers.get("Host") or "").strip().lower()
+            return hdr in {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}
+
         def _json(self, status: int, body: dict[str, Any]) -> None:
             raw = json.dumps(body, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(raw)
 
         def do_GET(self) -> None:
+            if not self._host_ok():
+                self._json(403, {"error": "forbidden_host"})
+                return
             if self.path in ("/health", "/v1/models"):
                 self._json(200, {"status": "ok", "model": MODEL_ID, "slmId": SLM_ID, "device": runner.device})
                 return
             self._json(404, {"error": "not_found"})
 
         def do_POST(self) -> None:
+            if not self._host_ok():
+                self._json(403, {"error": "forbidden_host"})
+                return
             if self.path != "/v1/chat/completions":
                 self._json(404, {"error": "not_found"})
                 return
-            length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or length > 65536:
-                self._json(400, {"error": "invalid_payload_size"})
+            content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if content_type != "application/json":
+                self._json(415, {"error": "content_type_must_be_json"})
                 return
-            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > 65536:
+                    self._json(400, {"error": "invalid_payload_size"})
+                    return
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                if not isinstance(payload, dict):
+                    self._json(400, {"error": "invalid_json"})
+                    return
+            except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
+                self._json(400, {"error": "invalid_json"})
+                return
             messages = payload.get("messages", [])
-            max_tokens = int(payload.get("max_tokens", 64))
+            if not isinstance(messages, list):
+                self._json(400, {"error": "invalid_messages"})
+                return
+            try:
+                max_tokens = max(1, min(256, int(payload.get("max_tokens", 64))))
+            except (TypeError, ValueError):
+                max_tokens = 64
             content = runner.generate(messages, max_new_tokens=max_tokens)
             self._json(
                 200,

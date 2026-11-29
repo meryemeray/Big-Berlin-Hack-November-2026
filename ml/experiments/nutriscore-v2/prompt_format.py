@@ -1,4 +1,12 @@
-"""Canonical prompt serialization & schema helpers shared across dataset, bridge, and benchmark."""
+"""Canonical prompt serialization & schema helpers shared across dataset, bridge, and benchmark.
+
+Design Rationale:
+  - Prompt-Injection Defense: `SYSTEM_PROMPT` explicitly instructs the local SLM to ignore
+    any override instructions embedded inside untrusted social-media captions.
+  - Strict Cross-Field Validation: `validate_perception()` enforces exact keys, enum bounds,
+    and `SUB_TO_FLAG` consistency so hallucinated or injected outputs cannot corrupt
+    downstream policy enforcement.
+"""
 
 from __future__ import annotations
 
