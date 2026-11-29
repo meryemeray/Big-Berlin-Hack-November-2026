@@ -94,6 +94,7 @@ export async function scanDomainMacroLabel(
     pillars: decisionAudit.pillars,
     decisionChecks: decisionAudit.decisionChecks,
     quotes: citations.quotes,
+    ...(citations.visualFindings.length > 0 ? { visualFindings: citations.visualFindings } : {}),
     tavilyStats: evidence.stats,
     observedBreakdown:
       observed.totalEvents > 0

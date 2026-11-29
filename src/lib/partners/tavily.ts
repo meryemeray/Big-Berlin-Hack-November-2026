@@ -27,11 +27,27 @@ export interface TavilyOptions {
 }
 
 const TAVILY_BASE = "https://api.tavily.com";
+const TAVILY_TIMEOUT_MS = 20_000;
 const LEGAL_URL_HINTS = ["privacy", "terms", "tos", "legal", "policy", "cookie", "ai", "safety", "delete"];
+
+function isSameSiteLegalUrl(rawUrl: string, domain: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (!validatePublicDomain(host).ok) return false;
+    // Enforce same-site hostname so off-domain or spoofed `/map` results can never enter `/extract`.
+    return host === domain || host.endsWith(`.${domain}`);
+  } catch {
+    return false;
+  }
+}
 
 function pickTopLegalUrls(urls: string[], domain: string, limit = 5): string[] {
   const scored = urls
-    .filter((u) => typeof u === "string" && u.startsWith("https://"))
+    .filter((u) => typeof u === "string" && isSameSiteLegalUrl(u, domain))
     .map((url) => {
       const lower = url.toLowerCase();
       let score = 0;
@@ -55,6 +71,8 @@ export async function runTavilyForensicPipeline(
   rawDomain: string,
   opts: TavilyOptions = {}
 ): Promise<TavilyEvidenceBundle> {
+  // Two-layer SSRF boundary: validate against 17 SSRF vectors locally AND delegate page retrieval
+  // to Tavily so our own backend never opens outbound sockets to arbitrary user-supplied domains.
   const checked = validatePublicDomain(rawDomain);
   if (!checked.ok || !checked.domain) {
     throw new Error(`Invalid public domain: ${checked.reason ?? "blocked"}`);
@@ -75,6 +93,8 @@ export async function runTavilyForensicPipeline(
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify(payload),
+      redirect: "error",
+      signal: AbortSignal.timeout(TAVILY_TIMEOUT_MS),
     });
     if (!res.ok) {
       throw new Error(`Tavily ${endpoint} failed with HTTP ${res.status}`);
