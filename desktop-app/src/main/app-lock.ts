@@ -454,7 +454,7 @@ export class AppLock {
       const backupCodes = generateBackupCodes();
       const hashed = await hashBackupCodes(backupCodes, this.scrypt);
       if (epoch !== this.lockEpoch || !this.isOpen()) {
-        return fail('NutriGuard was locked before new backup codes finished generating.');
+        return fail('Sift was locked before new backup codes finished generating.');
       }
       credentials.backupCodes = hashed;
       await this.save();

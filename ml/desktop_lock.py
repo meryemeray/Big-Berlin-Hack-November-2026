@@ -44,8 +44,8 @@ from typing import Any
 
 UNLOCK_HEADER = "X-NutriGuard-Unlock"
 BRIDGE_SCOPE = "bridge_diet"
-STRICT_DETAIL = "Strict mode is on. Change your filters in the NutriGuard app."
-LOCKED_DETAIL = "NutriGuard is locked. Unlock the app to see or change your filters."
+STRICT_DETAIL = "Strict mode is on. Change your filters in the Sift app."
+LOCKED_DETAIL = "Sift is locked. Unlock the app to see or change your filters."
 _HEX_KEY_RE = re.compile(r"^[0-9a-fA-F]{64}\Z")
 _B64URL_RE = re.compile(r"^[A-Za-z0-9_-]{1,2048}\Z")
 _BROKEN: dict[str, Any] = {"strictMode": True, "locked": True, "key": None}
