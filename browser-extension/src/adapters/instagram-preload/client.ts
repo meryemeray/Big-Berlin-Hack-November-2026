@@ -12,8 +12,12 @@
  *   const id = index.idForArticle(article); // look up the cached verdict by this id
  */
 import { POSTS_EVENT, READY_EVENT } from './events';
-import { mediaKeyFromUrl } from './parse';
+import { isInstagramCdnUrl, mediaKeyFromUrl } from './parse';
 import type { PreloadedPost } from './types';
+
+const MAX_SEEN_IDS = 2_000;
+const MAX_PRELOAD_MEDIA = 20;
+const MAX_PRELOAD_TEXT_CHARS = 8_000;
 
 /**
  * Calls `onPosts` with each new batch of preloaded posts, each post only once.
@@ -34,6 +38,11 @@ export function subscribePreloadedPosts(onPosts: (posts: PreloadedPost[]) => voi
     const fresh = data.filter(isPreloadedPost).filter((post) => {
       if (seen.has(post.signal.id)) return false;
       seen.add(post.signal.id);
+      while (seen.size > MAX_SEEN_IDS) {
+        const oldest = seen.values().next().value;
+        if (!oldest) break;
+        seen.delete(oldest);
+      }
       return true;
     });
     if (fresh.length > 0) onPosts(fresh);
@@ -135,6 +144,12 @@ export function mediaKeysFromArticle(article: Element): string[] {
   return [...keys];
 }
 
+/**
+ * Re-validates every field crossing the MAIN -> ISOLATED world CustomEvent boundary.
+ * Why: page scripts share the MAIN world and could forge CustomEvents with arbitrary URLs
+ * or oversized strings; re-checking CDN allowlists here prevents untrusted page scripts from
+ * smuggling non-CDN URLs into the local OCR/STT bridges.
+ */
 function isPreloadedPost(value: unknown): value is PreloadedPost {
   if (value === null || typeof value !== 'object') return false;
   const post = value as Partial<PreloadedPost>;
@@ -144,13 +159,34 @@ function isPreloadedPost(value: unknown): value is PreloadedPost {
     typeof signal === 'object' &&
     typeof signal.id === 'string' &&
     signal.id.length > 0 &&
+    signal.id.length <= 128 &&
     typeof signal.author === 'string' &&
+    signal.author.length <= 256 &&
     typeof signal.caption === 'string' &&
+    signal.caption.length <= MAX_PRELOAD_TEXT_CHARS &&
     typeof signal.altText === 'string' &&
+    signal.altText.length <= MAX_PRELOAD_TEXT_CHARS &&
     typeof signal.isSponsored === 'boolean' &&
+    (signal.isAd === undefined || typeof signal.isAd === 'boolean') &&
+    (signal.isSuggested === undefined || typeof signal.isSuggested === 'boolean') &&
+    (signal.isFollowing === undefined || typeof signal.isFollowing === 'boolean') &&
+    (signal.adLinkText === undefined || typeof signal.adLinkText === 'string') &&
+    (signal.audioTitle === undefined || typeof signal.audioTitle === 'string') &&
     Array.isArray(post.media) &&
-    post.media.every((item) => typeof item?.imageUrl === 'string') &&
+    post.media.length <= MAX_PRELOAD_MEDIA &&
+    post.media.every(
+      (item) =>
+        item !== null &&
+        typeof item === 'object' &&
+        typeof item.imageUrl === 'string' &&
+        isInstagramCdnUrl(item.imageUrl) &&
+        (item.audioUrl === undefined ||
+          (typeof item.audioUrl === 'string' && isInstagramCdnUrl(item.audioUrl))) &&
+        (item.videoUrl === undefined ||
+          (typeof item.videoUrl === 'string' && isInstagramCdnUrl(item.videoUrl))),
+    ) &&
     Array.isArray(post.mediaKeys) &&
-    post.mediaKeys.every((key) => typeof key === 'string')
+    post.mediaKeys.length <= MAX_PRELOAD_MEDIA * 4 &&
+    post.mediaKeys.every((key) => typeof key === 'string' && key.length <= 256)
   );
 }

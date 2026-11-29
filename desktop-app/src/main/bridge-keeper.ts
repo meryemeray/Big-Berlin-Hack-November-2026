@@ -37,19 +37,28 @@ export class BridgeKeeper {
     }
 
     // Push the saved filters once on startup and whenever the bridge comes back online.
+    // Only mark synced after a confirmed push so transient failures retry on the next tick.
     if (this.syncedBridgeUrl !== model.bridgeUrl) {
       this.syncedBridgeUrl = model.bridgeUrl;
-      void this.bridge.pushDiet(model.bridgeUrl, diet, this.token()).catch(() => undefined);
+      void this.bridge
+        .pushDiet(model.bridgeUrl, diet, this.token())
+        .then((res) => {
+          if (!res.ok || !res.data.synced) this.syncedBridgeUrl = null;
+        })
+        .catch(() => {
+          this.syncedBridgeUrl = null;
+        });
     }
 
     // The bridge only keeps its active model in memory: re-apply the user's pick after a restart.
+    // Signed with the app lock token so the bridge accepts it while locked or in strict mode.
     const wanted = model.modelId;
     if (
       wanted &&
       wanted !== status.data.activeModel &&
       status.data.availableModels.includes(wanted)
     ) {
-      return this.bridge.selectModel(model.bridgeUrl, wanted);
+      return this.bridge.selectModel(model.bridgeUrl, wanted, this.token());
     }
     return status;
   }

@@ -15,13 +15,8 @@ export default defineConfig({
     // `storage` persists the blur/destroy setting. The popup talks to our own content
     // script via tabs.sendMessage, which needs no permission.
     permissions: ['storage'],
-    // Allows the background service worker to query the local Distil Labs SLM bridge
-    // from HTTPS Instagram and LinkedIn tabs without mixed-content or CORS errors.
-    // 8788 is the local speech-to-text service that turns Reel audio into text.
-    host_permissions: [
-      'http://127.0.0.1:8787/*',
-      'http://localhost:8787/*',
-      'http://127.0.0.1:8788/*',
-    ],
+    // Least-privilege host_permissions: loopback IP literals only so the background SW can reach
+    // the private local SLM bridge (8787) and optional local STT service (8788) with zero cloud egress.
+    host_permissions: ['http://127.0.0.1:8787/*', 'http://127.0.0.1:8788/*'],
   },
 });

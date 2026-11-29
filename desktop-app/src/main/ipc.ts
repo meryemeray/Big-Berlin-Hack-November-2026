@@ -8,7 +8,7 @@ import {
   type Result,
 } from '../core/api.ts';
 import { LOCKED_ERROR, STRICT_MODE_ERROR } from '../core/lock.ts';
-import { FINE_TUNED_MODEL_ID, MODEL_ID_PATTERN } from '../core/models.ts';
+import { FINE_TUNED_MODEL_ID, isFineTunedModel, MODEL_ID_PATTERN } from '../core/models.ts';
 import { mergeSettings } from '../core/settings.ts';
 import { isLooser } from '../core/strict-mode.ts';
 import type { AppLock } from './app-lock.ts';
@@ -29,9 +29,11 @@ interface IpcDeps {
 }
 
 export function registerIpc({ store, bridge, downloader, lock, keeper, isAppUrl }: IpcDeps): void {
+  // Defense-in-depth IPC origin gate: only our own top-level renderer frame may call main IPC.
   const fromApp = (event: IpcMainInvokeEvent | IpcMainEvent) => {
-    const url = event.senderFrame?.url;
-    return Boolean(url && isAppUrl(url));
+    const frame = event.senderFrame;
+    if (!frame || frame !== event.sender.mainFrame) return false;
+    return Boolean(frame.url && isAppUrl(frame.url));
   };
 
   const handle = (
@@ -74,9 +76,11 @@ export function registerIpc({ store, bridge, downloader, lock, keeper, isAppUrl 
   handle(IPC.settingsGet, () => store.get());
   handle(IPC.settingsUpdate, async (_event, patch) => {
     if (lock.strictMode) {
-      // The renderer asks for a fresh code first; this is the check that counts.
+      // The renderer asks for a fresh code first; this main-process check is the real security gate.
       const current = await store.get();
-      if (isLooser(current.diet, mergeSettings(current, patch).diet) && !lock.hasStepUp()) {
+      const next = mergeSettings(current, patch);
+      const changedBridge = next.model.bridgeUrl !== current.model.bridgeUrl;
+      if ((isLooser(current.diet, next.diet) || changedBridge) && !lock.hasStepUp()) {
         throw new Error(STRICT_MODE_ERROR);
       }
     }
@@ -92,15 +96,19 @@ export function registerIpc({ store, bridge, downloader, lock, keeper, isAppUrl 
     if (typeof modelId !== 'string' || !MODEL_ID_PATTERN.test(modelId)) {
       return { ok: false, error: 'Unknown model.' };
     }
+    // In strict mode, downgrading away from a fine-tuned model (e.g. to heuristic-dev) needs step-up.
+    if (lock.strictMode && !isFineTunedModel(modelId) && !lock.hasStepUp()) {
+      return { ok: false, error: STRICT_MODE_ERROR };
+    }
     const { model } = await store.get();
-    const result = await bridge.selectModel(model.bridgeUrl, modelId);
+    const result = await bridge.selectModel(model.bridgeUrl, modelId, lock.bridgeToken());
     if (result.ok) await store.update({ model: { modelId } });
     return result;
   });
 
   handle(IPC.modelClearCache, async () => {
     const { model } = await store.get();
-    return bridge.clearCache(model.bridgeUrl);
+    return bridge.clearCache(model.bridgeUrl, lock.bridgeToken());
   });
 
   handle(IPC.modelTest, async (_event, text) => {
@@ -108,7 +116,12 @@ export function registerIpc({ store, bridge, downloader, lock, keeper, isAppUrl 
       return { ok: false, error: 'Paste a post to test.' };
     }
     const { model, diet } = await store.get();
-    return bridge.classify(model.bridgeUrl, text.trim().slice(0, MAX_TEST_TEXT), diet);
+    return bridge.classify(
+      model.bridgeUrl,
+      text.trim().slice(0, MAX_TEST_TEXT),
+      diet,
+      lock.bridgeToken(),
+    );
   });
 
   handle(IPC.modelDownload, async (event): Promise<Result<ModelStatus>> => {
@@ -126,9 +139,13 @@ export function registerIpc({ store, bridge, downloader, lock, keeper, isAppUrl 
 
     emit({ phase: 'switching', message: 'Activating fine-tuned LFM2.5-350M…' });
     const { model } = await store.get();
-    const switched = await bridge.selectModel(model.bridgeUrl, FINE_TUNED_MODEL_ID);
+    const switched = await bridge.selectModel(
+      model.bridgeUrl,
+      FINE_TUNED_MODEL_ID,
+      lock.bridgeToken(),
+    );
     if (switched.ok) {
-      await store.update({ model: { modelId: FINE_TUNED_MODEL_ID } });
+      if (lock.isOpen()) await store.update({ model: { modelId: FINE_TUNED_MODEL_ID } });
       emit({ phase: 'ready', message: 'Ready!', percent: 100 });
       return switched;
     }

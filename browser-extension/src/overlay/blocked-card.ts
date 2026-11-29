@@ -47,7 +47,12 @@ const SWALLOWED_EVENTS = [
   'touchend',
 ] as const;
 
-/** Renders the "Content blocked" overlay into an isolated shadow root. */
+/**
+ * Renders the "Content blocked" overlay inside a Shadow DOM root.
+ * Why: Shadow DOM isolates NutriGuard styles from aggressive Instagram/LinkedIn global CSS
+ * resets, while swallowing pointer/touch events on the veil stops accidental clicks from
+ * leaking through to like/open the hidden post underneath.
+ */
 export function createBlockedOverlay({
   verdict,
   kind,

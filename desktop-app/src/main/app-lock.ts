@@ -91,9 +91,14 @@ type Ok = { ok: true; notice?: string };
 type Fail = { ok: false; error: string };
 
 /**
- * The app lock, owned by the main process. Every launch starts locked; the password
- * comes first, then a code texted with Vonage Verify (or a one-time backup code).
- * Wrong tries are rate limited and the limits survive a restart.
+ * The local 2FA privacy lock, owned exclusively by the Electron main process.
+ *
+ * Why this exists:
+ *   Content filters (ED recovery, mental-health presets, custom blocked words) are deeply personal.
+ *   Every launch starts locked: password (scrypt) first, then a Vonage Verify v2 SMS code or a
+ *   single-use offline backup code. While locked ("logged out"), the local bridge still receives
+ *   signed filter syncs so browsing stays protected, while hiding settings from anyone on the PC.
+ *   Wrong tries are rate-limited with exponential backoff persisted across restarts.
  */
 export class AppLock {
   private file: LockFile | null = null;
@@ -106,6 +111,8 @@ export class AppLock {
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private leaseTimer: ReturnType<typeof setInterval> | null = null;
   private queue: Promise<unknown> = Promise.resolve();
+  /** Monotonic counter incremented by lock() so an in-flight async verify can never unlock after lock(). */
+  private lockEpoch = 0;
 
   private readonly idleLockMs: number;
   private readonly stepUpMs: number;
@@ -276,6 +283,7 @@ export class AppLock {
 
   unlock(password: unknown): Promise<LockResult> {
     return this.act(async () => {
+      const epoch = this.lockEpoch;
       const credentials = this.lockFile().credentials;
       if (this.phase !== 'locked' || !credentials)
         return fail('The app isn’t waiting for a password.');
@@ -285,8 +293,10 @@ export class AppLock {
       if (!(await verifyPassword(password, credentials.password))) {
         return this.failAttempt('password', 'Wrong password.');
       }
+      if (this.lockEpoch !== epoch) return fail('NutriGuard was locked. Try again.');
       this.lockFile().attempts.password = freshAttempts();
       await this.save();
+      if (this.lockEpoch !== epoch) return fail('NutriGuard was locked. Try again.');
       this.phase = 'verify';
       this.challenge = 'unlock';
       this.restartIdleTimer();
@@ -311,6 +321,7 @@ export class AppLock {
   /** The second factor, for unlocking or for a strict-mode fresh code. */
   verifyCode(kind: unknown, code: unknown): Promise<LockResult> {
     return this.act(async () => {
+      const epoch = this.lockEpoch;
       const credentials = this.lockFile().credentials;
       const forUnlock = this.challenge === 'unlock' && this.phase === 'verify';
       const forStepUp = this.challenge === 'step-up' && this.phase === 'unlocked';
@@ -326,12 +337,16 @@ export class AppLock {
           typeof code === 'string' ? await matchBackupCode(code, credentials.backupCodes) : -1;
         if (index < 0)
           return this.failAttempt('code', 'That backup code isn’t right or was already used.');
+        // Single-use backup code: null out the slot and persist BEFORE granting unlock.
         credentials.backupCodes.hashes[index] = null;
         this.lockFile().attempts.code = freshAttempts();
         await this.save();
       } else {
         return fail('Unknown code type.');
       }
+
+      // Guard against lock() firing while awaiting Vonage/scrypt: never unlock a locked app.
+      if (this.lockEpoch !== epoch) return fail('NutriGuard was locked. Unlock again.');
 
       this.resetChallenge();
       if (forUnlock) {
@@ -358,6 +373,7 @@ export class AppLock {
   /** Locks right away (Lock now, idle, sleep, window closed). */
   lock(): void {
     if (!this.configured || this.phase === 'locked' || this.phase === 'setup') return;
+    this.lockEpoch += 1;
     this.phase = 'locked';
     this.challenge = null;
     this.stepUp = null;
@@ -365,6 +381,21 @@ export class AppLock {
     this.stopLease();
     void this.syncBridge(); // the bridge hides your filters and refuses changes from now on
     this.emit();
+  }
+
+  /** Locks and waits for `desktop-lock.json` to flush (`unlockedUntil: 0`) before app quit. */
+  async lockAndFlush(): Promise<void> {
+    if (this.configured && this.phase !== 'locked' && this.phase !== 'setup') {
+      this.lockEpoch += 1;
+      this.phase = 'locked';
+      this.challenge = null;
+      this.stepUp = null;
+    }
+    this.clearIdleTimer();
+    this.stopLease();
+    if (this.configured) {
+      await this.syncBridge();
+    }
   }
 
   /** The user did something in the window: push back the idle lock. */
@@ -438,6 +469,7 @@ export class AppLock {
       await this.save();
       await this.writeStrict(false);
       this.stepUp = null;
+      this.sms = null;
       this.resetChallenge();
       this.clearIdleTimer();
       this.stopLease();
@@ -446,7 +478,12 @@ export class AppLock {
     });
   }
 
-  /** Short-lived token the bridge checks before taking filter changes in strict mode. */
+  /**
+   * Short-lived HMAC token checked by the local bridge before accepting filter/model changes
+   * while locked or in strict mode. Intentionally minted even while `phase === 'locked'` so
+   * BridgeKeeper can re-hydrate a restarted bridge with saved filters in the background without
+   * exposing any filter data or signing key to the renderer.
+   */
   bridgeToken(): string | null {
     const key = this.file?.credentials?.signingKey;
     return key ? issueUnlockToken(BRIDGE_SCOPE, BRIDGE_TOKEN_TTL_S, key) : null;
@@ -570,7 +607,12 @@ export class AppLock {
     }
     if (outcome === 'expired') {
       this.sms = null;
-      return fail('This code expired or was entered wrong too often. Send a new one.');
+      // Vonage returns 410 ('expired') after 3 wrong tries too: record the failure locally
+      // so repeated expired/wrong attempts cannot bypass the exponential backoff counter.
+      return this.failAttempt(
+        'code',
+        'This code expired or was entered wrong too often. Send a new one.',
+      );
     }
     if (outcome === 'wrong') return this.failAttempt('code', 'That code isn’t right.');
     this.sms = null;

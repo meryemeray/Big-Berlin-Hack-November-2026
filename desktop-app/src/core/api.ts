@@ -39,7 +39,7 @@ export const IPC = {
   lockChanged: 'lock:changed',
 } as const;
 
-/** Channels that work while the app is locked. Everything else is refused until unlock. */
+/** Channels that work while the app is locked. Unlocked-only lock settings are intentionally excluded. */
 export const LOCK_CHANNELS: ReadonlySet<string> = new Set([
   IPC.lockStatus,
   IPC.lockProtection,
@@ -52,11 +52,6 @@ export const LOCK_CHANNELS: ReadonlySet<string> = new Set([
   IPC.lockSendCode,
   IPC.lockVerifyCode,
   IPC.lockNow,
-  IPC.lockBeginStepUp,
-  IPC.lockCancelStepUp,
-  IPC.lockSetStrictMode,
-  IPC.lockNewBackupCodes,
-  IPC.lockRemove,
 ]);
 
 export type ModelDownloadPhase = 'downloading' | 'importing' | 'switching' | 'ready' | 'error';

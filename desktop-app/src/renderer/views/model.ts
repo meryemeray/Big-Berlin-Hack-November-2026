@@ -337,11 +337,10 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
     } else if (state.ok) {
       const { activeModel, backend, cacheSize, kind } = state.data;
       const label = describeModel(activeModel).label;
+      const deviceLabel = Object.hasOwn(DEVICE_NAMES, backend) ? DEVICE_NAMES[backend] : backend;
       statusTitle.textContent = 'Connected';
       statusDetail.textContent =
-        kind === 'slm'
-          ? `${label} · runs on ${DEVICE_NAMES[backend] ?? backend}`
-          : `${label} · ${backend} backend`;
+        kind === 'slm' ? `${label} · runs on ${deviceLabel}` : `${label} · ${backend} backend`;
       cacheGroup.hidden = cacheSize === null;
       if (cacheSize !== null) {
         cacheText.textContent = `${cacheSize} ${cacheSize === 1 ? 'post' : 'posts'} classified and remembered`;
@@ -349,6 +348,7 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
     } else {
       statusTitle.textContent = 'Not reachable';
       statusDetail.textContent = state.error;
+      cacheGroup.hidden = false;
       cacheText.textContent = 'Connect to the bridge first.';
     }
   }
@@ -357,7 +357,8 @@ export function createModelView(settings: SettingsState, monitor: ModelMonitor):
     const needsDownload =
       status?.kind === 'registry' &&
       !status.availableModels.includes(FINE_TUNED_MODEL_ID) &&
-      status.activeModel !== FINE_TUNED_MODEL_ID;
+      !isFineTunedModel(status.activeModel) &&
+      !status.availableModels.some(isFineTunedModel);
     downloadGroup.hidden = !isDownloading && !needsDownload;
     downloadBtn.disabled = isDownloading;
   }

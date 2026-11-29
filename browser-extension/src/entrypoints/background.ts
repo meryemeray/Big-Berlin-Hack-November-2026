@@ -10,6 +10,12 @@ import { createLimiter } from '../core/limiter';
 import { captionWithTranscript } from '../core/transcript';
 import type { PostSignal, Verdict } from '../core/types';
 
+// Privacy & Security Architecture:
+// All feed classification and Reel speech-to-text run exclusively through this background
+// service worker against loopback-only local servers (127.0.0.1:8787 and 127.0.0.1:8788).
+// Why: social feed captions, media URLs, and spoken audio transcripts contain sensitive
+// personal interests and are never sent to cloud APIs; routing through the SW also avoids
+// mixed-content/CORS exposure to untrusted social-media page scripts.
 const BRIDGE_BASE_URL = 'http://127.0.0.1:8787';
 /** Local speech-to-text service (ml/speech-to-text/serve.py). Optional: videos are still
  * classified from their caption when it isn't running. */
@@ -105,7 +111,7 @@ async function probeHealth(): Promise<SlmHealthResponse> {
     const model =
       typeof rawModel === 'string' && rawModel.trim().length > 0
         ? rawModel.trim()
-        : 'Qwen3.5-0.8B-LoRA';
+        : 'LFM2.5-350M-LoRA';
     const configVersion =
       typeof data.configVersion === 'number' && Number.isFinite(data.configVersion)
         ? data.configVersion
@@ -150,6 +156,7 @@ async function requestTranscript(audioUrl: string): Promise<string> {
     const res = await fetch(`${STT_BASE_URL}/transcribe`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      redirect: 'error',
       body: JSON.stringify({ audioUrl }),
       signal: AbortSignal.timeout(TRANSCRIBE_TIMEOUT_MS),
     });
@@ -159,10 +166,11 @@ async function requestTranscript(audioUrl: string): Promise<string> {
     }
     const data = (await res.json()) as { text?: unknown };
     const text = typeof data.text === 'string' ? data.text.trim() : '';
+    // Log timing and length only — never print private spoken transcripts to DevTools console.
     console.info(
-      '[NutriGuard] transcript in %d ms:',
+      '[NutriGuard] transcript in %d ms (%s)',
       Date.now() - started,
-      text ? text.slice(0, 120) : '(no speech)',
+      text ? `${text.length} chars` : 'no speech',
     );
     return text;
   } catch (error) {
@@ -206,15 +214,15 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
       signal: AbortSignal.timeout(CLASSIFY_TIMEOUT_MS),
     });
     if (!res.ok) {
-      // The content script then shows the demo verdict, so say why here.
-      console.warn(`[NutriGuard] classifier answered ${res.status}; showing the demo verdict`);
+      // Live mode leaves the post unjudged when the local bridge fails.
+      console.warn(`[NutriGuard] classifier answered ${res.status}; leaving post unjudged`);
       return { ok: false };
     }
 
     const raw = (await res.json()) as Record<string, unknown>;
     const verdict = parseSlmVerdict(raw);
     if (!verdict) {
-      console.warn('[NutriGuard] classifier sent an unreadable verdict:', raw);
+      console.warn('[NutriGuard] classifier sent an unreadable verdict; ignoring response');
       return { ok: false };
     }
 
@@ -235,7 +243,8 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
       model,
       latencyMs: typeof latencyRaw === 'number' ? latencyRaw : undefined,
     };
-    // A keyword-rule stand-in: ask again next time, the model may be back by then.
+    // Never cache `:fallback` heuristic verdicts so a temporary model restart cannot poison
+    // the cache once the fine-tuned local SLM comes back online.
     if (!model?.endsWith(':fallback')) setCachedVerdict(key, entry);
     return {
       ok: true,
@@ -243,23 +252,31 @@ async function classifyViaBridge(signal: PostSignal): Promise<SlmClassifyRespons
       ...(configVersion !== undefined ? { configVersion } : {}),
     };
   } catch (error) {
-    console.warn('[NutriGuard] classifier unreachable; showing the demo verdict:', error);
+    console.warn('[NutriGuard] classifier unreachable; leaving post unjudged:', error);
     cachedHealth = { at: Date.now(), value: { online: false } };
     return { ok: false };
   }
 }
 
 export default defineBackground(() => {
-  browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    // Only accept runtime messages from our own extension contexts.
+    if (sender.id && sender.id !== browser.runtime.id) return false;
     if (!isBackgroundRequest(message)) return false;
 
     if (message.type === 'slm:health') {
-      void probeHealth().then(sendResponse);
+      void probeHealth()
+        .then(sendResponse)
+        .catch(() => sendResponse({ online: false } satisfies SlmHealthResponse));
       return true;
     }
 
     if (message.type === 'slm:classify') {
-      void classifyViaBridge(message.signal).then(sendResponse);
+      // Classification requests originate only from feed content scripts running in a tab.
+      if (!sender.tab) return false;
+      void classifyViaBridge(message.signal)
+        .then(sendResponse)
+        .catch(() => sendResponse({ ok: false } satisfies SlmClassifyResponse));
       return true;
     }
 

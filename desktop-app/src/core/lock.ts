@@ -1,7 +1,12 @@
 /**
- * The local app lock, as the renderer sees it. There is no account and no server: the
- * password hash, phone number and backup codes live in the main process only. The
- * renderer gets this status (no secrets) and calls the actions in `NutriGuardApi.lock`.
+ * The local 2FA privacy lock, as the renderer sees it.
+ *
+ * Why a 2FA lock protects local filter settings:
+ *   A user's Digital Diet (eating-disorder recovery presets, mental-health toggles, custom trigger
+ *   topics) can reveal deeply sensitive personal and health information. Protecting it with a
+ *   password + Vonage Verify v2 SMS OTP (plus single-use offline backup codes) keeps filters
+ *   private on shared devices with zero cloud account and zero filter data leaving the machine.
+ *   Secrets live strictly in the Electron main process; the renderer only receives `LockStatus`.
  */
 
 /**

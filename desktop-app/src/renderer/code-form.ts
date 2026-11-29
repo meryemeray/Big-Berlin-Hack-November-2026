@@ -40,7 +40,8 @@ export interface CodeForm {
 export function createCodeForm(opts: CodeFormOptions): CodeForm {
   let status = opts.status;
   let mode: CodeKind = opts.status.smsAvailable || !opts.allowBackup ? 'sms' : 'backup';
-  let timers: number[] = [];
+  let intervals: number[] = [];
+  let timeouts: number[] = [];
   let busy = false;
 
   const el = h('div', { class: 'code-form' });
@@ -49,8 +50,10 @@ export function createCodeForm(opts: CodeFormOptions): CodeForm {
   let input: HTMLInputElement | null = null;
 
   function clearTimers(): void {
-    for (const timer of timers) window.clearInterval(timer);
-    timers = [];
+    for (const timer of intervals) window.clearInterval(timer);
+    for (const timer of timeouts) window.clearTimeout(timer);
+    intervals = [];
+    timeouts = [];
   }
 
   /** Disables `button` and counts down in its label, e.g. "Send a new code (42 s)". */
@@ -69,7 +72,7 @@ export function createCodeForm(opts: CodeFormOptions): CodeForm {
       button.textContent = `${label} (${formatWait(left)})`;
     };
     const timer = window.setInterval(tick, 500);
-    timers.push(timer);
+    intervals.push(timer);
     tick();
   }
 
@@ -99,11 +102,8 @@ export function createCodeForm(opts: CodeFormOptions): CodeForm {
     clearTimers();
     const smsMode = mode === 'sms';
     const submit = h('button', { class: 'button primary', type: 'submit' }, opts.submitLabel);
-    const send = h(
-      'button',
-      { class: 'button', type: 'button' },
-      status.smsSent ? 'Send a new code' : 'Text me a code',
-    );
+    const sendLabel = status.smsSent ? 'Send a new code' : 'Text me a code';
+    const send = h('button', { class: 'button', type: 'button' }, sendLabel);
     const showInput = !smsMode || status.smsSent;
 
     input = showInput
@@ -178,7 +178,7 @@ export function createCodeForm(opts: CodeFormOptions): CodeForm {
           input?.focus();
         } else {
           error.textContent = result.error;
-          countdown(send, send.textContent ?? 'Send a new code', result.status.resendInSeconds);
+          countdown(send, sendLabel, result.status.resendInSeconds);
         }
       });
     });
@@ -200,7 +200,7 @@ export function createCodeForm(opts: CodeFormOptions): CodeForm {
     if (toggle && !status.smsAvailable && !smsMode) toggle.hidden = true;
 
     el.replaceChildren(form, notice, toggle ?? '');
-    countdown(send, send.textContent ?? '', status.resendInSeconds);
+    countdown(send, sendLabel, status.resendInSeconds);
     lockFor(submit, status.codeRetryInSeconds);
   }
 
@@ -210,7 +210,7 @@ export function createCodeForm(opts: CodeFormOptions): CodeForm {
     const timer = window.setTimeout(() => {
       button.disabled = false;
     }, seconds * 1000);
-    timers.push(timer);
+    timeouts.push(timer);
   }
 
   render();

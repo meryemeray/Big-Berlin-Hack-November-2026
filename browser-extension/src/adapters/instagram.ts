@@ -1,10 +1,10 @@
 import { hasAdLabel } from './ads';
 import { altTexts, outermost, OWN_UI_SELECTOR, textOf } from './dom';
+import { isInstagramCdnUrl } from './instagram-preload/parse';
 import type { FeedAdapter } from './types';
 
 const REEL_LINK = 'a[href*="/reel/"], a[href*="/reels/"]';
 const PROFILE_ALT_RE = /profile picture|profilbild/i;
-const SAFE_IG_CDN_RE = /^https:\/\/[^/]+\.(?:cdninstagram\.com|fbcdn\.net)\//i;
 
 function isReelsPage(location: Location): boolean {
   return /^\/reels?\//.test(location.pathname);
@@ -75,7 +75,7 @@ function extractPrimaryImageUrl(post: HTMLElement): string | undefined {
   for (const img of post.querySelectorAll<HTMLImageElement>('img')) {
     if (img.closest('header') || img.closest(OWN_UI_SELECTOR)) continue;
     const src = img.currentSrc || img.getAttribute('src') || '';
-    if (!SAFE_IG_CDN_RE.test(src)) continue;
+    if (!isInstagramCdnUrl(src)) continue;
     if (PROFILE_ALT_RE.test(img.alt || '')) continue;
     const rect = img.getBoundingClientRect();
     const area = (rect.width || img.naturalWidth || 0) * (rect.height || img.naturalHeight || 0);
@@ -90,7 +90,7 @@ function extractPrimaryImageUrl(post: HTMLElement): string | undefined {
   for (const video of post.querySelectorAll<HTMLVideoElement>('video[poster]')) {
     if (video.closest(OWN_UI_SELECTOR)) continue;
     const poster = video.getAttribute('poster') || '';
-    if (SAFE_IG_CDN_RE.test(poster)) return poster;
+    if (isInstagramCdnUrl(poster)) return poster;
   }
   return undefined;
 }
@@ -123,8 +123,12 @@ export const instagramAdapter: FeedAdapter = {
     const permalink = post.querySelector<HTMLAnchorElement>(`a[href*="/p/"], ${REEL_LINK}`);
     if (!permalink) return null;
     // Normalise "/user/p/abc/?img_index=1" and "/p/abc/" to the same key.
-    const match = new URL(permalink.href, location.href).pathname.match(/\/(p|reels?)\/[^/]+/);
-    return match ? match[0] : null;
+    try {
+      const match = new URL(permalink.href, location.href).pathname.match(/\/(p|reels?)\/[^/]+/);
+      return match ? match[0] : null;
+    } catch {
+      return null;
+    }
   },
 
   extractSignal(post, location) {

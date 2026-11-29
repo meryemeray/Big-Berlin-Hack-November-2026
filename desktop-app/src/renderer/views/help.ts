@@ -42,7 +42,7 @@ const LOCK_HELP: [term: string, meaning: string][] = [
 
 const ACTION_HELP: Record<AppAction, string> = {
   allow: 'The post appears as usual.',
-  blur: 'The post is covered by frosted glass with the reason and a health meter. You can still reveal it.',
+  blur: 'The post is covered by frosted glass with the reason and Nutri-Score A–E grade. You can still reveal it.',
   skip: 'The post is taken out of your feed completely. You won’t see it at all.',
 };
 
@@ -71,10 +71,9 @@ const GLOSSARY: [term: string, meaning: string][] = [
     'Your topics',
     'Words you don’t want to see, like “cat”. They’re found in captions, hashtags (#catsofinstagram), Instagram’s image descriptions and what’s said in Reels, and apply to everyone, people you follow included. Posts with none of these words, like a cat video with only music, aren’t caught yet.',
   ],
-  ['Grade', 'A Nutri-Score for the post, like on food labels: A is healthy, E is harmful.'],
   [
-    'Health',
-    'The same idea as a score from 0 to 100: Unhealthy up to 33, Questionable up to 66, Healthy above that.',
+    'Nutri-Score (A–E)',
+    'A five-letter content grade like on European food labels: A is healthy, E is harmful.',
   ],
   ['Confidence', 'How sure the model is about its answer.'],
   [
@@ -87,7 +86,7 @@ const GLOSSARY: [term: string, meaning: string][] = [
   ],
   [
     'Fine-tuned model',
-    'Qwen3.5 0.8B, trained with Distil Labs to spot harmful posts. It reads the caption and the image, and runs on this computer.',
+    'LFM2.5-350M v2 (219 MB Q4_K_M), post-trained with Distil Labs to classify harmful posts 100% locally on this computer — paired with local RapidOCR and optional offline speech-to-text.',
   ],
   [
     'Cache',
@@ -131,9 +130,11 @@ const TROUBLESHOOTING: [question: string, answer: (string | HTMLElement)[]][] = 
   [
     'Only Fast rules is listed',
     [
-      'The rules bridge only lists models that are installed on this computer. To use the fine-tuned model, start its bridge instead with ',
+      'The bridge only lists models installed locally in Ollama. Click Download Fine-Tuned LFM2.5-350M v2 (219 MB) on the Local model page, or run ',
+      h('code', { class: 'code' }, './scripts/pull-model.sh'),
+      ' from the repo root (or ',
       h('code', { class: 'code' }, 'uv run ml/distil-content-guard/serve_local_mps.py'),
-      '. It needs the model adapter from Distil Labs in ml/distil-content-guard/slm-artifact.',
+      ' for direct PyTorch/Metal LoRA inference).',
     ],
   ],
   [

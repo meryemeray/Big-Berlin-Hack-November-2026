@@ -10,8 +10,9 @@ export const HEALTH_BAND_LABELS: Record<HealthBand, string> = {
 };
 
 export function healthBand(score: number): HealthBand {
-  if (score <= 33) return 'poor';
-  if (score <= 66) return 'fair';
+  const s = Number.isFinite(score) ? Math.min(100, Math.max(0, Math.round(score))) : 0;
+  if (s <= 33) return 'poor';
+  if (s <= 66) return 'fair';
   return 'good';
 }
 
@@ -22,7 +23,7 @@ export const NUTRI_SCALE: readonly NutriGrade[] = ['A', 'B', 'C', 'D', 'E'];
  * as the extension and the nutriscore-v2 bridge: A ≈ 94, B ≈ 82, C ≈ 49–58, D ≈ 23–32, E ≈ 5–14.
  */
 export function gradeFromHealth(score: number): NutriGrade {
-  const s = Number.isNaN(score) ? 0 : score;
+  const s = Number.isFinite(score) ? Math.min(100, Math.max(0, Math.round(score))) : 0;
   if (s >= 88) return 'A';
   if (s >= 70) return 'B';
   if (s >= 40) return 'C';

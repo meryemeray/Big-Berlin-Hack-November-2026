@@ -2,8 +2,10 @@ type AttrValue = string | number | boolean | null | undefined;
 type Child = Node | string | null | undefined | false;
 
 /**
- * Tiny element builder. Text children become text nodes, so nothing is ever parsed as
- * HTML (the team's zero-innerHTML rule).
+ * Zero-innerHTML DOM builder for the Electron renderer.
+ * Why: all string children become plain Text nodes and inline `on*` event attributes are
+ * ignored, eliminating DOM-based XSS even when displaying untrusted custom test posts or
+ * bridge responses.
  */
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -13,6 +15,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   const el = document.createElement(tag);
   for (const [name, value] of Object.entries(attrs)) {
     if (value === null || value === undefined || value === false) continue;
+    if (/^on/i.test(name)) continue;
     el.setAttribute(name, value === true ? '' : String(value));
   }
   for (const child of children.flat()) {

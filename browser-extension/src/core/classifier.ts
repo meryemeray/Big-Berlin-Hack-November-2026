@@ -59,16 +59,27 @@ export function parseSlmVerdict(raw: unknown): Verdict | null {
   const flags = [
     ...new Set(
       rawFlags
-        .map((f) => (typeof f === 'string' ? (FLAG_ALIASES[f] ?? f) : ''))
+        .map((f) =>
+          typeof f === 'string'
+            ? Object.hasOwn(FLAG_ALIASES, f)
+              ? (FLAG_ALIASES[f] ?? f)
+              : f
+            : '',
+        )
         .filter((f): f is RuleFlag => VALID_FLAGS.has(f)),
     ),
   ];
 
   let healthScore: number;
-  if (typeof data.healthScore === 'number' && !Number.isNaN(data.healthScore)) {
+  if (typeof data.healthScore === 'number' && Number.isFinite(data.healthScore)) {
     healthScore = clampScore(data.healthScore);
-  } else if (typeof data.severity === 'number' && !Number.isNaN(data.severity)) {
-    healthScore = clampScore(100 - data.severity);
+  } else if (typeof data.severity === 'number' && Number.isFinite(data.severity)) {
+    // Support both legacy 0-100 severity (distil-content-guard) and 0-3 severity (nutriscore-v2).
+    const normalized =
+      data.severity >= 0 && data.severity <= 3
+        ? ([92, 65, 35, 10][Math.round(data.severity)] ?? clampScore(100 - data.severity * 30))
+        : 100 - data.severity;
+    healthScore = clampScore(normalized);
   } else {
     healthScore = data.action === 'allow' ? 92 : 35;
   }

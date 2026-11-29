@@ -59,13 +59,30 @@ interface BlockedEntry {
   variant?: OverlayVariant;
 }
 
-/** Shown on blocked ads. Not a model verdict, so no flags; the overlay hides the health meter. */
+/** Shown on blocked ads. Not a model verdict, so no flags; the overlay hides the Nutri-Score. */
 export const AD_VERDICT: Verdict = Object.freeze({
   action: 'blur',
   flags: [],
   reason: 'Sponsored post. You chose to hide ads.',
   healthScore: 50,
 }) as Verdict;
+
+const MAX_PRELOADED_VERDICTS = 300;
+const MAX_DECISIONS_BY_KEY = 500;
+
+function baseModelId(model: string | undefined): string {
+  return (model ?? '').replace(/:fallback$/, '');
+}
+
+function setBounded<V>(map: Map<string, V>, key: string, value: V, limit: number): void {
+  if (map.has(key)) map.delete(key);
+  map.set(key, value);
+  while (map.size > limit) {
+    const oldest = map.keys().next().value;
+    if (!oldest) break;
+    map.delete(oldest);
+  }
+}
 
 function toExtensionSignal(preloaded: PreloadedPost): PostSignal {
   const { signal, media } = preloaded;
@@ -111,6 +128,10 @@ export class FeedGuard {
   private engine: 'slm' | 'demo' = 'demo';
   private modelName: string | undefined;
   private configVersion: number | undefined;
+  /** Incremented whenever the active diet/model resets so stale in-flight verdicts are ignored. */
+  private slmGeneration = 0;
+  private invalidated = false;
+  private rafId: number | null = null;
   private ready = false;
   private readonly preloadIndex = new PreloadIndex();
   private readonly preloadedVerdicts = new Map<string, Verdict>();
@@ -154,7 +175,14 @@ export class FeedGuard {
 
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     ctx.onInvalidated(() => {
+      this.invalidated = true;
+      this.slmGeneration++;
       if (pollTimer !== null) clearInterval(pollTimer);
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this.scanScheduled = false;
       observer.disconnect();
       stopPreload?.();
       for (const post of [...this.blocked]) this.unblock(post);
@@ -163,12 +191,13 @@ export class FeedGuard {
     });
 
     const applyHealth = (health: { online: boolean; model?: string; configVersion?: number }) => {
+      if (this.invalidated) return;
       const wasReady = this.ready;
       this.ready = true;
       if (health.online) {
         const changed =
           this.engine !== 'slm' ||
-          this.modelName !== health.model ||
+          baseModelId(this.modelName) !== baseModelId(health.model) ||
           (health.configVersion !== undefined && this.configVersion !== health.configVersion);
         this.engine = 'slm';
         this.modelName = health.model;
@@ -193,9 +222,11 @@ export class FeedGuard {
       void checkHealth()
         .catch(() => ({ online: false as const }))
         .then((health) => {
+          if (this.invalidated) return;
           applyHealth(health);
           // Re-sync live if Desktop App updates filter diet or switches models.
           pollTimer = setInterval(() => {
+            if (this.invalidated) return;
             void checkHealth()
               .catch(() => ({ online: false as const }))
               .then(applyHealth);
@@ -266,9 +297,11 @@ export class FeedGuard {
   }
 
   private resetForLiveSlm(): void {
+    this.slmGeneration++;
     for (const post of [...this.blocked]) this.unblock(post);
     this.decisionsByKey.clear();
     this.decisionsByElement = new WeakMap();
+    this.preclassifyQueue.length = 0;
     this.seenCount = 0;
     this.blockedCount = 0;
     this.adsBlocked = 0;
@@ -286,29 +319,35 @@ export class FeedGuard {
   private async drainPreclassifyQueue(): Promise<void> {
     this.preclassifyRunning = true;
     try {
-      while (this.preclassifyQueue.length > 0 && this.engine === 'slm') {
+      while (this.preclassifyQueue.length > 0 && this.engine === 'slm' && !this.invalidated) {
         const next = this.preclassifyQueue.shift();
         if (!next || this.preloadedVerdicts.has(next.signal.id)) continue;
         const signal = toExtensionSignal(next);
         if (!signal.caption && signal.altText.length === 0 && !signal.imageUrl && !signal.audioUrl)
           continue;
+        const generation = this.slmGeneration;
         const verdict = await this.classifier.classify(signal);
+        // Ignore verdicts computed under a previous diet/model generation or after invalidation.
+        if (this.invalidated || generation !== this.slmGeneration) continue;
         // No real answer: leave it for a later try when the post is on screen.
         if (verdict.unavailable) continue;
-        this.preloadedVerdicts.set(next.signal.id, verdict);
+        setBounded(this.preloadedVerdicts, next.signal.id, verdict, MAX_PRELOADED_VERDICTS);
         this.scheduleScan();
       }
+    } catch {
+      // Classifier failures are handled gracefully per post.
     } finally {
       this.preclassifyRunning = false;
     }
   }
 
   private scheduleScan(): void {
-    if (this.scanScheduled) return;
+    if (this.invalidated || this.scanScheduled) return;
     this.scanScheduled = true;
-    requestAnimationFrame(() => {
+    this.rafId = requestAnimationFrame(() => {
+      this.rafId = null;
       this.scanScheduled = false;
-      this.scan();
+      if (!this.invalidated) this.scan();
     });
   }
 
@@ -378,7 +417,7 @@ export class FeedGuard {
     }
     const decision: Decision = { seq: ++this.seenCount, block: false, revealed: false };
     this.decisionsByElement.set(post, decision);
-    if (key) this.decisionsByKey.set(key, decision);
+    if (key) setBounded(this.decisionsByKey, key, decision, MAX_DECISIONS_BY_KEY);
     post.setAttribute(SEQ_ATTR, String(decision.seq));
     this.blockAsAd(post, decision);
   }
@@ -403,7 +442,7 @@ export class FeedGuard {
     const seq = ++this.seenCount;
     const decision: Decision = { seq, block: shouldBlock(seq), revealed: false };
     if (decision.block) this.blockedCount++;
-    if (key) this.decisionsByKey.set(key, decision);
+    if (key) setBounded(this.decisionsByKey, key, decision, MAX_DECISIONS_BY_KEY);
     return decision;
   }
 
@@ -431,7 +470,7 @@ export class FeedGuard {
     const seq = ++this.seenCount;
     const decision: Decision = { seq, block: false, revealed: false };
     this.decisionsByElement.set(post, decision);
-    if (key) this.decisionsByKey.set(key, decision);
+    if (key) setBounded(this.decisionsByKey, key, decision, MAX_DECISIONS_BY_KEY);
     post.setAttribute(SEQ_ATTR, String(seq));
 
     // Instant 0ms path: verdict already computed during Instagram preload window.
@@ -441,11 +480,18 @@ export class FeedGuard {
       return;
     }
 
-    void this.classifier.classify(signal).then((verdict) => {
-      if (preloaded && !verdict.unavailable)
-        this.preloadedVerdicts.set(preloaded.signal.id, verdict);
-      this.applyVerdictDecision(post, decision, verdict, signal.kind);
-    });
+    const generation = this.slmGeneration;
+    void this.classifier
+      .classify(signal)
+      .then((verdict) => {
+        // Drop stale responses if a diet/model switch occurred while this request was in flight.
+        if (this.invalidated || generation !== this.slmGeneration) return;
+        if (preloaded && !verdict.unavailable) {
+          setBounded(this.preloadedVerdicts, preloaded.signal.id, verdict, MAX_PRELOADED_VERDICTS);
+        }
+        this.applyVerdictDecision(post, decision, verdict, signal.kind);
+      })
+      .catch(() => undefined);
   }
 
   private applyVerdictDecision(

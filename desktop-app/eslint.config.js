@@ -22,6 +22,7 @@ export default tseslint.config(
         'error',
         { property: 'innerHTML', message: 'Use createElement + textContent.' },
         { property: 'outerHTML', message: 'Use createElement + textContent.' },
+        { property: 'insertAdjacentHTML', message: 'Use createElement + textContent.' },
       ],
     },
   },

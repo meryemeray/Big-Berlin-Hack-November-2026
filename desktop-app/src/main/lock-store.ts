@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { normalizePhone } from '../core/lock.ts';
@@ -5,6 +6,8 @@ import type { BackupCodeHashes, PasswordHash } from './lock-crypto.ts';
 import { type AttemptState, freshAttempts } from './rate-limit.ts';
 
 export const LOCK_FILE_VERSION = 1;
+const MAX_BACKUP_CODES = 32;
+const MAX_SCRYPT_COST = 2 ** 20;
 
 export interface LockCredentials {
   password: PasswordHash;
@@ -101,7 +104,11 @@ function parseCredentials(raw: unknown): LockCredentials {
   if (!isRecord(raw.password) || typeof raw.password.hash !== 'string') {
     throw new Error('Bad password hash.');
   }
-  if (!isRecord(raw.backupCodes) || !Array.isArray(raw.backupCodes.hashes)) {
+  if (
+    !isRecord(raw.backupCodes) ||
+    !Array.isArray(raw.backupCodes.hashes) ||
+    raw.backupCodes.hashes.length > MAX_BACKUP_CODES
+  ) {
     throw new Error('Bad backup codes.');
   }
   return {
@@ -117,12 +124,27 @@ function parseCredentials(raw: unknown): LockCredentials {
 
 function parseScrypt(raw: Record<string, unknown>): Omit<PasswordHash, 'hash'> {
   const { N, r, p, salt } = raw;
-  if (raw.algo !== 'scrypt' || typeof salt !== 'string') throw new Error('Bad hash.');
+  if (raw.algo !== 'scrypt' || typeof salt !== 'string' || salt.length < 8 || salt.length > 128) {
+    throw new Error('Bad hash.');
+  }
   if (!isFiniteNumber(N) || !isFiniteNumber(r) || !isFiniteNumber(p)) {
     throw new Error('Bad scrypt parameters.');
   }
-  // Refuse silly costs from a tampered file (too weak to mean anything, or too slow to run).
-  if (N < 2 ** 10 || N > 2 ** 20 || r < 1 || r > 32 || p < 1 || p > 16) {
+  if (!Number.isInteger(N) || !Number.isInteger(r) || !Number.isInteger(p)) {
+    throw new Error('Bad scrypt parameters.');
+  }
+  // Refuse tampered scrypt costs: too weak to protect credentials, non-power-of-two N,
+  // or excessive N*r memory products that could OOM the main process on launch.
+  if (
+    N < 2 ** 10 ||
+    N > 2 ** 20 ||
+    (N & (N - 1)) !== 0 ||
+    r < 1 ||
+    r > 32 ||
+    p < 1 ||
+    p > 16 ||
+    N * r > MAX_SCRYPT_COST
+  ) {
     throw new Error('Unsafe scrypt parameters.');
   }
   return { algo: 'scrypt', N, r, p, salt };
@@ -152,22 +174,35 @@ export interface BridgeLockFile {
 }
 
 export class BridgeLockWriter {
+  /** Serialize concurrent lease renewals and lock() writes so a stale renewal never wins. */
+  private queue: Promise<unknown> = Promise.resolve();
+
   constructor(private readonly filePath: string) {}
 
-  async write(state: BridgeLockFile | null): Promise<void> {
-    if (state === null) {
-      await rm(this.filePath, { force: true });
-      return;
-    }
-    await writeAtomic(this.filePath, state);
+  write(state: BridgeLockFile | null): Promise<void> {
+    const run = this.queue.then(async () => {
+      if (state === null) {
+        await rm(this.filePath, { force: true });
+        return;
+      }
+      await writeAtomic(this.filePath, state);
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 }
 
 async function writeAtomic(filePath: string, data: unknown): Promise<void> {
   await mkdir(dirname(filePath), { recursive: true, mode: 0o700 });
-  const temp = `${filePath}.tmp`;
-  await writeFile(temp, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
-  await rename(temp, filePath);
+  // Unique temp file + exclusive creation (`wx`) prevents symlink attacks and concurrent rename races.
+  const temp = `${filePath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+  try {
+    await writeFile(temp, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+    await rename(temp, filePath);
+  } catch (error) {
+    await rm(temp, { force: true }).catch(() => undefined);
+    throw error;
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

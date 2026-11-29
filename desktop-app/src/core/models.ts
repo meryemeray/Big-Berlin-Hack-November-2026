@@ -18,8 +18,8 @@ const TIER_LABELS: Record<ModelTier, string> = {
 const FAMILY_LABELS: [RegExp, string][] = [
   [/qwen3\.?5/i, 'Qwen3.5 0.8B'],
   // The fine-tuned 350M runs are on LFM2.5 (Distil Labs SLMs, see nutriscore-v2/run-log.md).
-  [/distil-lfm2-350m/i, 'LFM2.5 350M'],
   [/lfm2\.?5-1\.?2b/i, 'LFM2.5 1.2B'],
+  [/distil-lfm2-350m|lfm2\.5/i, 'LFM2.5 350M'],
   [/lfm2-1\.2b/i, 'LFM2 1.2B'],
   [/lfm2/i, 'LFM2 350M'],
   [/qwen3/i, 'Qwen3 0.6B'],
@@ -58,7 +58,9 @@ export function describeModel(id: string): ModelInfo {
             ? ' · vision'
             : /-v2$/i.test(id)
               ? ' · v2'
-              : '';
+              : /-v3$/i.test(id)
+                ? ' · v3'
+                : '';
       label = `${family}${variant}`;
     }
   }

@@ -29,6 +29,7 @@ const CDN_HOST_RE = /(^|\.)(cdninstagram\.com|fbcdn\.net)$/i;
 const MAX_CAPTION_CHARS = 2200; // Instagram's own caption limit
 const MAX_HASHTAGS = 30;
 const MAX_NODES_VISITED = 500_000; // safety cap when walking a response
+const MAX_DASH_MANIFEST_CHARS = 128_000; // bound XML regex scanning on untrusted page responses
 const MEDIA_FILE_RE = /\/(\d+_\d+_\d+_n\.(?:jpe?g|webp|heic|png))/i;
 const HASHTAG_RE = /#[\p{L}\p{N}_]+/gu;
 
@@ -104,7 +105,7 @@ function findFeedConnections(root: unknown): Json[] {
       found.push(connection);
       continue;
     }
-    for (const key in o) {
+    for (const key of Object.keys(o)) {
       const child = o[key];
       if (child !== null && typeof child === 'object') stack.push(child);
     }
@@ -176,13 +177,21 @@ export function postFromNode(
 }
 
 /**
- * True for https links on Instagram's CDN. Only these are passed on, so a model server that
- * downloads them can't be pointed at other hosts. The server should check again.
+ * True only for clean HTTPS links on Instagram's CDN (no credentials, non-default ports,
+ * control chars, or path traversal). Why: these URLs are forwarded to the local OCR/STT
+ * servers, so strict client-side allowlisting forms the first SSRF defense layer before the
+ * local servers re-verify on the backend.
  */
 export function isInstagramCdnUrl(url: string): boolean {
+  if (!url || url.length > 4096 || /[\r\n\0]/.test(url)) return false;
+  // Reject dot-segment traversal before WHATWG URL collapses `..` during normalization.
+  if (/(?:^|\/|\\)\.\.(?:\/|\\|[?#]|$)/i.test(url) || /%2e%2e/i.test(url)) return false;
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'https:' && CDN_HOST_RE.test(parsed.hostname);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    if (parsed.port && parsed.port !== '443') return false;
+    return CDN_HOST_RE.test(parsed.hostname);
   } catch {
     return false;
   }
@@ -230,6 +239,7 @@ function pickImage(
 
 /** Link of the audio-only track in a DASH manifest (<AdaptationSet contentType="audio">). */
 export function audioUrlFromDash(manifest: string): string | null {
+  if (manifest.length > MAX_DASH_MANIFEST_CHARS) return null;
   for (const [, attrs = '', body = ''] of manifest.matchAll(
     /<AdaptationSet\b([^>]*)>([\s\S]*?)<\/AdaptationSet>/g,
   )) {
@@ -243,6 +253,7 @@ export function audioUrlFromDash(manifest: string): string | null {
 
 /** mediaPresentationDuration="PT1M3.5S" → 63.5 */
 export function durationFromDash(manifest: string): number | null {
+  if (manifest.length > MAX_DASH_MANIFEST_CHARS) return null;
   const match = /mediaPresentationDuration="PT(?:([\d.]+)H)?(?:([\d.]+)M)?(?:([\d.]+)S)?"/.exec(
     manifest,
   );

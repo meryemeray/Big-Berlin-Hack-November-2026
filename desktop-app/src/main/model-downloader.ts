@@ -1,4 +1,5 @@
 import { execFile as execFileCb } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -130,14 +131,14 @@ export class ModelDownloader {
   ): Promise<Result<InstalledModel>> {
     const emit = (progress: ModelDownloadProgress) => onProgress?.(progress);
     const ggufPath = join(this.modelsDir, FINE_TUNED_GGUF_FILENAME);
-    const tmpPath = `${ggufPath}.tmp`;
+    const tmpPath = `${ggufPath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
     const modelfilePath = join(this.modelsDir, 'Modelfile');
 
     try {
       await mkdir(this.modelsDir, { recursive: true });
       emit({
         phase: 'downloading',
-        message: 'Downloading fine-tuned LFM2.5-350M (229 MB)…',
+        message: 'Downloading fine-tuned LFM2.5-350M v2 (219 MB)…',
         percent: 0,
       });
 
@@ -192,6 +193,7 @@ export class ModelDownloader {
         signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
       });
       if (response.status >= 300 && response.status < 400) {
+        await response.body?.cancel().catch(() => undefined);
         const location = response.headers.get('location');
         if (!location) throw new Error('Download redirect missing Location header.');
         currentUrl = new URL(location, currentUrl).href;
