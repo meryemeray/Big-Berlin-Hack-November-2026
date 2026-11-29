@@ -1,7 +1,9 @@
 {
   "name": "nutriguard-desktop",
-  "productName": "NutriGuard",
-  "description": "NutriGuard desktop app: choose what you don't want to see and manage the local model.",
+  "productName": "Sift",
+  "description": "Sift desktop app: choose what you don't want to see and manage the local model.",
+  "author": "Sift Team <team@sift.local>",
+  "homepage": "https://github.com/meryemeray/Big-Berlin-Hack-November-2026",
   "version": "0.1.0",
   "private": true,
   "type": "module",

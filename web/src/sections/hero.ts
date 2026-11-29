@@ -126,10 +126,10 @@ export function createHero(
     primaryCta.removeAttribute('rel');
     if (primaryArtifact?.live) {
       primaryCtaLabel.textContent = `Get Sift for ${platform.label} (${primaryArtifact.format})`;
-      metaVersion.textContent = `${next.appVersion} · ${primaryArtifact.sizeLabel} installer + ${next.modelVersion} (${next.modelSizeLabel}) · Free & MIT`;
+      metaVersion.textContent = `${next.appVersion} · ${primaryArtifact.sizeLabel} installer + ${next.modelVersion} (${next.modelSizeLabel}) · macOS · Windows · Linux`;
     } else {
       primaryCtaLabel.textContent = `Get Sift for ${platform.label}`;
-      metaVersion.textContent = `${next.appVersion} · Chrome/Firefox .zip + ${next.modelVersion} (${next.modelSizeLabel}) · Free & MIT`;
+      metaVersion.textContent = `${next.appVersion} · Chrome/Firefox .zip + ${next.modelVersion} (${next.modelSizeLabel}) · macOS · Windows · Linux`;
     }
   }
 

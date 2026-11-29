@@ -1,6 +1,6 @@
 {
   "name": "nutriguard-extension",
-  "description": "NutriGuard browser extension: blurs harmful posts on Instagram and LinkedIn.",
+  "description": "Sift browser extension: blurs harmful posts on Instagram and LinkedIn.",
   "private": true,
   "version": "0.1.0",
   "type": "module",

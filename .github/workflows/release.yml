@@ -1,0 +1,128 @@
+name: Release Sift Desktop & Extensions
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing or new GitHub Release tag (e.g. v0.7.0-sift)
+        required: true
+        default: v0.7.0-sift
+        type: string
+  push:
+    tags:
+      - 'v*-sift'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-upload:
+    name: Build (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS
+            os: macos-latest
+            platform: macos
+          - label: Linux
+            os: ubuntu-latest
+            platform: linux
+          - label: Windows + Extensions
+            os: windows-latest
+            platform: windows
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+
+      - name: Install desktop-app dependencies
+        working-directory: desktop-app
+        run: npm ci
+
+      - name: Package macOS installers (.dmg + .zip)
+        if: matrix.platform == 'macos'
+        working-directory: desktop-app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run dist:mac
+
+      - name: Package Linux installers (.AppImage + .deb)
+        if: matrix.platform == 'linux'
+        working-directory: desktop-app
+        run: npm run dist:linux
+
+      - name: Package Windows installer (.exe) and Browser Extensions (.zip)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          Push-Location desktop-app
+          npm run dist:win
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          Push-Location browser-extension
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx wxt zip -b firefox
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+
+      - name: Upload release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          RELEASE_TAG="${INPUT_TAG:-$REF_NAME}"
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
+            echo "Invalid release tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          VERSION="${RELEASE_TAG#v}"
+          VERSION="${VERSION%%-*}"
+          STAGE="$(mktemp -d)"
+
+          if [ "$PLATFORM" = "macos" ]; then
+            DMG=$(find desktop-app/release -name "*.dmg" | head -n 1)
+            ZIP=$(find desktop-app/release -name "*.zip" | head -n 1)
+            [ -n "$DMG" ] && cp "$DMG" "$STAGE/Sift-${VERSION}-mac-arm64.dmg"
+            [ -n "$ZIP" ] && cp "$ZIP" "$STAGE/Sift-${VERSION}-mac-arm64.zip"
+          elif [ "$PLATFORM" = "linux" ]; then
+            APPIMAGE=$(find desktop-app/release -name "*.AppImage" | head -n 1)
+            DEB=$(find desktop-app/release -name "*.deb" | head -n 1)
+            [ -n "$APPIMAGE" ] && cp "$APPIMAGE" "$STAGE/Sift-${VERSION}-linux-x86_64.AppImage"
+            [ -n "$DEB" ] && cp "$DEB" "$STAGE/Sift-${VERSION}-linux-amd64.deb"
+          elif [ "$PLATFORM" = "windows" ]; then
+            EXE=$(find desktop-app/release -maxdepth 2 -name "*Setup*.exe" ! -name "*uninstaller*" | head -n 1)
+            CHROME=$(find browser-extension/dist -name "*-chrome.zip" | head -n 1)
+            FIREFOX=$(find browser-extension/dist -name "*-firefox.zip" | head -n 1)
+            [ -n "$EXE" ] && cp "$EXE" "$STAGE/Sift-Setup-${VERSION}-win-x64.exe"
+            [ -n "$CHROME" ] && cp "$CHROME" "$STAGE/sift-extension-${VERSION}-chrome.zip"
+            [ -n "$FIREFOX" ] && cp "$FIREFOX" "$STAGE/sift-extension-${VERSION}-firefox.zip"
+          fi
+
+          ls -lh "$STAGE"
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --title "Sift v${VERSION} — Desktop App & Browser Extension" --generate-notes || true
+          fi
+          for attempt in 1 2 3; do
+            if gh release upload "$RELEASE_TAG" "$STAGE"/* --clobber; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
