@@ -155,6 +155,51 @@ describe('createBridgeClassifier', () => {
     expect(await classifier.checkHealth?.()).toEqual({ online: false });
     expect(await classifier.classify(post)).toEqual({ ...MOCK_VERDICT, unavailable: true });
   });
+
+  describe('classifyFrame', () => {
+    const frame = { timeSec: 15, image: 'data:image/jpeg;base64,AAAA' };
+    const frameVerdict: Verdict = {
+      action: 'skip',
+      flags: ['scam_fomo'],
+      reason: 'Crypto lure in the video.',
+      healthScore: 10,
+    };
+    const base = {
+      health: async () => ({ online: true }),
+      classify: async () => ({ ok: false as const }),
+    };
+
+    it("returns the frame's verdict, or null when the frame had nothing to read", async () => {
+      const sent: unknown[] = [];
+      const classifier = createBridgeClassifier({
+        ...base,
+        classifyFrame: async (signal, f) => {
+          sent.push([signal, f]);
+          return { ok: true, verdict: f.timeSec === 15 ? frameVerdict : null };
+        },
+      });
+      expect(await classifier.classifyFrame?.(post, frame)).toEqual(frameVerdict);
+      expect(await classifier.classifyFrame?.(post, { ...frame, timeSec: 30 })).toBeNull();
+      expect(sent[0]).toEqual([post, frame]);
+    });
+
+    it('never makes up a verdict when the bridge fails (no demo stand-in for frames)', async () => {
+      const failing = createBridgeClassifier({
+        ...base,
+        classifyFrame: async () => ({ ok: false }),
+      });
+      const throwing = createBridgeClassifier({
+        ...base,
+        classifyFrame: async () => {
+          throw new Error('ECONNREFUSED');
+        },
+      });
+      const without = createBridgeClassifier(base);
+      expect(await failing.classifyFrame?.(post, frame)).toBeNull();
+      expect(await throwing.classifyFrame?.(post, frame)).toBeNull();
+      expect(await without.classifyFrame?.(post, frame)).toBeNull();
+    });
+  });
 });
 
 describe('health bands', () => {

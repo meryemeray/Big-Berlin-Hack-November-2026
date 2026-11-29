@@ -1,5 +1,10 @@
 import { browser } from 'wxt/browser';
-import type { SlmClassifyResponse, SlmHealthResponse } from './messages';
+import type {
+  FramePayload,
+  SlmClassifyResponse,
+  SlmFrameResponse,
+  SlmHealthResponse,
+} from './messages';
 import { clampScore } from './rules';
 import type { GuardAction, NutriGrade, PostSignal, RuleFlag, Verdict } from './types';
 
@@ -7,6 +12,11 @@ export interface Classifier {
   classify(signal: PostSignal): Promise<Verdict>;
   /** Optional health probe for live local SLM bridges. */
   checkHealth?(): Promise<SlmHealthResponse>;
+  /**
+   * Classifies the post again with what one frame of its video shows. Null when the frame had
+   * nothing to read or the bridge couldn't answer: the post keeps its own verdict.
+   */
+  classifyFrame?(signal: PostSignal, frame: FramePayload): Promise<Verdict | null>;
 }
 
 const VALID_ACTIONS: ReadonlySet<string> = new Set<GuardAction>(['allow', 'warn', 'blur', 'skip']);
@@ -111,6 +121,7 @@ export function parseSlmVerdict(raw: unknown): Verdict | null {
 export interface BridgeTransport {
   health(): Promise<SlmHealthResponse>;
   classify(signal: PostSignal): Promise<SlmClassifyResponse>;
+  classifyFrame?(signal: PostSignal, frame: FramePayload): Promise<SlmFrameResponse>;
 }
 
 /**
@@ -137,6 +148,16 @@ export function createBridgeClassifier(transport: BridgeTransport): Classifier {
       // Marked, so live mode doesn't blur a real post with the made-up demo reason.
       return { ...(await mockClassifier.classify(signal)), unavailable: true };
     },
+
+    async classifyFrame(signal, frame) {
+      if (!transport.classifyFrame) return null;
+      try {
+        const response = await transport.classifyFrame(signal, frame);
+        return response.ok ? response.verdict : null;
+      } catch {
+        return null;
+      }
+    },
   };
 }
 
@@ -144,4 +165,6 @@ export const bridgeClassifier: Classifier = createBridgeClassifier({
   health: () => browser.runtime.sendMessage({ type: 'slm:health' }) as Promise<SlmHealthResponse>,
   classify: (signal) =>
     browser.runtime.sendMessage({ type: 'slm:classify', signal }) as Promise<SlmClassifyResponse>,
+  classifyFrame: (signal, frame) =>
+    browser.runtime.sendMessage({ type: 'slm:frame', signal, frame }) as Promise<SlmFrameResponse>,
 });

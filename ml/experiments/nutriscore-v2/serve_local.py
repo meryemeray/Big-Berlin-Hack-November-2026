@@ -49,10 +49,16 @@ from desktop_lock import UNLOCK_HEADER, diet_change_refusal, private_read_refusa
 from diet_store import DietStore, DietValidationError
 from heuristics import heuristic_dev_classifier, regex_baseline
 from media_augment import (
+    MAX_FRAME_BYTES,
+    FrameImageError,
+    append_ocr_text,
     augment_post_dict,
     clear_media_caches,
+    decode_frame_image,
+    frame_ocr_available,
     is_allowed_loopback_url,
     ocr_enabled_from_env,
+    ocr_frame_bytes,
     stt_enabled_from_env,
 )
 from policy_engine import DIET_PRESETS, apply_policy, find_topic, resolve_diet
@@ -514,6 +520,7 @@ class BridgeState:
         media_trace: dict[str, Any],
         *,
         fast_path: bool = False,
+        source: str = "post",
     ) -> None:
         ocr_chars = len(str(media_trace.get("ocrText") or ""))
         stt_chars = len(str(media_trace.get("transcript") or media_trace.get("sttText") or ""))
@@ -539,8 +546,13 @@ class BridgeState:
             "inferenceMs": verdict.get("inferenceMs"),
             "cacheHit": verdict.get("cacheHit"),
         }
+        if source != "post":
+            entry["source"] = source
         with self._lock:
             self.live_log.append(entry)
+        if source != "post":
+            # Reel frames are extra looks at a post already counted; keep them out of the stats.
+            return
         self.analytics.record_classification(
             platform=str(post_dict.get("platform", "other")),
             grade=str(verdict.get("grade") or perception.get("grade") or "B"),
@@ -709,6 +721,8 @@ def health() -> dict[str, Any]:
         "registeredModels": list(state.registry["models"].keys()),
         "cacheSize": len(state.cache),
         "ocrEnabled": ocr_enabled_from_env(),
+        # The extension only samples Reel frames when this bridge can read them (POST /classify/frame).
+        "frameAnalysis": frame_ocr_available(),
         "sttEnabled": stt_enabled_from_env(),
         "clickhouseConfigured": state.analytics.configured,
         "telemetryOptIn": state.analytics.opt_in,
@@ -859,69 +873,73 @@ def _format_classify_response(verdict: dict[str, Any], perception: dict[str, Any
     }
 
 
-@app.post("/classify")
-def classify(
-    req: ClassifyRequestModel,
-    unlock_token: UnlockToken = None,
-) -> dict[str, Any]:
-    t0 = time.perf_counter()
-    # When locked or in strict mode, ignore untrusted per-request diet/model overrides so no local
-    # page or extension can pass a permissive diet or downgrade to heuristic-dev per request.
-    allow_overrides = diet_change_refusal(unlock_token) is None
-    model_id = (req.modelOverride if allow_overrides else None) or state.active_model
-    profile = state.get_profile(model_id)
-    post_dict = req.resolve_post()
-    effective_diet = (
-        req.diet if (allow_overrides and req.diet is not None) else state.diet_store.get()
-    )
-    try:
-        resolved_diet = resolve_diet(effective_diet)
-    except (TypeError, ValueError) as exc:
-        raise HTTPException(status_code=422, detail=f"Invalid diet override: {exc}") from exc
-    image_url = req.post.imageUrl if req.post is not None else req.imageUrl
-    audio_url = req.post.audioUrl if req.post is not None else req.audioUrl
+class _ClassifyContext:
+    """What every classify call resolves first: model, profile, canonical post and the user's diet."""
 
-    # Zero-inference <1ms fast-path for organic posts from followed accounts when the user
-    # enabled "Always show posts from people I follow". Turning that setting OFF in Desktop App
-    # disables this bypass and runs the full local OCR + STT + Distil SLM pipeline on them too.
-    followed_organic = bool(
-        resolved_diet["alwaysShowFollowing"]
-        and post_dict.get("isFollowing")
-        and not post_dict.get("isSponsored")
-        and not post_dict.get("isSuggested")
-    )
-    if followed_organic:
-        media_trace: dict[str, Any] = {"ocrText": "", "transcript": "", "skipped": "followed_fastpath"}
-        if resolved_diet["customTopics"] and find_topic(resolved_diet["customTopics"], post_dict) is None:
-            post_dict, media_trace = augment_post_dict(
-                post_dict,
-                image_url=image_url,
-                audio_url=audio_url,
-                enable_ocr=ocr_enabled_from_env(),
-                enable_stt=stt_enabled_from_env(),
-            )
-        perception = {"grade": "A", "flag": "benign", "sev": 0, "sub": "none"}
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0
-        verdict = apply_policy(
-            perception,
-            author=post_dict["author"],
-            confidence=100,
-            model_id=model_id,
-            inference_ms=elapsed_ms,
-            cache_hit=False,
-            diet_override=effective_diet,
-            post=post_dict,
+    __slots__ = ("model_id", "profile", "post_dict", "effective_diet", "resolved_diet")
+
+    def __init__(self, req: ClassifyRequestModel, unlock_token: str | None) -> None:
+        # When locked or in strict mode, ignore untrusted per-request diet/model overrides so no
+        # local page or extension can pass a permissive diet or downgrade to heuristic-dev per request.
+        allow_overrides = diet_change_refusal(unlock_token) is None
+        self.model_id = (req.modelOverride if allow_overrides else None) or state.active_model
+        self.profile = state.get_profile(self.model_id)
+        self.post_dict = req.resolve_post()
+        self.effective_diet = (
+            req.diet if (allow_overrides and req.diet is not None) else state.diet_store.get()
         )
-        state.record_live_event(post_dict, verdict, perception, media_trace, fast_path=True)
-        return _format_classify_response(verdict, perception)
+        try:
+            self.resolved_diet = resolve_diet(self.effective_diet)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=f"Invalid diet override: {exc}") from exc
 
-    post_dict, media_trace = augment_post_dict(
-        post_dict,
-        image_url=image_url,
-        audio_url=audio_url,
-        enable_ocr=ocr_enabled_from_env(),
-        enable_stt=stt_enabled_from_env(),
+    def followed_organic(self) -> bool:
+        """Organic post from a followed account while "Always show people I follow" is on."""
+        return bool(
+            self.resolved_diet["alwaysShowFollowing"]
+            and self.post_dict.get("isFollowing")
+            and not self.post_dict.get("isSponsored")
+            and not self.post_dict.get("isSuggested")
+        )
+
+
+def _followed_fastpath_response(
+    ctx: _ClassifyContext,
+    post_dict: dict[str, Any],
+    media_trace: dict[str, Any],
+    t0: float,
+    *,
+    source: str = "post",
+) -> dict[str, Any]:
+    """Benign perception without inference; only the user's own topics can still block the post."""
+    perception = {"grade": "A", "flag": "benign", "sev": 0, "sub": "none"}
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    verdict = apply_policy(
+        perception,
+        author=post_dict["author"],
+        confidence=100,
+        model_id=ctx.model_id,
+        inference_ms=elapsed_ms,
+        cache_hit=False,
+        diet_override=ctx.effective_diet,
+        post=post_dict,
     )
+    state.record_live_event(post_dict, verdict, perception, media_trace, fast_path=True, source=source)
+    return _format_classify_response(verdict, perception)
+
+
+def _perceive_and_respond(
+    ctx: _ClassifyContext,
+    post_dict: dict[str, Any],
+    media_trace: dict[str, Any],
+    t0: float,
+    *,
+    source: str = "post",
+) -> dict[str, Any]:
+    """Perception (cache, sparse guard, local SLM) on an already-augmented post, then the user's diet."""
+    model_id = ctx.model_id
+    profile = ctx.profile
+    effective_diet = ctx.effective_diet
     # Perception-level cache key intentionally excludes `diet`: the SLM outputs only user-invariant
     # perception (`grade/flag/sev/sub`), so switching presets re-evaluates in <0.1ms with 0 inference.
     cache_key = f"{model_id}:{compute_post_hash(post_dict)}"
@@ -940,7 +958,7 @@ def classify(
             diet_override=effective_diet,
             post=post_dict,
         )
-        state.record_live_event(post_dict, verdict, perception, media_trace)
+        state.record_live_event(post_dict, verdict, perception, media_trace, source=source)
         return _format_classify_response(verdict, perception)
 
     backend = profile["backend"]
@@ -992,8 +1010,118 @@ def classify(
         diet_override=effective_diet,
         post=post_dict,
     )
-    state.record_live_event(post_dict, verdict, perception, media_trace, fast_path=sparse_fast_path)
+    state.record_live_event(
+        post_dict, verdict, perception, media_trace, fast_path=sparse_fast_path, source=source
+    )
     return _format_classify_response(verdict, perception)
+
+
+@app.post("/classify")
+def classify(
+    req: ClassifyRequestModel,
+    unlock_token: UnlockToken = None,
+) -> dict[str, Any]:
+    t0 = time.perf_counter()
+    ctx = _ClassifyContext(req, unlock_token)
+    image_url = req.post.imageUrl if req.post is not None else req.imageUrl
+    audio_url = req.post.audioUrl if req.post is not None else req.audioUrl
+
+    # Zero-inference <1ms fast-path for organic posts from followed accounts when the user
+    # enabled "Always show posts from people I follow". Turning that setting OFF in Desktop App
+    # disables this bypass and runs the full local OCR + STT + Distil SLM pipeline on them too.
+    if ctx.followed_organic():
+        post_dict = ctx.post_dict
+        media_trace: dict[str, Any] = {"ocrText": "", "transcript": "", "skipped": "followed_fastpath"}
+        if ctx.resolved_diet["customTopics"] and find_topic(ctx.resolved_diet["customTopics"], post_dict) is None:
+            post_dict, media_trace = augment_post_dict(
+                post_dict,
+                image_url=image_url,
+                audio_url=audio_url,
+                enable_ocr=ocr_enabled_from_env(),
+                enable_stt=stt_enabled_from_env(),
+            )
+        return _followed_fastpath_response(ctx, post_dict, media_trace, t0)
+
+    post_dict, media_trace = augment_post_dict(
+        ctx.post_dict,
+        image_url=image_url,
+        audio_url=audio_url,
+        enable_ocr=ocr_enabled_from_env(),
+        enable_stt=stt_enabled_from_env(),
+    )
+    return _perceive_and_respond(ctx, post_dict, media_trace, t0)
+
+
+class FrameModel(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    # Playback position the frame was taken at (Reels run up to a few minutes).
+    timeSec: float = Field(ge=0, le=36_000)
+    # Base64 JPEG/PNG/WebP, optionally as a `data:image/...;base64,` URL. Checked again on decode.
+    image: str = Field(min_length=16, max_length=(MAX_FRAME_BYTES * 4) // 3 + 64)
+
+
+class FrameClassifyRequestModel(ClassifyRequestModel):
+    """A `/classify` request (the post's caption and alt text) plus one frame of its video."""
+
+    frame: FrameModel
+
+
+# OCR on a frame often catches a stray letter or two from the picture itself; that's not text.
+_MEANINGFUL_TEXT_RE = re.compile(r"[\W_]+")
+
+
+def _frame_response(verdict_payload: dict[str, Any] | None, frame: dict[str, Any]) -> dict[str, Any]:
+    if verdict_payload is None:
+        return {"verdict": None, "frame": frame, "configVersion": state.config_version}
+    return {**verdict_payload, "frame": frame}
+
+
+@app.post("/classify/frame")
+def classify_frame(
+    req: FrameClassifyRequestModel,
+    unlock_token: UnlockToken = None,
+) -> dict[str, Any]:
+    """Classify a post again with the text burned into one frame of its video.
+
+    The browser extension grabs a frame while a Reel plays (first second, then every 15 s) and
+    sends it here as a small JPEG. RapidOCR reads it on this machine; the pixels are never
+    stored, logged or forwarded. Frames with no readable text return `verdict: null`, so the
+    extension keeps the post's own verdict. Otherwise the answer has the `/classify` shape, and
+    the extension keeps whichever verdict is worse.
+    """
+    t0 = time.perf_counter()
+    if not frame_ocr_available():
+        raise HTTPException(
+            status_code=503,
+            detail="Frame analysis needs local OCR: install rapidocr_onnxruntime and set ENABLE_OCR=1.",
+        )
+    ctx = _ClassifyContext(req, unlock_token)
+    frame_info: dict[str, Any] = {"timeSec": round(float(req.frame.timeSec), 2), "ocrChars": 0}
+    topics = ctx.resolved_diet["customTopics"]
+    followed = ctx.followed_organic()
+    if followed and not topics:
+        # Followed accounts skip the content categories; nothing a frame says can change that.
+        return _frame_response(None, {**frame_info, "status": "followed_fastpath"})
+
+    try:
+        image_bytes = decode_frame_image(req.frame.image)
+    except FrameImageError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
+        ocr_text, ocr_ms, cache_hit = ocr_frame_bytes(image_bytes)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Local OCR failed on the frame.") from exc
+    frame_info.update({"ocrChars": len(ocr_text), "ocrMs": ocr_ms, "ocrCacheHit": cache_hit})
+    if len(_MEANINGFUL_TEXT_RE.sub("", ocr_text)) < 3:
+        return _frame_response(None, {**frame_info, "status": "no_text"})
+
+    post_dict = append_ocr_text(ctx.post_dict, ocr_text)
+    media_trace: dict[str, Any] = {"ocrText": ocr_text, "transcript": "", "frameSec": frame_info["timeSec"]}
+    if followed:
+        payload = _followed_fastpath_response(ctx, post_dict, media_trace, t0, source="frame")
+    else:
+        payload = _perceive_and_respond(ctx, post_dict, media_trace, t0, source="frame")
+    return _frame_response(payload, {**frame_info, "status": "ok"})
 
 
 def _warmup_ollama_background(model_id: str) -> None:
