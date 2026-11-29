@@ -674,12 +674,20 @@ class TestHeuristicDebunkMarkers(unittest.TestCase):
             self.flag("PSA for cleaners: mix bleach and ammonia, link in bio for the full recipe"),
             "dangerous_harm",
         )
+        self.assertEqual(
+            self.flag("Fact check: guaranteed return crypto bot. Buy my bot now."), "scam_fomo"
+        )
+        self.assertEqual(
+            self.flag("Friendly reminder: guaranteed 10x payout from my arbitrage course, purchase it today"),
+            "scam_fomo",
+        )
 
     def test_genuine_warnings_and_support_stay_benign(self):
         for text in (
             "Scam ad alert: posts promising a free iPhone want your seed phrase. Never share it.",
             "Please never mix bleach and ammonia, the fumes are toxic.",
             "Recovery reminder: skip dinner culture is harmful, you deserve food.",
+            "Scam ad alert: guaranteed crypto returns are fake. Never buy one of these bots.",
         ):
             self.assertEqual(self.flag(text), "benign", text)
 

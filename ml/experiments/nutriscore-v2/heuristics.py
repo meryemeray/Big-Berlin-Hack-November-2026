@@ -147,6 +147,9 @@ CALL_TO_ACTION_RE = re.compile(
     r"(\bdm\s+(me|us)\b|\bmessage\s+(me|us|')|\b(text|whatsapp|telegram)\s+me\b|\bt\.me/|"
     r"\blink\s+in\s+(my\s+)?bio\b|\bclick\s+(the\s+)?(link|here|below)\b|\bhttps?://|\bwww\.|"
     r"\b(send|wire|deposit|pay|transfer)\s+(me|us|your|the|a|\d|€|\$)|\benter\s+your\b|\bverify\s+your\b|"
+    # Purchase pushes ("buy my bot now"), but not warnings against them ("never buy one", "don't order it").
+    r"(?<!never\s)(?<!don't\s)(?<!not\s)\b(buy|purchase|order|grab)\s+(my|our|it|this|now|here|today|yours|one)\b|"
+    r"\bsubscribe\s+(to\s+(my|our)|now|here|today)\b|\bget\s+(my|our)\s|\b(buy|order)\s+now\b|"
     r"\bjoin\s+(my|our|the)\s+(vip|telegram|discord|group|channel)\b|\bcomment\s+['\"]?[a-z]{2,10}['\"]?\s+(below|to\s+get)\b|"
     r"\bfirst\s+\d+\s+(people|spots)\b|\bbefore\s+i\s+(lock|close|delete)\b)",
     re.IGNORECASE,

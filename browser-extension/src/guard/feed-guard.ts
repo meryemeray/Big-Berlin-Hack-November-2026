@@ -165,6 +165,10 @@ export class FeedGuard {
       ? null
       : new ResizeObserver((entries) => {
           for (const { target } of entries) {
+            if (!target.isConnected) {
+              this.resizeWatch?.unobserve(target);
+              continue;
+            }
             if (this.blocked.has(target as HTMLElement) && this.mode === 'blur') {
               markMedia(target as HTMLElement);
             }
@@ -399,7 +403,11 @@ export class FeedGuard {
 
     for (const post of [...this.blocked]) {
       if (!post.isConnected) {
+        // The site unmounted it (feed virtualization). Stop observing it so the ResizeObserver
+        // doesn't keep the detached card and its overlay alive. Its attributes stay, so it is
+        // still blurred if the site mounts the same node again.
         this.blocked.delete(post);
+        this.resizeWatch?.unobserve(post);
         continue;
       }
       // Frameworks re-render children and lazy media loads late: re-mark, restore the overlay.
