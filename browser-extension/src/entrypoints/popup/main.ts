@@ -6,6 +6,11 @@ import type {
   SlmHealthRequest,
   SlmHealthResponse,
 } from '../../core/messages';
+import {
+  briefForPlatform,
+  briefForUrl,
+  type PlatformBrief,
+} from '../../core/platform-brief';
 import { popupLocks, type Restriction, restriction } from '../../core/strict-mode';
 import { blockAdsSetting, blockModeSetting, readBlockAds, readBlockMode } from '../../settings';
 import '../../styles/tokens.css';
@@ -41,6 +46,148 @@ const modeInputs = [...document.querySelectorAll<HTMLInputElement>('input[name="
 const adsToggle = getElement('block-ads') as HTMLInputElement;
 const adsCountEl = getElement('ads-count');
 const strictNoteEl = getElement('strict-note');
+
+// ---- Expandable Top Platform Nutrition Facts -------------------------------
+
+const briefDrawerEl = getElement('platform-brief') as HTMLDetailsElement;
+const briefTitleEl = getElement('brief-title');
+const briefGapEl = getElement('brief-gap');
+const briefScaleEl = getElement('brief-scale');
+const briefRiskEl = getElement('brief-risk');
+const briefMetersEl = getElement('brief-meters');
+const briefFactsEl = getElement('brief-facts');
+const briefWatchoutsEl = getElement('brief-watchouts');
+const briefScamEl = getElement('brief-scam');
+const briefPatternsEl = getElement('brief-patterns');
+
+const RISK_SHORT_LABELS: Record<PlatformBrief['scamRisk'], string> = {
+  low: 'Low scam risk',
+  moderate: 'Moderate scam risk',
+  high: 'High scam risk',
+  critical: 'Critical scam risk',
+};
+
+let renderedBriefDomain: string | null = null;
+let userToggledBrief = false;
+
+briefDrawerEl.addEventListener('toggle', () => {
+  userToggledBrief = true;
+});
+
+function buildMeterRow(label: string, score: number, badgeText: string): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'nf-meter-row';
+
+  const head = document.createElement('div');
+  head.className = 'nf-meter-head';
+  const name = document.createElement('span');
+  name.className = 'nf-meter-label';
+  name.textContent = label;
+  const val = document.createElement('span');
+  val.className = 'nf-meter-val';
+  const level = score >= 75 ? 'high' : score >= 45 ? 'mid' : 'low';
+  val.dataset.level = level;
+  val.textContent = `${badgeText} · ${score}%`;
+  head.append(name, val);
+
+  const track = document.createElement('div');
+  track.className = 'nf-track';
+  const fill = document.createElement('div');
+  fill.className = 'nf-fill';
+  fill.dataset.level = level;
+  fill.style.width = `${Math.max(4, score)}%`;
+  track.appendChild(fill);
+
+  row.append(head, track);
+  return row;
+}
+
+function buildFactRow(term: string, detail: string): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'nf-fact-row';
+  const dt = document.createElement('dt');
+  dt.textContent = term;
+  const dd = document.createElement('dd');
+  dd.textContent = detail;
+  wrap.append(dt, dd);
+  return wrap;
+}
+
+function renderBrief(brief: PlatformBrief | null, isFeedActive: boolean): void {
+  if (!brief) {
+    briefDrawerEl.hidden = true;
+    renderedBriefDomain = null;
+    return;
+  }
+
+  briefDrawerEl.hidden = false;
+  if (renderedBriefDomain !== brief.domain) {
+    renderedBriefDomain = brief.domain;
+    briefTitleEl.textContent = brief.displayName;
+    briefGapEl.textContent = `Claims ${brief.policyGrade} → Reality ${brief.observedGrade}`;
+
+    briefScaleEl.replaceChildren(
+      ...(['A', 'B', 'C', 'D', 'E'] as const).map((g) => {
+        const cell = document.createElement('span');
+        cell.className = 'nf-grade-cell';
+        cell.dataset.grade = g;
+        if (g === brief.effectiveGrade) cell.dataset.active = 'true';
+        cell.textContent = g;
+        return cell;
+      }),
+    );
+
+    briefRiskEl.textContent = RISK_SHORT_LABELS[brief.scamRisk];
+    briefRiskEl.dataset.risk = brief.scamRisk;
+
+    briefMetersEl.replaceChildren(
+      buildMeterRow('Scam reputation', brief.scamScore, brief.scamRisk.toUpperCase()),
+      buildMeterRow(
+        'UI dark patterns',
+        brief.darkPatternScore,
+        brief.darkPatternScore >= 75
+          ? 'PERVASIVE'
+          : brief.darkPatternScore >= 40
+            ? 'ELEVATED'
+            : 'MINIMAL',
+      ),
+      buildMeterRow(
+        'Algorithmic hook',
+        brief.algoHookScore,
+        brief.algoHookScore >= 80 ? 'MAXIMIZED' : 'LOW',
+      ),
+    );
+
+    briefFactsEl.replaceChildren(
+      buildFactRow('Ad vetting', brief.adVetting),
+      buildFactRow('Delete account', brief.deleteSteps),
+      buildFactRow('AI opt-out', brief.aiOptOut),
+    );
+
+    briefWatchoutsEl.replaceChildren(
+      ...brief.watchOuts.map((tag) => {
+        const chip = document.createElement('span');
+        chip.className = 'nf-chip';
+        chip.textContent = tag;
+        return chip;
+      }),
+    );
+
+    briefScamEl.textContent = brief.reviewSummary;
+    briefPatternsEl.replaceChildren(
+      ...brief.darkPatterns.map((pattern) => {
+        const li = document.createElement('li');
+        li.textContent = pattern;
+        return li;
+      }),
+    );
+
+    // On tracked non-feed sites (e.g. Temu, TikTok), expand automatically so the card is front and center.
+    if (!userToggledBrief && !isFeedActive) {
+      briefDrawerEl.open = true;
+    }
+  }
+}
 
 // ---- Desktop app locked / strict mode ----------------------------------------
 
@@ -155,19 +302,23 @@ try {
 
 const STATUS_TIMEOUT_MS = 1500;
 
-async function requestStatus(): Promise<GuardStatus | null> {
+async function requestStatus(): Promise<{ status: GuardStatus | null; tabUrl?: string }> {
+  let tabUrl: string | undefined;
   try {
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-    if (tab?.id === undefined) return null;
+    tabUrl = tab?.url;
+    if (tab?.id === undefined) return { status: null, tabUrl };
     const request: GuardRequest = { type: 'guard:status' };
     const result = await Promise.race<GuardStatus | null>([
       browser.tabs.sendMessage(tab.id, request).then((res) => (res as GuardStatus) ?? null),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), STATUS_TIMEOUT_MS)),
     ]);
-    return result && typeof result === 'object' && 'platform' in result ? result : null;
+    const status = result && typeof result === 'object' && 'platform' in result ? result : null;
+    return { status, tabUrl };
   } catch {
     // No content script in this tab: unsupported site, or the page predates the install.
-    return null;
+    // Preserve tabUrl so non-feed platform dossiers (TikTok, Temu, Wikipedia) still render.
+    return { status: null, tabUrl };
   }
 }
 
@@ -206,7 +357,10 @@ function ordinal(n: number): string {
 
 async function refresh(): Promise<void> {
   void refreshStrictMode();
-  renderStatus(await requestStatus());
+  const { status, tabUrl } = await requestStatus();
+  renderStatus(status);
+  const brief = status ? briefForPlatform(status.platform) : briefForUrl(tabUrl);
+  renderBrief(brief, status !== null);
 }
 
 void refresh();

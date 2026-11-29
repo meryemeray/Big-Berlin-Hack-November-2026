@@ -228,6 +228,41 @@ export interface PolicyQuote {
   severity: "low" | "medium" | "high";
 }
 
+export type DarkPatternCategory =
+  | "retention"
+  | "consent"
+  | "monetization"
+  | "cancellation"
+  | "attention";
+
+export interface PlatformDarkPattern {
+  name: string;
+  category: DarkPatternCategory;
+  severity: "low" | "medium" | "high";
+  howItWorks: string;
+}
+
+export type ScamRiskLevel = "low" | "moderate" | "high" | "critical";
+
+export interface ScamReviewSignal {
+  source: string;
+  summary: string;
+  sourceUrl: string;
+}
+
+export interface PlatformScamIntel {
+  riskLevel: ScamRiskLevel;
+  reviewSummary: string;
+  commonScamVectors: string[];
+  citedSignals: ScamReviewSignal[];
+}
+
+export interface PlatformExitFriction {
+  deleteAccountClicks: string;
+  aiOptOutFriction: string;
+  adVettingLevel: "strict" | "mixed" | "weak" | "none";
+}
+
 export interface MacroLabelResponse {
   domain: string;
   displayName: string;
@@ -249,10 +284,19 @@ export interface MacroLabelResponse {
   decisionChecks: Record<string, number>;
   quotes: PolicyQuote[];
   visualFindings?: string[];
+  /** Usual platform-level dark patterns synthesized from legal docs, UI audits & consumer reports */
+  darkPatterns?: PlatformDarkPattern[];
+  /** Crowd-sourced scam reputation & review intelligence (Trustpilot, Reddit, BBB, DSA reports) */
+  scamIntel?: PlatformScamIntel;
+  /** Platform-level exit, opt-out & ad-vetting friction metadata */
+  exitFriction?: PlatformExitFriction;
+  /** Concrete Sift self-defense recommendation linking Macro intel to Micro controls */
+  recommendedDefense?: string;
   tavilyStats: {
     mappedUrls: number;
     extractedDocs: number;
     newsIncidents: number;
+    reviewSignals?: number;
   };
   observedBreakdown?: {
     totalEvents: number;

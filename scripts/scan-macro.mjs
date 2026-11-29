@@ -82,4 +82,24 @@ if (asJson) {
       console.log(`  - [${q.severity}] "${q.quote}" (${q.sourceUrl})`);
     }
   }
+  if (result.scamIntel) {
+    console.log(`Scam Reputation (Reviews): [${result.scamIntel.riskLevel.toUpperCase()}] ${result.scamIntel.reviewSummary}`);
+    if (result.scamIntel.commonScamVectors?.length) {
+      console.log(`  Common Scam Vectors: ${result.scamIntel.commonScamVectors.join(" · ")}`);
+    }
+  }
+  if (result.darkPatterns?.length) {
+    console.log(`Usual Platform Dark Patterns (${result.darkPatterns.length}):`);
+    for (const dp of result.darkPatterns) {
+      console.log(`  - [${dp.severity}/${dp.category}] ${dp.name}: ${dp.howItWorks}`);
+    }
+  }
+  if (result.exitFriction) {
+    console.log(
+      `Exit & Ad Friction: delete=${result.exitFriction.deleteAccountClicks} | aiOptOut=${result.exitFriction.aiOptOutFriction} | adVetting=${result.exitFriction.adVettingLevel}`,
+    );
+  }
+  if (result.recommendedDefense) {
+    console.log(`Recommended Sift Defense: ${result.recommendedDefense}`);
+  }
 }

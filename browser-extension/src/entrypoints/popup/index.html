@@ -57,6 +57,42 @@
         </div>
       </header>
 
+      <details id="platform-brief" class="nf-drawer" hidden>
+        <summary class="nf-summary">
+          <div class="nf-summary-top">
+            <div class="nf-summary-left">
+              <div id="brief-title" class="nf-summary-title">Platform</div>
+              <div id="brief-gap" class="nf-summary-gap"></div>
+            </div>
+            <div id="brief-scale" class="nf-scale" aria-label="Platform Nutri-Score"></div>
+          </div>
+          <div class="nf-summary-bar">
+            <span id="brief-risk" class="nf-risk-tag"></span>
+            <span class="nf-toggle-hint">
+              <span class="nf-when-closed">Nutrition facts ▾</span>
+              <span class="nf-when-open">Hide facts ▴</span>
+            </span>
+          </div>
+        </summary>
+
+        <div class="nf-body">
+          <div class="nf-card-eyebrow">Platform Nutrition Facts</div>
+          <div id="brief-meters" class="nf-meters"></div>
+          <dl id="brief-facts" class="nf-facts"></dl>
+
+          <div class="nf-allergens">
+            <div class="nf-subheading">Contains (watch-outs)</div>
+            <div id="brief-watchouts" class="nf-chips"></div>
+          </div>
+
+          <div class="nf-section">
+            <div class="nf-subheading">Review intel &amp; dark patterns</div>
+            <p id="brief-scam" class="nf-copy"></p>
+            <ul id="brief-patterns" class="nf-list"></ul>
+          </div>
+        </div>
+      </details>
+
       <fieldset class="setting">
         <legend>Flagged posts</legend>
         <div class="segmented">

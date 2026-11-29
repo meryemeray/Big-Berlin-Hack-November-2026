@@ -79,6 +79,7 @@ export async function scanDomainMacroLabel(
     runGeminiPolicyCitations(domain, evidence.combinedMarkdown, {
       ...opts.gemini,
       screenshotBase64: opts.screenshotBase64,
+      allowedSourceUrls: evidence.sourceUrls,
     }),
   ]);
 
@@ -95,6 +96,10 @@ export async function scanDomainMacroLabel(
     decisionChecks: decisionAudit.decisionChecks,
     quotes: citations.quotes,
     ...(citations.visualFindings.length > 0 ? { visualFindings: citations.visualFindings } : {}),
+    ...(citations.darkPatterns.length > 0 ? { darkPatterns: citations.darkPatterns } : {}),
+    ...(citations.scamIntel ? { scamIntel: citations.scamIntel } : {}),
+    ...(citations.exitFriction ? { exitFriction: citations.exitFriction } : {}),
+    ...(citations.recommendedDefense ? { recommendedDefense: citations.recommendedDefense } : {}),
     tavilyStats: evidence.stats,
     observedBreakdown:
       observed.totalEvents > 0

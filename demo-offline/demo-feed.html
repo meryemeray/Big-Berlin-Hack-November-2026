@@ -112,19 +112,19 @@
       width: 34px;
       height: 34px;
       border-radius: 10px;
-      background: linear-gradient(145deg, #fdfbf6, #f2ece0);
-      border: 1px solid #e2d9c8;
+      background: linear-gradient(145deg, #38383d, #141416);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #2d2925;
+      color: #ffffff;
       flex-shrink: 0;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.28);
     }
 
     .brand-icon svg {
-      width: 24px;
-      height: 24px;
+      width: 20px;
+      height: 20px;
     }
 
     .brand-title {
@@ -1099,27 +1099,19 @@
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M6.5 6.8C7.7 4 10 3.2 12 3.2C14 3.2 16.3 4 17.5 6.8H6.5Z" fill="#ebb451" fill-opacity="0.32"/>
-            <g fill="#d99530">
-              <circle cx="7.8" cy="5.7" r="0.7"/>
-              <circle cx="9.8" cy="4.3" r="0.8"/>
-              <circle cx="12" cy="3.9" r="0.9"/>
-              <circle cx="14.2" cy="4.3" r="0.8"/>
-              <circle cx="16.2" cy="5.7" r="0.7"/>
-              <circle cx="10.9" cy="5.9" r="0.65"/>
-              <circle cx="13.1" cy="5.9" r="0.65"/>
+            <g fill="#ecc168">
+              <circle cx="7.2" cy="3.2" r="0.85"/>
+              <circle cx="10.2" cy="2.3" r="0.95"/>
+              <circle cx="13.8" cy="2.5" r="0.9"/>
+              <circle cx="16.8" cy="3.2" r="0.8"/>
+              <circle cx="9" cy="4.7" r="0.75"/>
+              <circle cx="12" cy="4.4" r="0.9"/>
+              <circle cx="15" cy="4.7" r="0.75"/>
             </g>
-            <rect x="4.5" y="7.1" width="15" height="1.7" rx="0.85" fill="#2d2925"/>
-            <g fill="#faf6ee">
-              <circle cx="7.5" cy="7.95" r="0.38"/>
-              <circle cx="10.5" cy="7.95" r="0.38"/>
-              <circle cx="13.5" cy="7.95" r="0.38"/>
-              <circle cx="16.5" cy="7.95" r="0.38"/>
-            </g>
-            <rect x="7.1" y="10.1" width="9.8" height="12.1" rx="2.2" fill="#16ab54"/>
-            <rect x="8.3" y="11.6" width="7.4" height="8.5" rx="1.1" fill="#fcfaf5"/>
-            <path d="M10.4 15.9L11.6 17.1L14 14.5" stroke="#118f46" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
-            <rect x="10.5" y="21" width="3" height="0.55" rx="0.275" fill="#ffffff" fill-opacity="0.88"/>
+            <path d="M4.5 6.4H19.5L14.7 9.6H9.3L4.5 6.4Z" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="8.1" y="11.4" width="7.8" height="10.8" rx="1.75" fill="#38d16a"/>
+            <rect x="9" y="12.75" width="6" height="7.7" rx="0.85" fill="#ffffff" fill-opacity="0.2"/>
+            <rect x="10.55" y="21.05" width="2.9" height="0.55" rx="0.275" fill="#ffffff" fill-opacity="0.8"/>
           </svg>
         </div>
         <div>
@@ -1713,8 +1705,8 @@
         },
         {
           name: "Tavily",
-          badge: "3-Stage Forensics",
-          desc: "Visible map() legal URL discovery -> batched extract() clean Markdown -> search(topic:'news') regulatory enforcement history."
+          badge: "4-Stage Forensics",
+          desc: "Visible map() legal URL discovery -> batched extract() clean Markdown -> search(topic:'news') enforcement history + review/scam reputation intel."
         },
         {
           name: "ClickHouse",
@@ -1756,7 +1748,15 @@
           quote: "We use public posts, photos, and captions from adult accounts to develop and improve generative AI models unless users submit a regional objection form.",
           sourceUrl: "privacycenter.instagram.com/policy",
           quoteSeverity: "high",
-          tavilyStats: "Tavily: 14 mapped URLs · 4 extracted docs · 5 DSA news incidents",
+          scamRisk: "HIGH",
+          reviewSummary: "FTC & Trustpilot reviews repeatedly flag unvetted dropshipping shop ads, DM crypto bots, and hijacked-friend giveaway phishing.",
+          darkPatterns: [
+            "Algorithmic Feed Reset (chronological resets on reload)",
+            "Buried multi-step Meta AI opt-out form",
+            "Native-looking sponsored Reels pushing countdown traps"
+          ],
+          recommendedDefense: "Turn on Block Ads + keep Scam/FOMO set to Remove; avoid Telegram/WhatsApp links from sponsored Reels.",
+          tavilyStats: "Tavily: 14 mapped URLs · 4 extracted docs · 5 DSA news · 5 review signals",
           clickhouseStats: "ClickHouse: 84,210 anonymous rollups · Top flags: ed_body_trigger 14%, dark_pattern_urgency 12%, scam_fomo 9%"
         },
         {
@@ -1781,7 +1781,15 @@
           quote: "Profile details and public posts may be used to train content-generating AI models where permitted, subject to account-level data privacy opt-out.",
           sourceUrl: "linkedin.com/legal/privacy-policy",
           quoteSeverity: "medium",
-          tavilyStats: "Tavily: 12 mapped URLs · 4 extracted docs · 3 regulatory incidents",
+          scamRisk: "MODERATE",
+          reviewSummary: "Trustpilot & FTC job-scam advisories flag fake remote-job recruiters, upfront check fraud, and AI hustle-course funnels.",
+          darkPatterns: [
+            "Premium trial auto-renew & multi-screen cancel maze",
+            "Default opt-in generative AI training toggle",
+            "FOMO profile-view alerts & hustle-guilt loops"
+          ],
+          recommendedDefense: "Use Calm Feed / Balanced preset to blur hustle-guilt bait and verify recruiters on official company domains.",
+          tavilyStats: "Tavily: 12 mapped URLs · 4 extracted docs · 3 news · 5 review signals",
           clickhouseStats: "ClickHouse: 49,120 anonymous rollups · Top flags: emotional_doom_manip 11%, scam_fomo 8%, political_outrage_bait 6%"
         },
         {
@@ -1806,7 +1814,15 @@
           quote: "For You recommendations continuously adapt from watch duration, replays, and interaction velocity to maximize uninterrupted session time.",
           sourceUrl: "tiktok.com/legal/page/eea/privacy-policy",
           quoteSeverity: "high",
-          tavilyStats: "Tavily: 16 mapped URLs · 5 extracted docs · 9 EU DSA / child-safety incidents",
+          scamRisk: "HIGH",
+          reviewSummary: "EU DSA probes & Trustpilot reviews flag counterfeit/no-delivery TikTok Shop sellers, deepfake crypto livestreams, and extreme diet affiliate clips.",
+          darkPatterns: [
+            "Zero-friction infinite vertical autoplay",
+            "TikTok Shop flash timers & artificial stock scarcity",
+            "Rapid youth diet & outrage rabbit-hole clustering"
+          ],
+          recommendedDefense: "Enforce Nutri-Score C floor + ED Recovery or Anti-Scam preset; ignore in-app countdown overlays.",
+          tavilyStats: "Tavily: 16 mapped URLs · 5 extracted docs · 9 DSA news · 5 review signals",
           clickhouseStats: "ClickHouse: 112,640 anonymous rollups · Top flags: ed_body_trigger 18%, dark_pattern_urgency 15%, dangerous_harm 7%"
         },
         {
@@ -1831,7 +1847,13 @@
           quote: "Users choose chronological Following feeds or third-party composable moderation labelers, and can migrate identity and social graph across AT Protocol hosts.",
           sourceUrl: "bsky.social/about/support/privacy-policy",
           quoteSeverity: "low",
-          tavilyStats: "Tavily: 8 mapped URLs · 3 extracted docs · 0 regulatory incidents",
+          scamRisk: "LOW",
+          reviewSummary: "No third-party ad network or forced algorithmic feed; community reviews cite minimal scam-ad exposure and transparent exit portability.",
+          darkPatterns: [
+            "None systemic (chronological Following default + portable AT Protocol identity)"
+          ],
+          recommendedDefense: "Clean baseline — composable feeds and standard Balanced Sift preset are sufficient.",
+          tavilyStats: "Tavily: 8 mapped URLs · 3 extracted docs · 0 news · 3 review signals",
           clickhouseStats: "ClickHouse: 24,850 anonymous rollups · 91% Grade A/B high-signal feed ratio"
         }
       ];
@@ -2568,6 +2590,19 @@
           qbox.appendChild(el("div", "", '"' + plat.quote + '"'));
           qbox.appendChild(el("div", "quote-src", "gemini-4-hydrogen citation · " + plat.sourceUrl));
           card.appendChild(qbox);
+
+          // Platform-level Scam Reputation (Reviews) + Usual Dark Patterns Dossier
+          if (plat.reviewSummary) {
+            const scamBox = el("div", "quote-box sev-" + (plat.scamRisk === "HIGH" ? "high" : plat.scamRisk === "MODERATE" ? "medium" : "low"));
+            scamBox.appendChild(el("div", "", "Scam Reputation [" + plat.scamRisk + "]: " + plat.reviewSummary));
+            if (Array.isArray(plat.darkPatterns) && plat.darkPatterns.length) {
+              scamBox.appendChild(el("div", "quote-src", "Usual dark patterns: " + plat.darkPatterns.join(" · ")));
+            }
+            if (plat.recommendedDefense) {
+              scamBox.appendChild(el("div", "quote-src", "Sift defense: " + plat.recommendedDefense));
+            }
+            card.appendChild(scamBox);
+          }
 
           // Gemini decision probabilities + Tavily + ClickHouse badges
           const foot = el("div", "macro-foot");

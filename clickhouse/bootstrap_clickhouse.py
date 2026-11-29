@@ -96,6 +96,7 @@ def build_platform_snapshot_rows() -> list[dict[str, Any]]:
                 "tavily_mapped_urls": int(tstats.get("mappedUrls", 0)),
                 "tavily_extracted_docs": int(tstats.get("extractedDocs", 0)),
                 "tavily_news_incidents": int(tstats.get("newsIncidents", 0)),
+                "tavily_review_signals": int(tstats.get("reviewSignals", 0)),
                 "quote_count": len(item.get("quotes") or []),
             }
         )
