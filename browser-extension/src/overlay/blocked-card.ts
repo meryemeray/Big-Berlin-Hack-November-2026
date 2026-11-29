@@ -204,52 +204,72 @@ function siftIcon(): SVGSVGElement {
   svg.setAttribute('class', 'icon');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
+  const mound = document.createElementNS(ns, 'path');
+  mound.setAttribute('d', 'M6.5 6.8C7.7 4 10 3.2 12 3.2C14 3.2 16.3 4 17.5 6.8H6.5Z');
+  mound.setAttribute('fill', '#ebb451');
+  mound.setAttribute('fill-opacity', '0.32');
+  mound.setAttribute('stroke', 'none');
+  svg.append(mound);
+
   const grains: ReadonlyArray<readonly [string, string, string]> = [
-    ['7.2', '3.2', '0.85'],
-    ['10.2', '2.3', '0.95'],
-    ['13.8', '2.5', '0.9'],
-    ['16.8', '3.2', '0.8'],
-    ['9', '4.7', '0.75'],
-    ['12', '4.4', '0.9'],
-    ['15', '4.7', '0.75'],
+    ['7.8', '5.7', '0.7'],
+    ['9.8', '4.3', '0.8'],
+    ['12', '3.9', '0.9'],
+    ['14.2', '4.3', '0.8'],
+    ['16.2', '5.7', '0.7'],
+    ['10.9', '5.9', '0.65'],
+    ['13.1', '5.9', '0.65'],
   ];
   for (const [cx, cy, r] of grains) {
     const dot = document.createElementNS(ns, 'circle');
     dot.setAttribute('cx', cx);
     dot.setAttribute('cy', cy);
     dot.setAttribute('r', r);
-    dot.setAttribute('fill', '#ecc168');
+    dot.setAttribute('fill', '#d99530');
     dot.setAttribute('stroke', 'none');
     svg.append(dot);
   }
-  const funnel = document.createElementNS(ns, 'path');
-  funnel.setAttribute('d', 'M4.5 6.4H19.5L14.7 9.6H9.3L4.5 6.4Z');
+  for (const x of ['4.5', '8.4', '12.5', '16.4']) {
+    const seg = document.createElementNS(ns, 'rect');
+    seg.setAttribute('x', x);
+    seg.setAttribute('y', '7.1');
+    seg.setAttribute('width', '3.1');
+    seg.setAttribute('height', '1.7');
+    seg.setAttribute('rx', '0.85');
+    seg.setAttribute('fill', 'currentColor');
+    seg.setAttribute('stroke', 'none');
+    svg.append(seg);
+  }
   const phone = document.createElementNS(ns, 'rect');
-  phone.setAttribute('x', '8.1');
-  phone.setAttribute('y', '11.4');
-  phone.setAttribute('width', '7.8');
-  phone.setAttribute('height', '10.8');
-  phone.setAttribute('rx', '1.75');
-  phone.setAttribute('fill', '#38d16a');
+  phone.setAttribute('x', '7.1');
+  phone.setAttribute('y', '10.1');
+  phone.setAttribute('width', '9.8');
+  phone.setAttribute('height', '12.1');
+  phone.setAttribute('rx', '2.2');
+  phone.setAttribute('fill', '#16ab54');
   phone.setAttribute('stroke', 'none');
   const screen = document.createElementNS(ns, 'rect');
-  screen.setAttribute('x', '9');
-  screen.setAttribute('y', '12.75');
-  screen.setAttribute('width', '6');
-  screen.setAttribute('height', '7.7');
-  screen.setAttribute('rx', '0.85');
-  screen.setAttribute('fill', '#ffffff');
-  screen.setAttribute('fill-opacity', '0.2');
+  screen.setAttribute('x', '8.3');
+  screen.setAttribute('y', '11.6');
+  screen.setAttribute('width', '7.4');
+  screen.setAttribute('height', '8.5');
+  screen.setAttribute('rx', '1.1');
+  screen.setAttribute('fill', '#fcfaf5');
   screen.setAttribute('stroke', 'none');
+  const check = document.createElementNS(ns, 'path');
+  check.setAttribute('d', 'M10.4 15.9L11.6 17.1L14 14.5');
+  check.setAttribute('stroke', '#118f46');
+  check.setAttribute('stroke-width', '1.35');
+  check.setAttribute('fill', 'none');
   const bar = document.createElementNS(ns, 'rect');
-  bar.setAttribute('x', '10.55');
-  bar.setAttribute('y', '21.05');
-  bar.setAttribute('width', '2.9');
+  bar.setAttribute('x', '10.5');
+  bar.setAttribute('y', '21');
+  bar.setAttribute('width', '3');
   bar.setAttribute('height', '0.55');
   bar.setAttribute('rx', '0.275');
   bar.setAttribute('fill', '#ffffff');
-  bar.setAttribute('fill-opacity', '0.8');
+  bar.setAttribute('fill-opacity', '0.88');
   bar.setAttribute('stroke', 'none');
-  svg.append(funnel, phone, screen, bar);
+  svg.append(phone, screen, check, bar);
   return svg;
 }
