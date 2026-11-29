@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  createRelayVerifier,
   createVonageVerifier,
+  HOSTED_VERIFY_URL,
   loadVonageKeys,
   parseEnv,
   redirectVonageTo,
@@ -71,6 +73,82 @@ describe('Vonage verifier (team client in src/lib/partners/vonage.ts)', () => {
     expect(verifier.available).toBe(false);
     await expect(verifier.start('+447700900123')).rejects.toMatchObject({ kind: 'not-configured' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('hosted relay verifier (web/api/verify.ts)', () => {
+  const RELAY = 'https://relay.example/api/verify';
+
+  it('texts through the relay without any Vonage keys on this computer', async () => {
+    const fetchMock = vi.fn(async () => json(200, { requestId: REQUEST_ID }));
+    const verifier = createRelayVerifier(RELAY, fetchMock as unknown as typeof fetch);
+    expect(verifier.available).toBe(true);
+    expect(await verifier.start('+44 7700 900123')).toBe(REQUEST_ID);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(RELAY);
+    expect(init.redirect).toBe('error');
+    expect(JSON.parse(String(init.body))).toEqual({ action: 'start', phone: '447700900123' });
+  });
+
+  it('sends only the request id and code, never the signing key', async () => {
+    const fetchMock = vi.fn(async () => json(200, { outcome: 'ok' }));
+    const verifier = createRelayVerifier(RELAY, fetchMock as unknown as typeof fetch);
+    expect(await verifier.check(REQUEST_ID, '1234', SIGNING_KEY)).toBe('ok');
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({
+      action: 'check',
+      requestId: REQUEST_ID,
+      code: '1234',
+    });
+    expect(String(init.body)).not.toContain(SIGNING_KEY);
+  });
+
+  it('maps relay answers to what the lock screen shows', async () => {
+    const relay = (status: number, body?: unknown) =>
+      createRelayVerifier(RELAY, (async () => json(status, body)) as typeof fetch);
+    expect(await relay(200, { outcome: 'wrong' }).check(REQUEST_ID, '1234', SIGNING_KEY)).toBe(
+      'wrong',
+    );
+    expect(await relay(200, { outcome: 'expired' }).check(REQUEST_ID, '1234', SIGNING_KEY)).toBe(
+      'expired',
+    );
+    await expect(
+      relay(200, { outcome: 'yes please' }).check(REQUEST_ID, '1234', SIGNING_KEY),
+    ).rejects.toMatchObject({ kind: 'rejected' });
+    await expect(relay(200, { requestId: '../x' }).start('+447700900123')).rejects.toMatchObject({
+      kind: 'rejected',
+    });
+    await expect(relay(409).start('+447700900123')).rejects.toMatchObject({ kind: 'busy' });
+    await expect(relay(429).start('+447700900123')).rejects.toMatchObject({
+      kind: 'rate-limited',
+    });
+    await expect(relay(503).start('+447700900123')).rejects.toMatchObject({
+      kind: 'not-configured',
+    });
+    await expect(relay(504).start('+447700900123')).rejects.toMatchObject({ kind: 'offline' });
+    await expect(relay(502).start('+447700900123')).rejects.toMatchObject({ kind: 'rejected' });
+    await expect(relay(404).start('+447700900123')).rejects.toMatchObject({ kind: 'rejected' });
+  });
+
+  it('reports no network as offline and checks the number before calling out', async () => {
+    const offline = createRelayVerifier(RELAY, (async () => {
+      throw new TypeError('fetch failed');
+    }) as typeof fetch);
+    await expect(offline.start('+447700900123')).rejects.toEqual(new VerifyError('offline'));
+    await expect(offline.cancel(REQUEST_ID)).resolves.toBeUndefined();
+
+    const fetchMock = vi.fn();
+    const verifier = createRelayVerifier(RELAY, fetchMock as unknown as typeof fetch);
+    await expect(verifier.start('0170 123')).rejects.toMatchObject({ kind: 'rejected' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('only talks to https, or http on loopback', () => {
+    expect(() => createRelayVerifier(HOSTED_VERIFY_URL)).not.toThrow();
+    expect(() => createRelayVerifier('http://127.0.0.1:3000/api/verify')).not.toThrow();
+    expect(() => createRelayVerifier('http://relay.example/api/verify')).toThrow();
+    expect(() => createRelayVerifier('https://user:pw@relay.example/api/verify')).toThrow();
+    expect(() => createRelayVerifier('file:///etc/passwd')).toThrow();
   });
 });
 

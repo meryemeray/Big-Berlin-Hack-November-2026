@@ -102,13 +102,11 @@ const TROUBLESHOOTING: [question: string, answer: (string | HTMLElement)[]][] = 
     ],
   ],
   [
-    '“Texting codes isn’t set up on this computer”',
+    '“Texting codes isn’t available right now”',
     [
-      'Sift needs Vonage keys to text codes. Copy ',
-      h('code', { class: 'code' }, '.env.example'),
-      ' to ',
+      'Sift texts codes through its own service, so you don’t need a Vonage account. If that service is down, use a backup code. To text through your own Vonage account instead, put VONAGE_API_KEY and VONAGE_API_SECRET in ',
       h('code', { class: 'code' }, '.env.local'),
-      ', fill in VONAGE_API_KEY and VONAGE_API_SECRET, and restart the app.',
+      ' and restart the app.',
     ],
   ],
   [

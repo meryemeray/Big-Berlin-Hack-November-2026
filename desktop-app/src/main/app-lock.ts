@@ -652,11 +652,12 @@ export class AppLock {
         ? ' Or use a backup code.'
         : '';
     const messages: Record<VerifyErrorKind, string> = {
-      'not-configured': 'Texting codes isn’t set up on this computer.',
+      'not-configured': 'Texting codes isn’t available right now.',
       offline: 'Couldn’t reach Vonage to text a code. Check your internet connection.',
       busy: 'A code is already on its way to your phone. Wait a few minutes before asking again.',
       'rate-limited': 'Vonage asked us to slow down. Try again in a minute.',
-      rejected: 'Vonage didn’t accept the request. Check the API key, secret and phone number.',
+      rejected:
+        'Vonage didn’t accept the request. Check the phone number (and your Vonage keys in .env.local, if you set your own).',
     };
     return `${messages[kind]}${backup}`;
   }

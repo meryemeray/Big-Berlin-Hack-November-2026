@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import {
   cancelVerify2FA,
   checkVerify2FA,
+  normalizePhoneE164,
   startVerify2FA,
   type VonageConfig,
   VonageVerifyError,
@@ -10,8 +11,14 @@ import {
 import { parseBridgeUrl } from '../core/bridge-url.ts';
 
 /**
+ * Sift's hosted SMS relay (web/api/verify.ts on Vercel). It holds the team's Vonage keys,
+ * so texting codes works without anyone setting up a Vonage account.
+ */
+export const HOSTED_VERIFY_URL = 'https://web-jade-theta-17.vercel.app/api/verify';
+
+/**
  * Why a text couldn't be sent or checked, in words the lock screen can show:
- * - `not-configured`: no Vonage keys on this computer.
+ * - `not-configured`: no Vonage keys on this computer, or the hosted relay has none.
  * - `offline`: Vonage didn't answer (no internet, e.g. the Wi-Fi-off demo).
  * - `busy`: a code to this number is still on its way (Vonage 409).
  * - `rate-limited`: Vonage said slow down (429).
@@ -28,12 +35,15 @@ export class VerifyError extends Error {
 
 export type CheckOutcome = 'ok' | 'wrong' | 'expired';
 
-/** The second factor. The real one is Vonage Verify v2; unit tests use a fake. */
+/**
+ * The second factor: Vonage Verify v2, called directly with keys from .env.local or through
+ * the hosted relay. Unit tests use a fake.
+ */
 export interface Verifier {
   readonly available: boolean;
   /** Texts a code to an E.164 number and returns Vonage's request id. */
   start(phone: string): Promise<string>;
-  /** Checks a code; a match must come with an unlock token signed with `signingKey`. */
+  /** Checks a code. The direct client also checks its unlock token against `signingKey`. */
   check(requestId: string, code: string, signingKey: string): Promise<CheckOutcome>;
   /** Best effort: ends a running request so a new code can be sent. */
   cancel(requestId: string): Promise<void>;
@@ -97,6 +107,87 @@ export function createVonageVerifier(
       await cancelVerify2FA(requestId, config()).catch(() => false);
     },
   };
+}
+
+// ---- Hosted relay -------------------------------------------------------------
+
+const RELAY_TIMEOUT_MS = 15_000;
+const REQUEST_ID_RE = /^[a-zA-Z0-9-]{8,64}$/;
+/** web/api/_lib/verify-relay.ts answers these; anything else is `rejected`. */
+const RELAY_ERRORS: Partial<Record<number, VerifyErrorKind>> = {
+  409: 'busy',
+  429: 'rate-limited',
+  503: 'not-configured',
+  504: 'offline',
+};
+
+/**
+ * Texts codes through Sift's relay instead of calling Vonage with local keys. The relay
+ * only says whether a code matched; nothing about this computer's lock is sent.
+ * `relayUrl` must be https, or plain http on loopback (tests, `vercel dev`).
+ */
+export function createRelayVerifier(relayUrl: string, fetchImpl: typeof fetch = fetch): Verifier {
+  const url = parseRelayUrl(relayUrl);
+  if (!url) throw new Error('The SMS relay address must be https (or http on loopback).');
+
+  const call = async (body: Record<string, string>): Promise<Record<string, unknown>> => {
+    let res: Response;
+    try {
+      res = await fetchImpl(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        redirect: 'error',
+        signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw toVerifyError(error);
+    }
+    if (!res.ok) throw new VerifyError(RELAY_ERRORS[res.status] ?? 'rejected');
+    const data: unknown = await res.json().catch(() => null);
+    if (!data || typeof data !== 'object') throw new VerifyError('rejected');
+    return data as Record<string, unknown>;
+  };
+
+  return {
+    available: true,
+
+    async start(phone) {
+      let to: string;
+      try {
+        to = normalizePhoneE164(phone);
+      } catch {
+        throw new VerifyError('rejected');
+      }
+      const { requestId } = await call({ action: 'start', phone: to });
+      if (typeof requestId !== 'string' || !REQUEST_ID_RE.test(requestId)) {
+        throw new VerifyError('rejected');
+      }
+      return requestId;
+    },
+
+    async check(requestId, code) {
+      const { outcome } = await call({ action: 'check', requestId, code });
+      if (outcome === 'ok' || outcome === 'wrong' || outcome === 'expired') return outcome;
+      throw new VerifyError('rejected');
+    },
+
+    async cancel(requestId) {
+      await call({ action: 'cancel', requestId }).catch(() => undefined);
+    },
+  };
+}
+
+function parseRelayUrl(raw: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (url.username || url.password || url.hash) return null;
+  if (url.protocol === 'https:') return url.href;
+  return url.protocol === 'http:' && parseBridgeUrl(url.origin) ? url.href : null;
 }
 
 function toVerifyError(error: unknown): VerifyError {
