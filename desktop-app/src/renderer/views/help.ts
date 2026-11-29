@@ -86,7 +86,7 @@ const GLOSSARY: [term: string, meaning: string][] = [
   ],
   [
     'Fine-tuned model',
-    'LFM2.5-350M v2 (219 MB Q4_K_M), post-trained with Distil Labs to classify harmful posts 100% locally on this computer — paired with local RapidOCR and optional offline speech-to-text.',
+    'LFM2.5-350M v7 (219 MB Q4_K_M), post-trained with Distil Labs to classify harmful posts 100% locally on this computer — paired with local RapidOCR and optional offline speech-to-text.',
   ],
   [
     'Cache',
@@ -130,7 +130,7 @@ const TROUBLESHOOTING: [question: string, answer: (string | HTMLElement)[]][] = 
   [
     'Only Fast rules is listed',
     [
-      'The bridge only lists models installed locally in Ollama. Click Download Fine-Tuned LFM2.5-350M v2 (219 MB) on the Local model page, or run ',
+      'The bridge only lists models installed locally in Ollama. Click Download Fine-Tuned LFM2.5-350M v7 (219 MB) on the Local model page, or run ',
       h('code', { class: 'code' }, './scripts/pull-model.sh'),
       ' from the repo root (or ',
       h('code', { class: 'code' }, 'uv run ml/distil-content-guard/serve_local_mps.py'),

@@ -579,5 +579,80 @@ class TestLocalBridgeAPI(unittest.TestCase):
         self.assertIsNone(origin_regex.match("https://www.instagram.com"))
 
 
+class TestHardeningRegressions(unittest.TestCase):
+    def test_find_topic_prefers_strictest_action_regardless_of_order(self) -> None:
+        topics_blur_first = [
+            {"term": "crypto", "action": "blur"},
+            {"term": "signals", "action": "skip"},
+        ]
+        topics_skip_first = list(reversed(topics_blur_first))
+        post = {"text": "Join our crypto signals VIP group", "altText": ""}
+        m1 = find_topic(topics_blur_first, post)
+        m2 = find_topic(topics_skip_first, post)
+        self.assertIsNotNone(m1)
+        self.assertIsNotNone(m2)
+        self.assertEqual(m1["action"], "skip")
+        self.assertEqual(m2["action"], "skip")
+        self.assertEqual(m1["term"], "signals")
+
+    def test_resolve_diet_rejects_malformed_fields_cleanly(self) -> None:
+        with self.assertRaises(ValueError):
+            resolve_diet({"preset": 123})
+        with self.assertRaises(ValueError):
+            resolve_diet({"allowlistedAuthors": "@single_string_not_list"})
+        with self.assertRaises(ValueError):
+            resolve_diet({"minSeverityToEnforce": "not-a-number"})
+        with self.assertRaises(ValueError):
+            resolve_diet({"minSeverityToEnforce": True})
+
+    def test_classify_returns_422_on_malformed_diet_and_oversized_flat_payload(self) -> None:
+        from pydantic import ValidationError
+
+        # Flat oversized caption rejected at schema layer (HTTP 422 in FastAPI)
+        with self.assertRaises(ValidationError):
+            ClassifyRequestModel(platform="instagram", caption="x" * 8001)
+
+        # Malformed diet object returns clean HTTP 422 (never HTTP 500)
+        bad_diet_req = ClassifyRequestModel(
+            platform="instagram",
+            author="@tester",
+            caption="Normal everyday coffee photo",
+            diet={"minSeverityToEnforce": "not-a-number"},
+        )
+        with self.assertRaises(HTTPException) as ctx:
+            classify(bad_diet_req)
+        self.assertEqual(ctx.exception.status_code, 422)
+
+    def test_media_url_blocks_path_traversal_and_allows_clean_cdn(self) -> None:
+        from media_augment import is_allowed_media_url
+
+        self.assertTrue(is_allowed_media_url("https://scontent.cdninstagram.com/v/t51.2885-15/post.jpg"))
+        self.assertFalse(is_allowed_media_url("https://scontent.cdninstagram.com/../admin/secret.jpg"))
+        self.assertFalse(is_allowed_media_url("https://scontent.cdninstagram.com/%2e%2e/secret.jpg"))
+        self.assertFalse(is_allowed_media_url("https://scontent.cdninstagram.com/foo\\bar.jpg"))
+        self.assertFalse(is_allowed_media_url("http://127.0.0.1:8787/live-log"))
+
+    def test_clickhouse_sink_queued_count_property(self) -> None:
+        from clickhouse_sink import ClickHouseAnalyticsManager
+
+        sink = ClickHouseAnalyticsManager(
+            opt_in=True,
+            url="https://demo.clickhouse.cloud:8443",
+            user="default",
+            password="test-password",
+        )
+        self.assertEqual(sink.queued_count, 0)
+        sink.record_classification(
+            platform="instagram",
+            grade="E",
+            flag="scam_fomo",
+            action="skip",
+            model_version="distil-lfm2-350m-v7",
+            latency_ms=42.0,
+            cache_hit=False,
+        )
+        self.assertEqual(sink.queued_count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

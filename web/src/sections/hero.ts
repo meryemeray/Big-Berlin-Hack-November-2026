@@ -230,7 +230,7 @@ export function createHero(
         h(
           'div',
           { class: 'hero-trust-strip' },
-          h('span', { class: 'micro-pill' }, h('strong', {}, '94.0%'), ' Macro-F1 (v1)'),
+          h('span', { class: 'micro-pill' }, h('strong', {}, '95.1%'), ' Macro-F1 (v7)'),
           h('span', { class: 'micro-pill' }, h('strong', {}, '100%'), ' Safety Recall'),
           h('span', { class: 'micro-pill' }, h('strong', {}, '2FA'), ' Privacy Lock'),
           h('span', { class: 'micro-pill' }, h('strong', {}, '0'), ' Cloud Bytes'),

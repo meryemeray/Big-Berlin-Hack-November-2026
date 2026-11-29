@@ -20,8 +20,8 @@ export function createHowItWorksSection(): HTMLElement {
     {
       num: '02',
       title: 'Scores offline with a 219 MB SLM',
-      desc: 'A Distil Labs post-trained LFM2.5-350M model runs strictly on 127.0.0.1 and outputs a compact 14-token Nutri-Score perception JSON. Turn Wi-Fi off completely—protection never pauses.',
-      foot: '0 bytes sent to cloud · 99.4% v1 / 97.6% v2 JSON',
+      desc: 'A Distil Labs post-trained LFM2.5-350M v7 model runs strictly on 127.0.0.1 and outputs a compact 14-token Nutri-Score perception JSON. Turn Wi-Fi off completely—protection never pauses.',
+      foot: '0 bytes sent to cloud · 100% strict JSON (v7) · 99.4% unconstrained (v1)',
     },
     {
       num: '03',
@@ -154,7 +154,7 @@ export function createBenchmarksSection(): HTMLElement {
         h(
           'p',
           { class: 'section-lead' },
-          'Measured locally offline on an entry-level 2 GB laptop GPU across 168 zero-leakage golden and adversarial posts—with zero JSON grammar forcing.',
+          'Measured locally offline on an entry-level 2 GB laptop GPU across 168 zero-leakage golden & adversarial posts plus 186 real Chrome feed posts (v0.1/v0.2 unconstrained; v0.7 strict oneOf schema).',
         ),
       ),
       h(
@@ -163,30 +163,30 @@ export function createBenchmarksSection(): HTMLElement {
         h(
           'div',
           { class: 'card kpi-card', 'data-glass': true },
-          h('div', { class: 'kpi-value tabular' }, '94.0%'),
-          h('div', { class: 'kpi-label' }, 'Macro-F1 Score (v1)'),
-          h('div', { class: 'kpi-sub' }, '+86.7 pts over untuned Base LFM2-350M (v2: 90.0%)'),
+          h('div', { class: 'kpi-value tabular' }, '95.1%'),
+          h('div', { class: 'kpi-label' }, 'Macro-F1 Score (v7)'),
+          h('div', { class: 'kpi-sub' }, '+87.8 pts over untuned Base LFM2-350M (1.2B Pro: 97.0%)'),
         ),
         h(
           'div',
           { class: 'card kpi-card', 'data-glass': true },
           h('div', { class: 'kpi-value tabular' }, '100%'),
-          h('div', { class: 'kpi-label' }, 'Safety Recall (v1)'),
-          h('div', { class: 'kpi-sub' }, 'Zero missed severe harms on v1 (v2: 98.3%)'),
+          h('div', { class: 'kpi-label' }, 'Safety Recall (v7 350M)'),
+          h('div', { class: 'kpi-sub' }, 'Zero missed severe harms · 2.3% HN-FPR (1.2B Pro: 0.0% wild FPR)'),
         ),
         h(
           'div',
           { class: 'card kpi-card', 'data-glass': true },
-          h('div', { class: 'kpi-value tabular' }, '99.4%'),
-          h('div', { class: 'kpi-label' }, 'Unconstrained JSON'),
-          h('div', { class: 'kpi-sub' }, '100% valid on golden set (v1 & v2) · 0% think leaks'),
+          h('div', { class: 'kpi-value tabular' }, '100%'),
+          h('div', { class: 'kpi-label' }, 'Strict oneOf JSON (v7)'),
+          h('div', { class: 'kpi-sub' }, '99.4% unconstrained JSON on v1 · 0% think leaks'),
         ),
         h(
           'div',
           { class: 'card kpi-card', 'data-glass': true },
           h('div', { class: 'kpi-value tabular' }, '219 MB'),
-          h('div', { class: 'kpi-label' }, 'Active v2 Q4_K_M GGUF'),
-          h('div', { class: 'kpi-sub' }, '38× faster media via 477 ms RapidOCR extraction'),
+          h('div', { class: 'kpi-label' }, 'Active v7 Q4_K_M GGUF'),
+          h('div', { class: 'kpi-sub' }, '6.2% wild FPR (0% Passes 5–7) · 38× faster media via 477 ms RapidOCR'),
         ),
       ),
       h(

@@ -65,9 +65,9 @@ def generate_rows(total_rows: int, seed: int = 42) -> list[dict[str, Any]]:
         if flag == "benign" and rng.random() < 0.25:
             grade = "B"
         ts = now - dt.timedelta(seconds=rng.randint(0, 30 * 86400))
-        model = "distil-lfm2-350m-v2" if rng.random() < 0.7 else "distil-qwen3-0.6b-v1"
-        base_lat = 42.0 if "350m" in model else 71.0
-        latency = round(max(12.0, rng.gauss(base_lat, 11.0)), 2)
+        model = "distil-lfm2-350m-v7" if rng.random() < 0.8 else "distil-lfm25-12b-v7"
+        base_lat = 910.0 if "350m" in model else 2860.0
+        latency = round(max(180.0, rng.gauss(base_lat, 95.0)), 2)
         rows.append(
             {
                 "domain": domain,
@@ -95,7 +95,7 @@ def upload_to_clickhouse(rows: list[dict[str, Any]], batch_size: int = 25000) ->
 
     # Disable redirects so Basic Auth credentials are never forwarded off-host; pass `database`
     # as an HTTP query param so the INSERT statement remains a static constant (zero SQLi).
-    with httpx.Client(timeout=60.0, follow_redirects=False) as client:
+    with httpx.Client(timeout=60.0, follow_redirects=False, trust_env=False) as client:
         for i in range(0, len(rows), batch_size):
             batch = rows[i : i + batch_size]
             body = "\n".join(json.dumps(r) for r in batch) + "\n"

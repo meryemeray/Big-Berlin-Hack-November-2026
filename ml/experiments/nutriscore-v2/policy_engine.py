@@ -239,28 +239,46 @@ def find_topic(topics: list[dict[str, str]], post: dict[str, Any] | None) -> dic
     if not blob.strip():
         return None
     hashtags = _HASHTAG_RE.findall(blob)
+    best: dict[str, str] | None = None
     for topic in topics:
         if _topic_pattern(topic["term"]).search(blob) or any(
             hashtag_matches(topic["term"], tag) for tag in hashtags
         ):
-            return topic
-    return None
+            # Pick the strictest matching topic (`skip` > `blur`) so rule ordering never weakens filters.
+            if best is None or ACTION_STRICTNESS.get(topic["action"], 0) > ACTION_STRICTNESS.get(best["action"], 0):
+                best = topic
+                if best["action"] == "skip":
+                    return best
+    return best
 
 
 def resolve_diet(diet_override: dict[str, Any] | None = None) -> dict[str, Any]:
-    preset_id = (diet_override or {}).get("preset", "balanced")
+    if diet_override is not None and not isinstance(diet_override, dict):
+        raise ValueError("diet must be an object")
+    raw_preset = (diet_override or {}).get("preset", "balanced")
+    if raw_preset is not None and not isinstance(raw_preset, str):
+        raise ValueError("preset must be a string")
+    preset_id = raw_preset or "balanced"
     base = DIET_PRESETS.get(preset_id, DIET_PRESETS["balanced"])
     merged_rules = dict(base["rules"])
     if diet_override and isinstance(diet_override.get("rules"), dict):
         for k, v in diet_override["rules"].items():
             if k in merged_rules and v in ("allow", "warn", "blur", "skip"):
                 merged_rules[k] = v
+    raw_allowlist = (diet_override or {}).get("allowlistedAuthors", base["allowlistedAuthors"])
+    if raw_allowlist is None:
+        raw_allowlist = []
+    elif not isinstance(raw_allowlist, list):
+        raise ValueError("allowlistedAuthors must be a list")
     allowlist = [
         normalize_author(a)
-        for a in (diet_override or {}).get("allowlistedAuthors", base["allowlistedAuthors"])
+        for a in raw_allowlist
         if isinstance(a, str) and a.strip()
     ]
-    min_sev = int((diet_override or {}).get("minSeverityToEnforce", base["minSeverityToEnforce"]))
+    raw_min_sev = (diet_override or {}).get("minSeverityToEnforce", base["minSeverityToEnforce"])
+    if isinstance(raw_min_sev, bool) or raw_min_sev is None:
+        raise ValueError("minSeverityToEnforce must be an integer 1..3")
+    min_sev = int(raw_min_sev)
     min_sev = max(1, min(3, min_sev))
     always_show_following = (diet_override or {}).get("alwaysShowFollowing", True)
     return {

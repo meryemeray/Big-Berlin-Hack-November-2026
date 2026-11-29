@@ -133,10 +133,16 @@ test("demo-offline/demo-feed.html script compiles cleanly and includes full 3-Ta
     "ED Recovery Support",
     "Consumer Scam PSA",
     "Literally Dead Laughing",
-    // Model pill & verified benchmark figures
+    // Model pill & verified benchmark figures (v0.7 default + 1.2B Pro + historical v0.1)
+    "distil-lfm2-350m-v7",
+    "distil-lfm25-12b-v7",
     "distil-lfm2-350m-v1",
+    "219 MB",
+    "697 MB",
     "229 MB",
     "0 bytes cloud",
+    "95.1%",
+    "97.0%",
     "94.0%",
     "97.5%",
     "100.0%",
@@ -253,10 +259,16 @@ test("shared/artifacts/benchmark.json matches verified 168-row Distil Labs bench
   const baseCombined = findRow("base-lfm2-350m", "combined");
   const distilCombined = findRow("distil-lfm2-350m-v1", "combined");
   const distilGolden = findRow("distil-lfm2-350m-v1", "golden");
+  const v7Combined = findRow("distil-lfm2-350m-v7", "combined");
+  const v7Adv = findRow("distil-lfm2-350m-v7", "adversarial");
+  const v7ProCombined = findRow("distil-lfm25-12b-v7", "combined");
 
   assert.ok(baseCombined, "Missing base-lfm2-350m combined row");
   assert.ok(distilCombined, "Missing distil-lfm2-350m-v1 combined row");
   assert.ok(distilGolden, "Missing distil-lfm2-350m-v1 golden row");
+  assert.ok(v7Combined, "Missing distil-lfm2-350m-v7 combined row");
+  assert.ok(v7Adv, "Missing distil-lfm2-350m-v7 adversarial row");
+  assert.ok(v7ProCombined, "Missing distil-lfm25-12b-v7 combined row");
 
   assert.ok(distilCombined.macroF1 >= 0.939, "Expected distil-lfm2-350m-v1 combined Macro-F1 >= 93.9%");
   assert.equal(distilCombined.safetyRecall, 1.0, "Expected 100.0% safety recall");
@@ -264,6 +276,13 @@ test("shared/artifacts/benchmark.json matches verified 168-row Distil Labs bench
   assert.equal(distilCombined.cloudBytesPerPost, 0, "Expected 0 cloud bytes per post");
   assert.ok(distilGolden.exactFlagAccuracy >= 0.975, "Expected >= 97.5% golden exact accuracy");
   assert.ok(distilCombined.macroF1 - baseCombined.macroF1 > 0.85, "Expected > +85pt Macro-F1 gain over base");
+
+  assert.ok(v7Combined.macroF1 >= 0.95, "Expected distil-lfm2-350m-v7 combined Macro-F1 >= 95.0%");
+  assert.equal(v7Combined.safetyRecall, 1.0, "Expected 100.0% safety recall on v7 350M");
+  assert.equal(v7Combined.jsonValidityRate, 1.0, "Expected 100.0% strict JSON validity on v7 350M");
+  assert.ok(v7Adv.exactFlagAccuracy >= 0.975, "Expected >= 97.5% adversarial accuracy on v7 350M");
+  assert.ok(v7ProCombined.macroF1 >= 0.969, "Expected distil-lfm25-12b-v7 combined Macro-F1 >= 96.9%");
+  assert.equal(v7ProCombined.hardNegativeFpr, 0.0, "Expected 0.0% hard-negative FPR on v7 1.2B Pro");
 });
 
 test("JUDGES_DEMO_GUIDE.md exists and all relative repository links resolve on disk", () => {

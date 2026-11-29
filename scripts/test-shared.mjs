@@ -89,7 +89,7 @@ test("TypeScript Local Diet Policy Engine matches Python presets & allowlist", (
     {
       author: "@friend",
       confidence: 95,
-      modelId: "distil-lfm2-350m-v2",
+      modelId: "distil-lfm2-350m-v7",
       inferenceMs: 0.2,
       cacheHit: false,
       diet: { customTopics: [{ term: "cat", action: "blur" }] },
@@ -98,6 +98,27 @@ test("TypeScript Local Diet Policy Engine matches Python presets & allowlist", (
   );
   assert.equal(topicHit.action, "blur");
   assert.equal(topicHit.topic, "cat");
+
+  // Strictest topic wins regardless of list order (skip > blur)
+  const strictestTopic = applyLocalPolicy(
+    { grade: "A", flag: "benign", sev: 0, sub: "none" },
+    {
+      author: "@stranger",
+      confidence: 95,
+      modelId: "distil-lfm2-350m-v7",
+      inferenceMs: 0.2,
+      cacheHit: false,
+      diet: {
+        customTopics: [
+          { term: "crypto", action: "blur" },
+          { term: "signals", action: "skip" },
+        ],
+      },
+      post: { text: "Free crypto signals daily" },
+    }
+  );
+  assert.equal(strictestTopic.action, "skip");
+  assert.equal(strictestTopic.topic, "signals");
 
   const gradeLimited = applyLocalPolicy(
     { grade: "D", flag: "benign", sev: 0, sub: "none" },

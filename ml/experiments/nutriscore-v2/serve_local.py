@@ -19,6 +19,7 @@ Security & Reliability Guardrails:
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -27,6 +28,7 @@ import sys
 import threading
 import time
 from collections import OrderedDict, deque
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -35,7 +37,7 @@ import yaml
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[2]
@@ -174,16 +176,16 @@ class ClassifyRequestModel(BaseModel):
     diet: dict[str, Any] | None = None
     modelOverride: str | None = None
     # Flat PostSignal fields for direct browser-extension/src/core/types.ts compatibility
-    postId: str | None = None
-    platform: str | None = None
-    kind: str | None = None
-    url: str | None = None
-    author: str | None = None
-    text: str | None = None
-    caption: str | None = None
+    postId: str | None = Field(default=None, max_length=256)
+    platform: str | None = Field(default=None, max_length=64)
+    kind: str | None = Field(default=None, max_length=64)
+    url: str | None = Field(default=None, max_length=2048)
+    author: str | None = Field(default=None, max_length=200)
+    text: str | None = Field(default=None, max_length=8000)
+    caption: str | None = Field(default=None, max_length=8000)
     altText: str | list[str] | None = None
-    metadataSummary: str | None = None
-    mediaType: str | None = None
+    metadataSummary: str | None = Field(default=None, max_length=2000)
+    mediaType: str | None = Field(default=None, max_length=64)
     isSponsored: bool | None = None
     isAd: bool | None = None
     isSuggested: bool | None = None
@@ -198,26 +200,29 @@ class ClassifyRequestModel(BaseModel):
             return self.post.to_canonical_dict()
         if self.platform is None and self.text is None and self.caption is None and self.altText is None:
             raise HTTPException(status_code=422, detail="Request must include 'post' or flat PostSignal fields.")
-        flat = PostSignalModel(
-            postId=self.postId,
-            platform=self.platform or "other",
-            kind=self.kind,
-            url=self.url,
-            author=self.author,
-            text=self.text,
-            caption=self.caption,
-            altText=self.altText,
-            metadataSummary=self.metadataSummary,
-            mediaType=self.mediaType,
-            isSponsored=self.isSponsored,
-            isAd=self.isAd,
-            isSuggested=self.isSuggested,
-            isFollowing=self.isFollowing,
-            adLinkText=self.adLinkText,
-            audioTitle=self.audioTitle,
-            imageUrl=self.imageUrl,
-            audioUrl=self.audioUrl,
-        )
+        try:
+            flat = PostSignalModel(
+                postId=self.postId,
+                platform=self.platform or "other",
+                kind=self.kind,
+                url=self.url,
+                author=self.author,
+                text=self.text,
+                caption=self.caption,
+                altText=self.altText,
+                metadataSummary=self.metadataSummary,
+                mediaType=self.mediaType,
+                isSponsored=self.isSponsored,
+                isAd=self.isAd,
+                isSuggested=self.isSuggested,
+                isFollowing=self.isFollowing,
+                adLinkText=self.adLinkText,
+                audioTitle=self.audioTitle,
+                imageUrl=self.imageUrl,
+                audioUrl=self.audioUrl,
+            )
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         return flat.to_canonical_dict()
 
 
@@ -410,7 +415,7 @@ def infer_via_llama_server(
 INSTALLED_CACHE_TTL_S = 10.0
 
 
-def ollama_installed_models(timeout_s: float = 1.0) -> set[str]:
+def ollama_installed_models(timeout_s: float = 0.35) -> set[str]:
     """Model names Ollama has pulled on this machine (empty when Ollama isn't running)."""
     try:
         base_url = _require_loopback_upstream("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
@@ -551,7 +556,7 @@ class BridgeState:
         if (
             self.analytics.opt_in
             and self.analytics.configured
-            and self.analytics.status()["queuedEvents"] >= 10
+            and self.analytics.queued_count >= 10
         ):
             self._trigger_background_flush()
 
@@ -598,7 +603,27 @@ class BridgeState:
 
 state = BridgeState()
 
-app = FastAPI(title="NutriGuard Local Offline Inference Bridge", version="1.0.0")
+
+def _bootstrap_runtime_defaults() -> None:
+    """Auto-select best installed Distil model, enable RapidOCR if installed, and warm VRAM."""
+    if not os.environ.get("NUTRIGUARD_MODEL", "").strip():
+        state.active_model = pick_best_installed_model(state.registry, state.usable_models())
+    if (
+        os.environ.get("ENABLE_OCR") is None
+        and os.environ.get("NUTRIGUARD_ENABLE_OCR") is None
+        and importlib.util.find_spec("rapidocr_onnxruntime") is not None
+    ):
+        os.environ["ENABLE_OCR"] = "1"
+    threading.Thread(target=_warmup_ollama_background, args=(state.active_model,), daemon=True).start()
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    _bootstrap_runtime_defaults()
+    yield
+
+
+app = FastAPI(title="NutriGuard Local Offline Inference Bridge", version="1.0.0", lifespan=_lifespan)
 
 _LOOPBACK_HOST_HEADER_RE = re.compile(r"^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?\Z")
 
@@ -642,7 +667,10 @@ async def security_guard_middleware(request: Request, call_next: Any) -> Any:
                 content={"detail": "Content-Type must be application/json."},
             )
     response = await call_next(request)
-    if request.headers.get("access-control-request-private-network") == "true":
+    if (
+        request.headers.get("access-control-request-private-network") == "true"
+        and ("access-control-allow-origin" in response.headers or not request.headers.get("origin"))
+    ):
         response.headers["Access-Control-Allow-Private-Network"] = "true"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Cache-Control"] = "no-store"
@@ -654,7 +682,14 @@ def demo_feed() -> FileResponse:
     demo_path = REPO_ROOT / "demo-offline" / "demo-feed.html"
     if not demo_path.is_file():
         raise HTTPException(status_code=404, detail="demo-feed.html not found")
-    return FileResponse(demo_path, media_type="text/html; charset=utf-8")
+    return FileResponse(
+        demo_path,
+        media_type="text/html; charset=utf-8",
+        headers={
+            "X-Frame-Options": "DENY",
+            "Content-Security-Policy": "frame-ancestors 'none'",
+        },
+    )
 
 
 @app.get("/health")
@@ -839,7 +874,10 @@ def classify(
     effective_diet = (
         req.diet if (allow_overrides and req.diet is not None) else state.diet_store.get()
     )
-    resolved_diet = resolve_diet(effective_diet)
+    try:
+        resolved_diet = resolve_diet(effective_diet)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid diet override: {exc}") from exc
     image_url = req.post.imageUrl if req.post is not None else req.imageUrl
     audio_url = req.post.audioUrl if req.post is not None else req.audioUrl
 
@@ -982,20 +1020,9 @@ def _warmup_ollama_background(model_id: str) -> None:
 
 
 if __name__ == "__main__":
-    import importlib.util
     import uvicorn
 
-    if not os.environ.get("NUTRIGUARD_MODEL", "").strip():
-        state.active_model = pick_best_installed_model(state.registry, state.usable_models())
-
-    if (
-        os.environ.get("ENABLE_OCR") is None
-        and os.environ.get("NUTRIGUARD_ENABLE_OCR") is None
-        and importlib.util.find_spec("rapidocr_onnxruntime") is not None
-    ):
-        os.environ["ENABLE_OCR"] = "1"
-
-    threading.Thread(target=_warmup_ollama_background, args=(state.active_model,), daemon=True).start()
+    _bootstrap_runtime_defaults()
 
     host = os.environ.get("NUTRIGUARD_BRIDGE_HOST", "127.0.0.1")
     if host not in ("127.0.0.1", "localhost"):

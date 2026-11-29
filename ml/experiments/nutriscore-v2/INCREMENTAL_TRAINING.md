@@ -1,6 +1,6 @@
 # NutriGuard Unified Incremental Model Training & Release Protocol
 
-This document is the **single team contract** for training, evaluating, and shipping incremental NutriGuard SLM versions (`v0.1 → v0.2 → v0.3 → v0.4 → …`) without duplicate Distil Labs runs or diverging schemas.
+This document is the **single team contract** for training, evaluating, and shipping incremental NutriGuard SLM versions (`v0.1 → … → v0.7`) without duplicate Distil Labs runs or diverging schemas.
 
 ---
 
@@ -26,7 +26,7 @@ This document is the **single team contract** for training, evaluating, and ship
      1. 168-row frozen golden + adversarial (`golden_eval.py` + `adversarial_eval.py`)
      2. 30-case `reality_matrix_test.py`
      3. 28-case `messy_real_world_test.py`
-   - Run the zero-leakage builder (`build_dataset_v3.py` / `build_dataset_v4.py`) and verify `passed=True`, `schemaErrors=0`, `golden5gram=0`, `stressAuthors=0`, `stress5grams=0`, `maxGoldenCosine < 0.65`.
+   - Run the zero-leakage builder (`build_dataset_v7.py`, or the latest versioned builder) and verify `passed=True`, `schemaErrors=0`, `golden5gram=0`, `stressAuthors=0`, `stress5grams=0`, `maxGoldenCosine < 0.65`.
 3. **Train fresh on Distil Labs (dry-run first):**
    - Distil Labs always trains fresh from `LiquidAI/LFM2.5-350M` (no weight-resuming on GGUF/LoRA, avoiding catastrophic forgetting):
      ```bash

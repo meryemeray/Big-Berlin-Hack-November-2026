@@ -1,8 +1,8 @@
 # NutriGuard Distil Labs Run Log
 
 - **Project:** NutriLabel × NutriGuard (Instagram Web On-Device Content Pre-Filter)
-- **Account:** `nirwanmohit4@gmail.com` (Starting balance: `$350.00`)
-- **Backend:** `distil` CLI (`/Users/mnirwan/.local/bin/distil`)
+- **Account:** Distil Labs team account (Starting balance: `$350.00`)
+- **Backend:** Distil Labs CLI (`distil`)
 - **Task:** `question-answering` (`output_is_json: true`)
 - **Student:** `Qwen3.5-0.8B` (fast on-device SLM)
 - **Teacher & Judge (fixed):** `zai.glm-5.3-low-thinking`

@@ -1,6 +1,6 @@
 import { execFile as execFileCb } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ModelDownloadProgress, Result } from '../core/api.ts';
@@ -8,6 +8,8 @@ import { FINE_TUNED_MODEL_ID } from '../core/models.ts';
 
 export const FINE_TUNED_OLLAMA_MODEL = 'nutriguard-lfm2-350m-v7';
 export const FINE_TUNED_GGUF_FILENAME = 'nutriguard-lfm25-350m-v7-q4_k_m.gguf';
+export const FINE_TUNED_GGUF_SHA256 =
+  '746a04968b1ce543f5925d710733b3e371ed5b36867a0113a533b0bb75dd1e78';
 
 /** Hardcoded official release artifact; never accepts a user-supplied URL (0 SSRF risk). */
 export const FINE_TUNED_MODEL_URL =
@@ -58,6 +60,22 @@ export interface ModelDownloaderDeps {
   modelsDir: string;
   fetchImpl?: FetchImpl;
   execFileImpl?: ExecFileRunner;
+  /** Optional SHA-256 digest override (defaults to FINE_TUNED_GGUF_SHA256 on live downloads). */
+  expectedSha256?: string | null;
+}
+
+/** Resolve Ollama binary even when packaged macOS/Windows GUI apps lack shell PATH entries. */
+function resolveOllamaBinary(): string {
+  const candidates =
+    process.platform === 'darwin'
+      ? ['/opt/homebrew/bin/ollama', '/usr/local/bin/ollama', '/Applications/Ollama.app/Contents/Resources/ollama']
+      : process.platform === 'win32'
+        ? [join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Ollama', 'ollama.exe')]
+        : ['/usr/local/bin/ollama', '/usr/bin/ollama'];
+  for (const candidate of candidates) {
+    if (candidate && existsSync(candidate)) return candidate;
+  }
+  return 'ollama';
 }
 
 function defaultExecFile(
@@ -105,16 +123,26 @@ export class ModelDownloader {
   private readonly modelsDir: string;
   private readonly fetchImpl: FetchImpl;
   private readonly execFileImpl: ExecFileRunner;
+  private readonly ollamaBin: string;
+  private readonly expectedSha256: string | null;
   private inFlight: Promise<Result<InstalledModel>> | null = null;
 
   constructor({
     modelsDir,
     fetchImpl = fetch,
     execFileImpl = defaultExecFile,
+    expectedSha256,
   }: ModelDownloaderDeps) {
     this.modelsDir = modelsDir;
     this.fetchImpl = fetchImpl;
     this.execFileImpl = execFileImpl;
+    this.ollamaBin = execFileImpl === defaultExecFile ? resolveOllamaBinary() : 'ollama';
+    this.expectedSha256 =
+      expectedSha256 !== undefined
+        ? expectedSha256
+        : fetchImpl === fetch
+          ? FINE_TUNED_GGUF_SHA256
+          : null;
   }
 
   install(onProgress?: (progress: ModelDownloadProgress) => void): Promise<Result<InstalledModel>> {
@@ -160,7 +188,7 @@ export class ModelDownloader {
     try {
       await writeFile(modelfilePath, FINE_TUNED_MODELFILE, { encoding: 'utf8', mode: 0o600 });
       emit({ phase: 'importing', message: 'Importing into Ollama…' });
-      await this.execFileImpl('ollama', ['create', FINE_TUNED_OLLAMA_MODEL, '-f', modelfilePath], {
+      await this.execFileImpl(this.ollamaBin, ['create', FINE_TUNED_OLLAMA_MODEL, '-f', modelfilePath], {
         cwd: this.modelsDir,
         timeout: OLLAMA_CREATE_TIMEOUT_MS,
         windowsHide: true,
@@ -222,25 +250,39 @@ export class ModelDownloader {
       if (buf.byteLength > MAX_GGUF_BYTES) {
         throw new Error('Model download exceeded the 512 MB safety limit.');
       }
+      if (this.expectedSha256) {
+        const actual = createHash('sha256').update(buf).digest('hex');
+        if (actual !== this.expectedSha256.toLowerCase()) {
+          throw new Error('Model download failed SHA-256 integrity verification.');
+        }
+      }
       await writeFile(destPath, buf, { mode: 0o600 });
       emit({ phase: 'downloading', message: 'Downloading fine-tuned LFM2.5-350M…', percent: 100 });
       return;
     }
 
     const writer = createWriteStream(destPath, { mode: 0o600 });
+    let writerError: Error | null = null;
+    writer.on('error', (err) => {
+      writerError = err;
+    });
+    const hasher = this.expectedSha256 ? createHash('sha256') : null;
     const reader = response.body.getReader();
     let receivedBytes = 0;
     let lastPercent = -1;
 
     try {
       for (;;) {
+        if (writerError) throw writerError;
         const { done, value } = await reader.read();
+        if (writerError) throw writerError;
         if (done) break;
         if (!value || value.byteLength === 0) continue;
         receivedBytes += value.byteLength;
         if (receivedBytes > MAX_GGUF_BYTES) {
           throw new Error('Model download exceeded the 512 MB safety limit.');
         }
+        hasher?.update(value);
         await writeChunk(writer, value);
         if (validTotal > 0) {
           const percent = Math.min(100, Math.floor((receivedBytes / validTotal) * 100));
@@ -255,6 +297,12 @@ export class ModelDownloader {
         }
       }
       if (receivedBytes === 0) throw new Error('Downloaded model file was empty.');
+      if (hasher && this.expectedSha256) {
+        const actual = hasher.digest('hex');
+        if (actual !== this.expectedSha256.toLowerCase()) {
+          throw new Error('Model download failed SHA-256 integrity verification.');
+        }
+      }
       await finishStream(writer);
     } catch (error) {
       writer.destroy();

@@ -2,8 +2,10 @@
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 
-Write-Host "`n[1/5] Strict Zero-Leakage Dataset Audit..." -ForegroundColor Cyan
+Write-Host "`n[1/5] Strict Zero-Leakage Dataset Audit (v1 + v7)..." -ForegroundColor Cyan
 python "$RepoRoot\ml\experiments\nutriscore-v2\build_dataset.py" --strict
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+python "$RepoRoot\ml\experiments\nutriscore-v2\build_dataset_v7.py"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "`n[2/5] Python ML, Policy & Local Bridge Tests..." -ForegroundColor Cyan
@@ -18,7 +20,9 @@ Write-Host "`n[4/5] 168-Row Frozen Eval Baseline Benchmark..." -ForegroundColor 
 python "$RepoRoot\ml\experiments\nutriscore-v2\benchmark.py" --models regex heuristic-dev --output "$env:TEMP\nutriguard-baseline-check.json"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host "`n[5/5] Aikido Pre-Flight Security Gate..." -ForegroundColor Cyan
+Write-Host "`n[5/5] Aikido Pre-Flight Security Gates (Node + PowerShell)..." -ForegroundColor Cyan
+node "$RepoRoot\scripts\security-gate.mjs"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 powershell -ExecutionPolicy Bypass -File "$RepoRoot\scripts\security-gate.ps1"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

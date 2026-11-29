@@ -447,11 +447,16 @@ export class AppLock {
 
   newBackupCodes(): Promise<LockCodesResult> {
     return this.act(async () => {
+      const epoch = this.lockEpoch;
       const credentials = this.lockFile().credentials;
       if (!this.isOpen() || !credentials) return fail('Set up the app lock first.');
       if (!this.hasStepUp()) return fail('Enter a fresh code first.');
       const backupCodes = generateBackupCodes();
-      credentials.backupCodes = await hashBackupCodes(backupCodes, this.scrypt);
+      const hashed = await hashBackupCodes(backupCodes, this.scrypt);
+      if (epoch !== this.lockEpoch || !this.isOpen()) {
+        return fail('NutriGuard was locked before new backup codes finished generating.');
+      }
+      credentials.backupCodes = hashed;
       await this.save();
       return { ok: true, backupCodes };
     });

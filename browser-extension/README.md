@@ -32,7 +32,7 @@ one of the two at a time.
 
 ## Usage
 
-- Scroll Instagram (feed or Reels) or the LinkedIn feed. Every 3rd item is blocked: its
+- Scroll Instagram (feed or Reels) or the LinkedIn feed. With the local bridge (`127.0.0.1:8787`) running, every post is scored privately on-device by `LFM2.5-350M v7` and shielded according to your Digital Diet rules (in offline demo fallback without the bridge, every 3rd item is blocked for UI testing): its
   image/video is fully obscured, while the post's structure (author, avatar, text lines,
   like/comment row) stays visible as soft outlines.
 - There is no card window: the text sits directly on the blurred content, and the blocked
@@ -79,9 +79,9 @@ E2E needs Playwright's Chromium once: `npx playwright install chromium`.
 
 ### Testing on the real sites
 
-`npm run test:live` opens Playwright's Chromium with the extension, visits the Instagram
-feed, Instagram Reels and the LinkedIn feed, scrolls, and checks that exactly every 3rd item
-is blocked, blurred and carries the card. Screenshots land in `test-results/live/`.
+`npm run test:live` opens Playwright's Chromium with the extension (in mock/offline bridge mode), visits the Instagram
+feed, Instagram Reels and the LinkedIn feed, scrolls, and checks that feed items are detected and
+blocked/blurred cleanly (every 3rd item in offline mock mode). Screenshots land in `test-results/live/`.
 
 - It uses its own browser profile in `.auth/live-profile` (gitignored). **The first run
   waits up to 5 minutes for you to log in** to each site in the window it opens; later

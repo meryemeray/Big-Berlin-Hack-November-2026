@@ -279,12 +279,12 @@ export function createDownloadHub(
           h(
             'h3',
             { class: 'step-title' },
-            'Distil Labs LFM2.5-350M v2 downloads once inside the app',
+            'Distil Labs LFM2.5-350M v7 downloads once inside the app',
           ),
           h(
             'p',
             { class: 'step-desc' },
-            'To keep desktop installers lightweight, NutriGuard downloads the 219 MB Q4_K_M GGUF once into your local user folder (verified against GitHub Releases only) and pairs with the local bridge on 127.0.0.1:8787 to run completely offline.',
+            'To keep desktop installers lightweight, NutriGuard downloads the 219 MB Q4_K_M GGUF once into your local user folder (SHA-256 verified against GitHub Releases only) and pairs with the local bridge on 127.0.0.1:8787 to run completely offline.',
           ),
           createCopySnippet(meta.pullCommand),
         ),
@@ -409,7 +409,7 @@ export function createDownloadHub(
             h(
               'span',
               { class: 'roadmap-pill-desc' },
-              'Run the 219 MB LFM2.5-350M v2 inside an MV3 Offscreen Document via ONNX Runtime Web cached in IndexedDB.',
+              'Run the 219 MB LFM2.5-350M v7 inside an MV3 Offscreen Document via ONNX Runtime Web cached in IndexedDB.',
             ),
           ),
           h(

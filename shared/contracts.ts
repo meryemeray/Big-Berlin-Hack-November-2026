@@ -83,6 +83,10 @@ export interface PostSignal {
   metadataSummary?: string;
   mediaType?: MediaType;
   isSponsored?: boolean;
+  /** True when the user follows the author (Instagram) or is a 1st-degree connection (LinkedIn). */
+  isFollowing?: boolean;
+  /** True when surfaced by algorithmic recommendations ("Suggested for you"). */
+  isSuggested?: boolean;
   extractedAt?: string;
 }
 

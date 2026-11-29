@@ -323,10 +323,31 @@ export interface BenchmarkRow {
 /** Exact verified numbers from shared/artifacts/benchmark.json (frozen 168-row zero-leakage suite). */
 export const BENCHMARK_ROWS: readonly BenchmarkRow[] = [
   {
-    modelId: 'distil-lfm2-350m-v1',
-    label: 'NutriGuard LFM2.5-350M (v1)',
-    subtitle: 'Distil Labs fine-tuned · 229 MB Q4_K_M · peak benchmark F1',
+    modelId: 'distil-lfm25-12b-v7',
+    label: 'NutriGuard LFM2.5-1.2B Pro (v7)',
+    subtitle: 'Distil Labs Pro · 697 MB Q4_K_M · strict oneOf JSON · 0.0% wild FPR (0/113)',
     isHero: true,
+    metrics: {
+      combined: { macroF1: 97.0, exactAcc: 97.0, safetyRecall: 98.2, jsonValid: 100.0 },
+      golden: { macroF1: 98.3, exactAcc: 98.3, safetyRecall: 100.0, jsonValid: 100.0 },
+      adversarial: { macroF1: 92.7, exactAcc: 93.8, safetyRecall: 93.3, jsonValid: 100.0 },
+    },
+  },
+  {
+    modelId: 'distil-lfm2-350m-v7',
+    label: 'NutriGuard LFM2.5-350M (v7 Default)',
+    subtitle: 'Distil Labs champion · 219 MB Q4_K_M · strict oneOf JSON · 2.3% HN-FPR · 6.2% wild FPR',
+    isHero: true,
+    metrics: {
+      combined: { macroF1: 95.1, exactAcc: 95.8, safetyRecall: 100.0, jsonValid: 100.0 },
+      golden: { macroF1: 94.1, exactAcc: 95.0, safetyRecall: 100.0, jsonValid: 100.0 },
+      adversarial: { macroF1: 97.6, exactAcc: 97.9, safetyRecall: 100.0, jsonValid: 100.0 },
+    },
+  },
+  {
+    modelId: 'distil-lfm2-350m-v1',
+    label: 'NutriGuard LFM2.5-350M (v1 Unconstrained)',
+    subtitle: 'Distil Labs v0.1 · 229 MB Q4_K_M · 99.4% unconstrained JSON',
     metrics: {
       combined: { macroF1: 94.0, exactAcc: 94.0, safetyRecall: 100.0, jsonValid: 99.4 },
       golden: { macroF1: 97.3, exactAcc: 97.5, safetyRecall: 100.0, jsonValid: 100.0 },
@@ -335,11 +356,10 @@ export const BENCHMARK_ROWS: readonly BenchmarkRow[] = [
   },
   {
     modelId: 'distil-lfm2-350m-v2',
-    label: 'NutriGuard LFM2.5-350M (v2)',
-    subtitle: 'Distil Labs fine-tuned · 219 MB Q4_K_M · active release · 11.6% hard-neg FPR',
-    isHero: true,
+    label: 'NutriGuard LFM2.5-350M (v2 Unconstrained)',
+    subtitle: 'Distil Labs v0.2 · 219 MB Q4_K_M · satire & slang milestone',
     metrics: {
-      combined: { macroF1: 90.0, exactAcc: 90.5, safetyRecall: 98.3, jsonValid: 97.6 },
+      combined: { macroF1: 90.0, exactAcc: 90.5, safetyRecall: 98.2, jsonValid: 97.6 },
       golden: { macroF1: 94.5, exactAcc: 95.0, safetyRecall: 100.0, jsonValid: 100.0 },
       adversarial: { macroF1: 78.1, exactAcc: 79.2, safetyRecall: 93.3, jsonValid: 91.7 },
     },

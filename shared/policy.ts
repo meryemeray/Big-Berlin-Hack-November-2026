@@ -218,14 +218,19 @@ export function findTopic(topics: CustomTopic[], post?: PolicyPostContext): Cust
   const blob = [post.text ?? "", alt, post.metadataSummary ?? ""].filter(Boolean).join(" \n ");
   if (!blob.trim()) return null;
   const hashtags = Array.from(blob.matchAll(HASHTAG_RE), (m) => m[1] ?? "");
+  let best: CustomTopic | null = null;
   for (const topic of topics) {
     const body = topic.term.split(" ").map(escapeRegExp).join("[\\s_-]*");
     const wordRe = new RegExp(`(?<![#\\p{L}\\p{N}_])${body}(?:s|es)?(?![\\p{L}\\p{N}_])`, "iu");
     if (wordRe.test(blob) || hashtags.some((tag) => hashtagMatches(topic.term, tag))) {
-      return topic;
+      // Pick the strictest matching topic (`skip` > `blur`) so list order never weakens filters.
+      if (!best || ACTION_STRICTNESS[topic.action] > ACTION_STRICTNESS[best.action]) {
+        best = topic;
+        if (best.action === "skip") return best;
+      }
     }
   }
-  return null;
+  return best;
 }
 
 export function resolveDiet(override?: Partial<UserDietProfile>): UserDietProfile {

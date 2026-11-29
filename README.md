@@ -48,7 +48,7 @@ Every food item in Europe carries a **Nutri-Score (A–E)** so people know what 
 │   ├── distil-content-guard/        # Distil Labs Qwen3.5-0.8B & Apple Silicon MPS local bridges
 │   ├── speech-to-text/              # Offline faster-whisper Reel/video-ad STT service (127.0.0.1:8788)
 │   └── experiments/                 # Parallel post-training variants evaluated on the frozen 168-row suite
-│       ├── nutriscore-v2/           # LFM2.5-350M (219 MB v2 / 229 MB v1), 378→508-row dataset, RapidOCR & bridge
+│       ├── nutriscore-v2/           # LFM2.5-350M v7 (219 MB) & 1.2B Pro (697 MB), 378→754-row dataset, RapidOCR & bridge
 │       ├── lfm2_12b_user_diet/      # Policy-conditioned counterfactual natural-language User-Diet experiment
 │       └── qwen3_06b_multisurface/  # Multi-surface (social + checkout dark patterns + unfair ToS) experiment
 ├── src/lib/partners/                # Typed partner REST clients (Tavily, Gemini, ClickHouse, Vonage, orchestrator)
@@ -82,7 +82,7 @@ Measured locally offline on an entry-level laptop GPU (NVIDIA MX450 2 GB VRAM) (
 
 ## Model Training & Shared Weights Workflow (Distil Labs + GitHub Releases)
 
-> Full team contract & iteration ledger (`v0.1 → v0.2 → v0.3 → v0.4`): [ml/experiments/nutriscore-v2/INCREMENTAL_TRAINING.md](ml/experiments/nutriscore-v2/INCREMENTAL_TRAINING.md)
+> Full team contract & iteration ledger (`v0.1 → … → v0.7`): [ml/experiments/nutriscore-v2/INCREMENTAL_TRAINING.md](ml/experiments/nutriscore-v2/INCREMENTAL_TRAINING.md)
 
 Distil Labs runs are scoped per user account and always train fresh from the base model (`LiquidAI/LFM2.5-350M` or `Qwen/Qwen3.5-0.8B`), outputting a ~96 MB LoRA adapter (`model.tar`) that is gitignored to keep the repository lightweight. To avoid duplicate training runs and ensure every teammate runs the exact same checkpoint, we follow a **3-rule workflow backed by GitHub Releases**:
 
@@ -112,7 +112,7 @@ Distil Labs runs are scoped per user account and always train fresh from the bas
 | Partner | Integration Role | Key Files |
 | :--- | :--- | :--- |
 | **Distil Labs** *(Primary Track)* | On-device fine-tuned SLMs (`Qwen3.5-0.8B` & `LFM2.5-350M`), synthetic expansion, base-vs-tuned held-out benchmarks | `ml/distil-content-guard/`, `ml/experiments/nutriscore-v2/` |
-| **Google DeepMind (Gemini)** | `gemini-decision-1` (`v1beta`, 0 output tokens, calibrated 5-pillar scores & Cloud Teacher) + `gemini-4-hydrogen` (verbatim ToS receipts & multimodal screenshot audit) | `src/lib/partners/gemini.ts` |
+| **Google DeepMind (Gemini)** | `gemini-decision-1` (`v1beta`, 0 output tokens, calibrated 5-pillar scores) + `gemini-4-hydrogen` (verbatim ToS receipts & multimodal screenshot audit) | `src/lib/partners/gemini.ts`, `scripts/scan-macro.mjs` |
 | **Tavily** | Visible 3-stage forensic pipeline: `map()` legal URLs → batched `extract()` Markdown → `search(topic:"news")` regulatory incidents | `src/lib/partners/tavily.ts` |
 | **ClickHouse** | 3-layer OLAP (`MergeTree` snapshots + `raw → MV → AggregatingMergeTree` hourly rollups + `ai_benchmark_traces`) with parameterized HTTP bindings | `clickhouse/schema.sql`, `src/lib/partners/clickhouse.ts` |
 | **Vonage** | Verify v2 SMS 2FA flow + server-signed HMAC-SHA256 unlock tokens for Strict Mental-Health Mode & Maker Claims | `src/lib/partners/vonage.ts` |
@@ -195,7 +195,7 @@ python -m unittest discover -s ml/experiments/nutriscore-v2/tests -v
 powershell -ExecutionPolicy Bypass -File scripts/verify-all.ps1
 ```
 Verifies:
-1. Strict zero-leakage dataset audit (`0` schema errors, `0` shared authors, `0` golden 5-gram collisions, max TF-IDF cosine `< 0.65`; evolved from `378` v1 rows to `508` v4 rows)
+1. Strict zero-leakage dataset audit (`0` schema errors, `0` shared authors, `0` golden 5-gram collisions, max TF-IDF cosine `< 0.65`; evolved from `378` v1 rows to `754` v7 rows)
 2. Python ML, Local Policy Engine, dual-shape bridge, 2FA lock enforcement & strict CORS/Host tests
 3. Node shared contract, 17-vector SSRF blocklist & strict anonymous telemetry privacy tests
 4. Node partner client tests (Tavily, Gemini Dual-Engine, ClickHouse, Vonage 2FA, Orchestrator) & offline demo suite
@@ -205,7 +205,7 @@ Verifies:
 ---
 
 ## Consumer Deployment Path (PC & Phone — 100% Offline)
-Training a **350M-parameter model (`LFM2.5-350M`, `219 MB` v2 / `229 MB` v1 Q4_K_M)** unlocks zero-cloud consumer packaging across every device:
+Training a **350M-parameter model (`LFM2.5-350M`, `219 MB` v7 Q4_K_M)** — with an optional **1.2B Pro tier (`697 MB`)** — unlocks zero-cloud consumer packaging across every device:
 - **Shipped Today (`desktop-app/` + `browser-extension/` + `web/`):** Cross-platform Electron companion app (macOS/Windows/Linux, 2FA privacy lock, 1-click `219 MB` GGUF downloader) paired over `127.0.0.1:8787` with the Manifest V3 Chrome/Firefox extension and the canonical local Python/Ollama bridge (`serve_local.py`).
 - **Roadmap — 1-Click WebGPU Browser Extension:** Run quantized `LFM2.5-350M` directly inside an MV3 Offscreen Document via WebGPU / ONNX Runtime Web (cached once in `IndexedDB`), eliminating the local bridge install.
 - **Roadmap — Signed All-in-One Desktop Installer:** Code-signed Electron `.exe`/`.dmg`/`.AppImage` bundling `llama-server` + RapidOCR/Whisper ONNX directly over Chrome Native Messaging.

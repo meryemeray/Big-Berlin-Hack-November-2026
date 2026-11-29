@@ -207,6 +207,9 @@ def is_allowed_media_url(url: str) -> bool:
     host = (parsed.hostname or "").lower()
     if not host or host.startswith(".") or host.endswith(".") or ".." in host:
         return False
+    decoded_path = urllib.parse.unquote(parsed.path or "")
+    if ".." in parsed.path or ".." in decoded_path or "\\" in decoded_path:
+        return False
     return any(host.endswith(suffix) or host == suffix[1:] for suffix in ALLOWED_CDN_SUFFIXES)
 
 
@@ -327,6 +330,17 @@ def _get_whisper() -> Any:
 def run_rapid_ocr(image_bytes: bytes) -> tuple[str, float]:
     """Run local ONNX RapidOCR on raw image bytes. Returns (extracted_text, elapsed_ms)."""
     t0 = time.perf_counter()
+    # Guard against decompression-bomb images (e.g. tiny compressed PNG expanding to gigabytes).
+    try:
+        from PIL import Image
+        import io as _io
+
+        Image.MAX_IMAGE_PIXELS = 25_000_000
+        with Image.open(_io.BytesIO(image_bytes)) as _img:
+            if _img.width * _img.height > 25_000_000:
+                raise ValueError("Image pixel dimensions exceed safe cap.")
+    except ImportError:
+        pass
     ocr = _get_ocr()
     result, _ = ocr(image_bytes)
     lines: list[str] = []

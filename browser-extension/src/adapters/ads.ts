@@ -41,16 +41,22 @@ export function isAdLabel(text: string): boolean {
   return first !== undefined && AD_LABELS.has(first);
 }
 
+/** Bound DOM scan to the top header region so comments mentioning "Sponsored" don't false-flag. */
+const MAX_AD_SCAN_NODES = 40;
+
 /**
- * True if any short text in `root` is an ad label. Reads text nodes rather than leaf
+ * True if any short text near the top of `root` is an ad label. Reads text nodes rather than leaf
  * elements: LinkedIn puts "Gesponsert • …" in a span that also holds other elements.
  */
 export function hasAdLabel(root: Node): boolean {
   const walker = root.ownerDocument?.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   if (!walker) return false;
+  let scanned = 0;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node.nodeValue;
-    if (text && text.length <= MAX_LABEL_LENGTH && isAdLabel(text)) return true;
+    if (!text || !text.trim()) continue;
+    if (text.length <= MAX_LABEL_LENGTH && isAdLabel(text)) return true;
+    if (++scanned >= MAX_AD_SCAN_NODES) break;
   }
   return false;
 }
