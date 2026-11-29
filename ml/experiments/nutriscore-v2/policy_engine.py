@@ -260,10 +260,15 @@ def resolve_diet(diet_override: dict[str, Any] | None = None) -> dict[str, Any]:
         raise ValueError("preset must be a string")
     preset_id = raw_preset or "balanced"
     base = DIET_PRESETS.get(preset_id, DIET_PRESETS["balanced"])
+    # A preset that ships locked (ed_recovery) is a commitment the user made while calm: a request
+    # can never unlock it, and while it is locked a request can only make its rules stricter.
+    base_locked = bool(base["strictModeLocked"])
     merged_rules = dict(base["rules"])
     if diet_override and isinstance(diet_override.get("rules"), dict):
         for k, v in diet_override["rules"].items():
             if k in merged_rules and v in ("allow", "warn", "blur", "skip"):
+                if base_locked and ACTION_STRICTNESS[v] < ACTION_STRICTNESS[base["rules"][k]]:
+                    continue
                 merged_rules[k] = v
     raw_allowlist = (diet_override or {}).get("allowlistedAuthors", base["allowlistedAuthors"])
     if raw_allowlist is None:
@@ -280,15 +285,17 @@ def resolve_diet(diet_override: dict[str, Any] | None = None) -> dict[str, Any]:
         raise ValueError("minSeverityToEnforce must be an integer 1..3")
     min_sev = int(raw_min_sev)
     min_sev = max(1, min(3, min_sev))
+    if base_locked:
+        min_sev = min(min_sev, int(base["minSeverityToEnforce"]))
+        allowlist = list(base["allowlistedAuthors"])
     always_show_following = (diet_override or {}).get("alwaysShowFollowing", True)
     return {
         "preset": preset_id,
         "rules": merged_rules,
         "minSeverityToEnforce": min_sev,
         "allowlistedAuthors": allowlist,
-        "strictModeLocked": bool(
-            (diet_override or {}).get("strictModeLocked", base["strictModeLocked"])
-        ),
+        "strictModeLocked": base_locked
+        or bool((diet_override or {}).get("strictModeLocked", base["strictModeLocked"])),
         # Posts from accounts the user follows (Instagram) or 1st-degree connections (LinkedIn)
         # skip the content categories. Ads, paid partnerships and suggested posts never do.
         "alwaysShowFollowing": always_show_following if isinstance(always_show_following, bool) else True,

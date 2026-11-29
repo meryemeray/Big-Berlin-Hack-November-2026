@@ -156,6 +156,24 @@ export class FeedGuard {
   private readonly entries = new WeakMap<HTMLElement, BlockedEntry>();
   private readonly overlays = new WeakMap<HTMLElement, BlockedOverlay>();
   private readonly blocked = new Set<HTMLElement>();
+  /**
+   * Media are measured when a post is blocked, but images and videos often load (and grow)
+   * later. Re-measure a blocked post whenever it resizes so late media still get the full blur.
+   */
+  private readonly resizeWatch =
+    typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver((entries) => {
+          for (const { target } of entries) {
+            if (!target.isConnected) {
+              this.resizeWatch?.unobserve(target);
+              continue;
+            }
+            if (this.blocked.has(target as HTMLElement) && this.mode === 'blur') {
+              markMedia(target as HTMLElement);
+            }
+          }
+        });
   private scanScheduled = false;
 
   constructor(
@@ -206,6 +224,7 @@ export class FeedGuard {
       }
       this.scanScheduled = false;
       observer.disconnect();
+      this.resizeWatch?.disconnect();
       stopPreload?.();
       for (const post of [...this.blocked]) this.unblock(post);
       document.querySelectorAll(`[${SEQ_ATTR}]`).forEach((el) => el.removeAttribute(SEQ_ATTR));
@@ -384,7 +403,11 @@ export class FeedGuard {
 
     for (const post of [...this.blocked]) {
       if (!post.isConnected) {
+        // The site unmounted it (feed virtualization). Stop observing it so the ResizeObserver
+        // doesn't keep the detached card and its overlay alive. Its attributes stay, so it is
+        // still blurred if the site mounts the same node again.
         this.blocked.delete(post);
+        this.resizeWatch?.unobserve(post);
         continue;
       }
       // Frameworks re-render children and lazy media loads late: re-mark, restore the overlay.
@@ -395,6 +418,8 @@ export class FeedGuard {
     for (const post of this.adapter.findPosts(document, location)) {
       const known = this.decisionsByElement.get(post);
       if (known) {
+        // Media added to a blocked post after it was blocked get the full blur too.
+        if (this.blocked.has(post) && this.mode === 'blur') markMedia(post);
         // Ad labels and call-to-action links can render after the post was first counted.
         if (this.blockAds && !known.block && !known.revealed && this.isAdPost(post)) {
           this.blockAsAd(post, known);
@@ -649,6 +674,9 @@ export class FeedGuard {
       post.style.position = 'relative';
     }
     post.addEventListener('play', pauseMedia, true);
+    post.addEventListener('load', remarkMedia, true);
+    post.addEventListener('loadedmetadata', remarkMedia, true);
+    this.resizeWatch?.observe(post);
     post.querySelectorAll('video, audio').forEach((media) => (media as HTMLMediaElement).pause());
 
     const layout: OverlayLayout = this.adapter.pageKind(location) === 'reel' ? 'reel' : 'strip';
@@ -669,6 +697,9 @@ export class FeedGuard {
       post.style.position = 'relative';
     }
     post.addEventListener('play', pauseMedia, true);
+    post.addEventListener('load', remarkMedia, true);
+    post.addEventListener('loadedmetadata', remarkMedia, true);
+    this.resizeWatch?.observe(post);
     post.querySelectorAll('video, audio').forEach((media) => (media as HTMLMediaElement).pause());
 
     // Reels keep their size and get a rounded frosted pane; feed posts collapse to a strip.
@@ -710,6 +741,9 @@ export class FeedGuard {
       }
     });
     post.removeEventListener('play', pauseMedia, true);
+    post.removeEventListener('load', remarkMedia, true);
+    post.removeEventListener('loadedmetadata', remarkMedia, true);
+    this.resizeWatch?.unobserve(post);
     if (post.hasAttribute(POSITIONED_ATTR)) {
       post.removeAttribute(POSITIONED_ATTR);
       post.style.position = '';
@@ -798,6 +832,12 @@ function markMedia(post: HTMLElement): void {
     const { width, height } = media.getBoundingClientRect();
     if (width >= MEDIA_MIN_WIDTH && height >= MEDIA_MIN_HEIGHT) media.setAttribute(MEDIA_ATTR, '');
   }
+}
+
+/** An image or video inside a blocked post finished loading: it may be content-sized now. */
+function remarkMedia(event: Event): void {
+  const post = event.currentTarget;
+  if (post instanceof HTMLElement && post.hasAttribute(BLOCKED_ATTR)) markMedia(post);
 }
 
 function pauseMedia(event: Event): void {

@@ -59,31 +59,30 @@ function sanitizeUntrustedText(raw: string, stripInjectionLines = false): string
     .trim();
 }
 
-function isSafeHttpsSourceUrl(rawUrl: string): boolean {
+/**
+ * The normalized `https://` URL (`URL.href`, so quotes and angle brackets are percent-encoded and
+ * cannot break out of an `url="..."` evidence attribute), or null when it is not a public https URL.
+ * With `sameSiteAs`, the host must also be that domain or one of its subdomains.
+ */
+function safeHttpsUrl(rawUrl: unknown, sameSiteAs?: string): string | null {
+  if (typeof rawUrl !== "string" || rawUrl.length > 2048) return null;
   try {
-    const parsed = new URL(rawUrl);
+    const parsed = new URL(rawUrl.trim());
     if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
-      return false;
+      return null;
     }
-    return validatePublicDomain(parsed.hostname).ok;
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (!validatePublicDomain(host).ok) return null;
+    if (sameSiteAs && host !== sameSiteAs && !host.endsWith(`.${sameSiteAs}`)) return null;
+    return parsed.href;
   } catch {
-    return false;
+    return null;
   }
 }
 
 function isSameSiteLegalUrl(rawUrl: string, domain: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
-      return false;
-    }
-    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
-    if (!validatePublicDomain(host).ok) return false;
-    // Enforce same-site hostname so off-domain or spoofed `/map` results can never enter `/extract`.
-    return host === domain || host.endsWith(`.${domain}`);
-  } catch {
-    return false;
-  }
+  // Enforce same-site hostname so off-domain or spoofed `/map` results can never enter `/extract`.
+  return safeHttpsUrl(rawUrl, domain) !== null;
 }
 
 function pickTopLegalUrls(urls: string[], domain: string, limit = 5): string[] {
@@ -151,8 +150,17 @@ export async function runTavilyForensicPipeline(
     instructions:
       "Find Terms of Service, Privacy Policy, AI data training policy, cookie settings, and account deletion pages",
   });
+  // Keep only same-site https URLs from the map: Tavily output is third-party data, and an
+  // off-domain entry must never be extracted, reported, or cited as the audited site's policy.
   const mappedUrls = Array.isArray(mapRes.results)
-    ? mapRes.results.filter((u): u is string => typeof u === "string")
+    ? [
+        ...new Set(
+          mapRes.results
+            .slice(0, 50)
+            .map((u) => safeHttpsUrl(u, domain))
+            .filter((u): u is string => u !== null)
+        ),
+      ]
     : [];
 
   const targetUrls = pickTopLegalUrls(mappedUrls, domain, 5);
@@ -183,7 +191,8 @@ export async function runTavilyForensicPipeline(
     ? extractRes.results
         .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === "object"))
         .map((r) => ({
-          url: String(r.url ?? "").trim(),
+          // Extract can follow redirects off-site; only same-site pages count as the site's policy.
+          url: safeHttpsUrl(r.url, domain) ?? "",
           content: sanitizeUntrustedText(String(r.raw_content ?? r.content ?? "")),
         }))
         .filter((d) => d.url && d.content)
@@ -194,7 +203,7 @@ export async function runTavilyForensicPipeline(
         .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === "object"))
         .map((r) => ({
           title: sanitizeUntrustedText(String(r.title ?? "")),
-          url: String(r.url ?? "").trim(),
+          url: safeHttpsUrl(r.url) ?? "",
           content: sanitizeUntrustedText(String(r.content ?? "")),
         }))
         .filter((n) => n.title && n.url)
@@ -205,7 +214,7 @@ export async function runTavilyForensicPipeline(
         .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === "object"))
         .map((r) => ({
           title: sanitizeUntrustedText(String(r.title ?? ""), true),
-          url: String(r.url ?? "").trim(),
+          url: safeHttpsUrl(r.url) ?? "",
           content: sanitizeUntrustedText(String(r.content ?? ""), true),
         }))
         .filter((n) => n.title && n.url)
@@ -214,19 +223,19 @@ export async function runTavilyForensicPipeline(
   const sourceUrlSet = new Set<string>();
   const sections: string[] = [];
   for (const doc of extractedDocs) {
-    if (isSafeHttpsSourceUrl(doc.url)) sourceUrlSet.add(doc.url);
+    sourceUrlSet.add(doc.url);
     sections.push(
       `<EVIDENCE_ITEM kind="policy_source" url="${doc.url}">\n### POLICY SOURCE: ${doc.url}\n${doc.content}\n</EVIDENCE_ITEM>`
     );
   }
   for (const news of newsIncidents) {
-    if (isSafeHttpsSourceUrl(news.url)) sourceUrlSet.add(news.url);
+    sourceUrlSet.add(news.url);
     sections.push(
       `<EVIDENCE_ITEM kind="news_incident" url="${news.url}">\n### NEWS INCIDENT: ${news.title} (${news.url})\n${news.content}\n</EVIDENCE_ITEM>`
     );
   }
   for (const rev of reviewSignals) {
-    if (isSafeHttpsSourceUrl(rev.url)) sourceUrlSet.add(rev.url);
+    sourceUrlSet.add(rev.url);
     sections.push(
       `<EVIDENCE_ITEM kind="user_review_untrusted" url="${rev.url}">\n### USER REVIEW / SCAM INTEL: ${rev.title} (${rev.url})\n${rev.content}\n</EVIDENCE_ITEM>`
     );

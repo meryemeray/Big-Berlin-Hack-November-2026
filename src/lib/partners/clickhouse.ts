@@ -97,6 +97,11 @@ function resolveConfig(cfg: ClickHouseConfig = {}) {
   }
   const user = (cfg.user ?? process.env.CLICKHOUSE_USER ?? "default").trim();
   const password = cfg.password ?? process.env.CLICKHOUSE_PASSWORD ?? "";
+  // Loopback `http://` is accepted for a local password-less ClickHouse only: Basic auth is just
+  // base64, so a real password must never travel over plaintext, even to a local port.
+  if (password && url.toLowerCase().startsWith("http://")) {
+    throw new Error("Refusing to send CLICKHOUSE_PASSWORD over plaintext http://; use an https:// URL.");
+  }
   const database = (cfg.database ?? process.env.CLICKHOUSE_DATABASE ?? "nutrilabel").trim();
   if (!/^[a-zA-Z0-9_]{1,64}$/.test(database)) {
     throw new Error("Invalid ClickHouse database identifier.");

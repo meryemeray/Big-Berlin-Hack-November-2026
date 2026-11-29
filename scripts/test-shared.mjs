@@ -153,6 +153,11 @@ test("SSRF blocklist rejects private, loopback, metadata, hex/decimal, and useri
     "https://instagram.com@127.0.0.1",
     "http://instagram.com",
     "internal.local",
+    "10.0.0.1.nip.io",
+    "https://127-0-0-1.sslip.io/",
+    "app.localtest.me",
+    "lvh.me",
+    "169.254.169.254.evil.example",
   ];
   for (const input of malicious) {
     const res = validatePublicDomain(input);
@@ -195,4 +200,33 @@ test("Strict telemetry privacy gate rejects any raw text, author, or userId", ()
     });
     assert.equal(res.ok, false, `Expected privacy gate to reject '${forbiddenField}'`);
   }
+});
+
+test("A locked preset (ed_recovery) cannot be unlocked or weakened by a request", () => {
+  const ed = { grade: "E", flag: "ed_body_trigger", sev: 1, sub: "restriction_glorification" };
+  const base = { author: "@creator", confidence: 90, modelId: "m", inferenceMs: 1, cacheHit: false };
+  const weakened = applyLocalPolicy(ed, {
+    ...base,
+    diet: {
+      preset: "ed_recovery",
+      strictModeLocked: false,
+      rules: { ed_body_trigger: "allow", political_outrage_bait: "skip" },
+      minSeverityToEnforce: 3,
+      allowlistedAuthors: ["creator"],
+    },
+  });
+  assert.equal(weakened.action, "skip", "locked rules, severity floor and allowlist must hold");
+
+  const politics = { grade: "E", flag: "political_outrage_bait", sev: 3, sub: "partisan_ragebait" };
+  const stricter = applyLocalPolicy(politics, {
+    ...base,
+    diet: { preset: "ed_recovery", rules: { political_outrage_bait: "skip" } },
+  });
+  assert.equal(stricter.action, "skip", "stricter overrides still apply to a locked preset");
+
+  const balanced = applyLocalPolicy(ed, {
+    ...base,
+    diet: { preset: "balanced", rules: { ed_body_trigger: "allow" } },
+  });
+  assert.equal(balanced.action, "allow", "unlocked presets stay fully customizable");
 });

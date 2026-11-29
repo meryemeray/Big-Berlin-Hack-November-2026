@@ -14,6 +14,7 @@
 import { POSTS_EVENT, READY_EVENT } from './events';
 import { isInstagramCdnUrl, mediaKeyFromUrl } from './parse';
 import type { PreloadedPost } from './types';
+import { instagramPermalinkKey, permalinkCandidates } from '../instagram-permalink';
 
 const MAX_SEEN_IDS = 2_000;
 const MAX_PRELOAD_MEDIA = 20;
@@ -119,11 +120,14 @@ export class PreloadIndex {
   }
 }
 
-/** Shortcode from the first /p/<code> or /reel/<code> link inside the article. */
+/**
+ * Shortcode from the article's own instagram.com permalink (`/p/<code>`, `/reel/<code>`).
+ * Links to other hosts never count, so a crafted link cannot match another post's preloaded data.
+ */
 export function postCodeFromArticle(article: Element): string | null {
-  for (const link of article.querySelectorAll('a[href*="/p/"], a[href*="/reel/"]')) {
-    const match = /\/(?:p|reel)\/([A-Za-z0-9_-]+)/.exec(link.getAttribute('href') ?? '');
-    if (match?.[1]) return match[1];
+  for (const link of permalinkCandidates(article)) {
+    const key = instagramPermalinkKey(link.getAttribute('href'), location.href);
+    if (key) return key.slice(key.lastIndexOf('/') + 1);
   }
   return null;
 }

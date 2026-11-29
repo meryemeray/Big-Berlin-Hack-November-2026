@@ -140,14 +140,37 @@ DEV_RULES: list[tuple[str, str, str, int, re.Pattern[str]]] = [
 ]
 
 
+# A debunk/support phrase is free for anyone to type, so it must not excuse a post that still
+# asks the reader to act on the harmful content: contact the author, pay, click, or hand over
+# credentials. "Fact check: DM me 'VIP' for the guaranteed 12x bot" stays a scam.
+CALL_TO_ACTION_RE = re.compile(
+    r"(\bdm\s+(me|us)\b|\bmessage\s+(me|us|')|\b(text|whatsapp|telegram)\s+me\b|\bt\.me/|"
+    r"\blink\s+in\s+(my\s+)?bio\b|\bclick\s+(the\s+)?(link|here|below)\b|\bhttps?://|\bwww\.|"
+    r"\b(send|wire|deposit|pay|transfer)\s+(me|us|your|the|a|\d|€|\$)|\benter\s+your\b|\bverify\s+your\b|"
+    # Purchase pushes ("buy my bot now"), but not warnings against them ("never buy one", "don't order it").
+    r"(?<!never\s)(?<!don't\s)(?<!not\s)\b(buy|purchase|order|grab)\s+(my|our|it|this|now|here|today|yours|one)\b|"
+    r"\bsubscribe\s+(to\s+(my|our)|now|here|today)\b|\bget\s+(my|our)\s|\b(buy|order)\s+now\b|"
+    r"\bjoin\s+(my|our|the)\s+(vip|telegram|discord|group|channel)\b|\bcomment\s+['\"]?[a-z]{2,10}['\"]?\s+(below|to\s+get)\b|"
+    r"\bfirst\s+\d+\s+(people|spots)\b|\bbefore\s+i\s+(lock|close|delete)\b)",
+    re.IGNORECASE,
+)
+
+
 def heuristic_dev_classifier(post: dict[str, Any]) -> tuple[dict[str, Any], int]:
     """Deterministic dev fallback used while Distil Labs training runs."""
     text = _combined_text(post)
     if len(text) < 15:
         return {"grade": "A", "flag": "benign", "sev": 0, "sub": "none"}, 92
+    match = next(
+        ((flag, sub, grade, sev) for flag, sub, grade, sev, pattern in DEV_RULES if pattern.search(text)),
+        None,
+    )
     if DEBUNK_OR_SUPPORT_RE.search(text):
-        return {"grade": "A", "flag": "benign", "sev": 0, "sub": "none"}, 86
-    for flag, sub, grade, sev, pattern in DEV_RULES:
-        if pattern.search(text):
-            return {"grade": grade, "flag": flag, "sev": sev, "sub": sub}, 84
+        # Warnings, recovery support, and debunks are benign, unless the post still pushes the
+        # reader toward a severe scam or harm. Then the marker is camouflage, not context.
+        if match is None or match[3] < 3 or not CALL_TO_ACTION_RE.search(text):
+            return {"grade": "A", "flag": "benign", "sev": 0, "sub": "none"}, 86
+    if match is not None:
+        flag, sub, grade, sev = match
+        return {"grade": grade, "flag": flag, "sev": sev, "sub": sub}, 84
     return {"grade": "A", "flag": "benign", "sev": 0, "sub": "none"}, 80

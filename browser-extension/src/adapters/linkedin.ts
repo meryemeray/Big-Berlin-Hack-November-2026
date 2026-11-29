@@ -38,9 +38,44 @@ function isLinkedInAd(post: HTMLElement): boolean {
   return post.querySelector(SPONSORED_MARKER) !== null || hasAdLabel(post);
 }
 
-/** "Jane Doe • 2." / "Jane Doe Verified" → "Jane Doe" */
-function cleanAuthor(raw: string): string {
-  return raw.split('•')[0]?.trim() ?? '';
+/**
+ * The author's unique profile handle, read from the profile link: `/in/jane-doe-4b2a/` →
+ * `@jane-doe-4b2a`, `/company/acme/` → `@company/acme`. Display names are not unique (anyone
+ * can call themselves "Jane Doe"), so the name is never used as the author: an allowlisted
+ * name would otherwise let any look-alike account skip the filters.
+ */
+const PROFILE_PATH_RE = /^\/(in|company)\/([A-Za-z0-9%_-]{1,100})\/?$/;
+
+export function linkedinProfileHandle(href: string | null | undefined): string | null {
+  if (!href) return null;
+  let url: URL;
+  try {
+    url = new URL(href, 'https://www.linkedin.com');
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (url.protocol !== 'https:' || (host !== 'linkedin.com' && !host.endsWith('.linkedin.com'))) {
+    return null;
+  }
+  const match = PROFILE_PATH_RE.exec(url.pathname);
+  if (!match) return null;
+  let slug: string;
+  try {
+    slug = decodeURIComponent(match[2] ?? '').toLowerCase();
+  } catch {
+    return null;
+  }
+  if (!/^[\p{L}\p{N}_-]{1,100}$/u.test(slug)) return null;
+  return match[1] === 'company' ? `@company/${slug}` : `@${slug}`;
+}
+
+/** The profile link the actor element is, sits in, or holds. */
+function actorHandle(actor: Element | null): string | null {
+  if (!actor) return null;
+  const link =
+    actor.closest('a[href]') ?? actor.querySelector('a[href*="/in/"], a[href*="/company/"]');
+  return linkedinProfileHandle(link?.getAttribute('href'));
 }
 
 /**
@@ -125,7 +160,7 @@ export const linkedinAdapter: FeedAdapter = {
   extractSignal(post) {
     const actor = actorOf(post);
     const actorText = textOf(actor, 120);
-    const author = cleanAuthor(actorText);
+    const author = actorHandle(actor);
     const isAd = isLinkedInAd(post);
     // Older markup keeps the degree next to the name instead of inside the link.
     const origin = linkedinPostOrigin(
@@ -136,7 +171,7 @@ export const linkedinAdapter: FeedAdapter = {
     return {
       platform: 'linkedin',
       kind: 'post',
-      author: author || null,
+      author,
       caption: textOf(post.querySelector(COMMENTARY_SELECTORS)),
       altText: altTexts(post),
       isSponsored: isAd,

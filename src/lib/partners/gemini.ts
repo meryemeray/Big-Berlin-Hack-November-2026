@@ -56,8 +56,30 @@ function normalizeHttpsUrl(raw: unknown): string | null {
   }
 }
 
-function isSafeHttpsUrl(raw: unknown): raw is string {
-  return normalizeHttpsUrl(raw) !== null;
+/** Longest model-written text we keep per field; longer output is truncated, not trusted. */
+const MAX_TEXT_CHARS = 600;
+const MAX_QUOTES = 6;
+const MAX_VISUAL_FINDINGS = 6;
+const MAX_DARK_PATTERNS = 5;
+const MAX_SCAM_VECTORS = 4;
+const MAX_CITED_SIGNALS = 3;
+
+/** Trimmed, length-capped, control-character-free model text, or null when empty/not a string. */
+function cleanText(raw: unknown, maxChars = MAX_TEXT_CHARS): string | null {
+  if (typeof raw !== "string") return null;
+  // eslint-disable-next-line no-control-regex
+  const text = raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
+  return text ? text.slice(0, maxChars) : null;
+}
+
+/** A rubric score Gemini returned (0–4), or null when missing, non-finite, or out of range. */
+function rubricScore(raw: unknown): number | null {
+  return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 && raw <= 4 ? raw : null;
+}
+
+/** A probability Gemini returned (0–1), or null when missing, non-finite, or out of range. */
+function probability(raw: unknown): number | null {
+  return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 && raw <= 1 ? raw : null;
 }
 
 function wrapUntrustedEvidence(corpusMarkdown: string, maxChars: number): string {
@@ -282,16 +304,12 @@ export async function runGeminiDecisionAudit(
     if (typeof item.key === "string") byKey.set(item.key, item);
   }
 
+  // Scores outside the rubric's 0–4 scale (or NaN/Infinity) are treated as "no answer" (neutral
+  // 50) instead of being clamped, so a manipulated response cannot pin a pillar to 0 or 100.
   const readPillarScore = (key: string): number => {
     const entry = byKey.get(key);
-    if (!entry) return 50;
-    if (typeof entry.score === "number") {
-      return Math.max(0, Math.min(100, Math.round((entry.score / 4) * 100)));
-    }
-    if (typeof entry.expected_score === "number") {
-      return Math.max(0, Math.min(100, Math.round((entry.expected_score / 4) * 100)));
-    }
-    return 50;
+    const score = rubricScore(entry?.score) ?? rubricScore(entry?.expected_score);
+    return score === null ? 50 : Math.round((score / 4) * 100);
   };
 
   const pillars = {
@@ -305,12 +323,7 @@ export async function runGeminiDecisionAudit(
   const decisionChecks: Record<string, number> = {};
   for (const chk of BINARY_CHECKS) {
     const entry = byKey.get(chk.key);
-    const rawProb =
-      typeof entry?.noul === "number"
-        ? entry.noul
-        : typeof entry?.probability === "number"
-          ? entry.probability
-          : 0.5;
+    const rawProb = probability(entry?.noul) ?? probability(entry?.probability) ?? 0.5;
     decisionChecks[chk.key] = Math.round(Math.max(0.01, Math.min(0.99, rawProb)) * 100) / 100;
   }
 
@@ -516,8 +529,10 @@ export async function runGeminiPolicyCitations(
   // Validate every model-emitted citation URL is `https://` AND, when a retrieved corpus URL
   // allowlist is provided, originates from the retrieved Tavily corpus (blocking hallucinated
   // or prompt-injected off-corpus links).
+  // An empty allowlist means Tavily retrieved nothing citable, so no citation is grounded
+  // (fail closed); only an omitted allowlist (direct callers, tests) skips the corpus check.
   const allowedUrlSet =
-    opts.allowedSourceUrls && opts.allowedSourceUrls.length > 0
+    opts.allowedSourceUrls !== undefined
       ? new Set(
           opts.allowedSourceUrls
             .map((u) => normalizeHttpsUrl(u))
@@ -531,86 +546,74 @@ export async function runGeminiPolicyCitations(
     return allowedUrlSet ? allowedUrlSet.has(normalized) : true;
   };
 
-  const quotes: PolicyQuote[] = Array.isArray(parsed.quotes)
-    ? parsed.quotes.filter(
-        (q): q is PolicyQuote =>
-          Boolean(q && typeof q === "object") &&
-          VALID_PILLARS.has(q.pillar) &&
-          typeof q.quote === "string" &&
-          q.quote.trim().length > 0 &&
-          isGroundedUrl(q.sourceUrl) &&
-          VALID_SEVERITIES.has(q.severity)
-      )
-    : [];
-  const visualFindings = Array.isArray(parsed.visualFindings)
-    ? parsed.visualFindings.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
-    : [];
-  const darkPatterns: PlatformDarkPattern[] = Array.isArray(parsed.darkPatterns)
-    ? parsed.darkPatterns.filter(
-        (dp): dp is PlatformDarkPattern =>
-          Boolean(dp && typeof dp === "object") &&
-          typeof dp.name === "string" &&
-          dp.name.trim().length > 0 &&
-          VALID_DARK_PATTERN_CATEGORIES.has(dp.category) &&
-          VALID_SEVERITIES.has(dp.severity) &&
-          typeof dp.howItWorks === "string" &&
-          dp.howItWorks.trim().length > 0
-      )
-    : [];
+  // Rebuild every object from validated fields only (no spreading model output), capped to the
+  // schema's item counts and MAX_TEXT_CHARS, so injected evidence cannot smuggle extra fields,
+  // flood the report, or overflow the UI.
+  const quotes: PolicyQuote[] = [];
+  for (const q of Array.isArray(parsed.quotes) ? parsed.quotes : []) {
+    if (quotes.length >= MAX_QUOTES) break;
+    if (!q || typeof q !== "object") continue;
+    const quote = cleanText(q.quote);
+    const sourceUrl = normalizeHttpsUrl(q.sourceUrl);
+    if (!quote || !sourceUrl || !isGroundedUrl(sourceUrl)) continue;
+    if (!VALID_PILLARS.has(q.pillar) || !VALID_SEVERITIES.has(q.severity)) continue;
+    quotes.push({ pillar: q.pillar, quote, sourceUrl, severity: q.severity });
+  }
+  const visualFindings = (Array.isArray(parsed.visualFindings) ? parsed.visualFindings : [])
+    .map((v) => cleanText(v))
+    .filter((v): v is string => v !== null)
+    .slice(0, MAX_VISUAL_FINDINGS);
+  const darkPatterns: PlatformDarkPattern[] = [];
+  for (const dp of Array.isArray(parsed.darkPatterns) ? parsed.darkPatterns : []) {
+    if (darkPatterns.length >= MAX_DARK_PATTERNS) break;
+    if (!dp || typeof dp !== "object") continue;
+    const name = cleanText(dp.name, 120);
+    const howItWorks = cleanText(dp.howItWorks);
+    if (!name || !howItWorks) continue;
+    if (!VALID_DARK_PATTERN_CATEGORIES.has(dp.category) || !VALID_SEVERITIES.has(dp.severity)) continue;
+    darkPatterns.push({ name, category: dp.category, severity: dp.severity, howItWorks });
+  }
 
   let scamIntel: PlatformScamIntel | undefined;
   const rawScam = parsed.scamIntel;
-  if (
-    rawScam &&
-    typeof rawScam === "object" &&
-    VALID_SCAM_RISKS.has(rawScam.riskLevel) &&
-    typeof rawScam.reviewSummary === "string" &&
-    rawScam.reviewSummary.trim().length > 0
-  ) {
-    const commonScamVectors = Array.isArray(rawScam.commonScamVectors)
-      ? rawScam.commonScamVectors.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
-      : [];
-    const citedSignals = Array.isArray(rawScam.citedSignals)
-      ? rawScam.citedSignals.filter(
-          (s): s is PlatformScamIntel["citedSignals"][number] =>
-            Boolean(s && typeof s === "object") &&
-            typeof s.source === "string" &&
-            s.source.trim().length > 0 &&
-            typeof s.summary === "string" &&
-            s.summary.trim().length > 0 &&
-            isGroundedUrl(s.sourceUrl)
-        )
-      : [];
-    scamIntel = {
-      riskLevel: rawScam.riskLevel,
-      reviewSummary: rawScam.reviewSummary.trim(),
-      commonScamVectors,
-      citedSignals,
-    };
+  const reviewSummary =
+    rawScam && typeof rawScam === "object" ? cleanText(rawScam.reviewSummary) : null;
+  if (rawScam && reviewSummary && VALID_SCAM_RISKS.has(rawScam.riskLevel)) {
+    const commonScamVectors = (
+      Array.isArray(rawScam.commonScamVectors) ? rawScam.commonScamVectors : []
+    )
+      .map((v) => cleanText(v, 200))
+      .filter((v): v is string => v !== null)
+      .slice(0, MAX_SCAM_VECTORS);
+    const citedSignals: PlatformScamIntel["citedSignals"] = [];
+    for (const sig of Array.isArray(rawScam.citedSignals) ? rawScam.citedSignals : []) {
+      if (citedSignals.length >= MAX_CITED_SIGNALS) break;
+      if (!sig || typeof sig !== "object") continue;
+      const source = cleanText(sig.source, 120);
+      const summary = cleanText(sig.summary);
+      const sourceUrl = normalizeHttpsUrl(sig.sourceUrl);
+      if (!source || !summary || !sourceUrl || !isGroundedUrl(sourceUrl)) continue;
+      citedSignals.push({ source, summary, sourceUrl });
+    }
+    scamIntel = { riskLevel: rawScam.riskLevel, reviewSummary, commonScamVectors, citedSignals };
   }
 
   let exitFriction: PlatformExitFriction | undefined;
   const rawExit = parsed.exitFriction;
+  const deleteAccountClicks =
+    rawExit && typeof rawExit === "object" ? cleanText(rawExit.deleteAccountClicks, 200) : null;
+  const aiOptOutFriction =
+    rawExit && typeof rawExit === "object" ? cleanText(rawExit.aiOptOutFriction, 200) : null;
   if (
     rawExit &&
-    typeof rawExit === "object" &&
-    typeof rawExit.deleteAccountClicks === "string" &&
-    rawExit.deleteAccountClicks.trim().length > 0 &&
-    typeof rawExit.aiOptOutFriction === "string" &&
-    rawExit.aiOptOutFriction.trim().length > 0 &&
+    deleteAccountClicks &&
+    aiOptOutFriction &&
     VALID_AD_VETTING_LEVELS.has(rawExit.adVettingLevel)
   ) {
-    exitFriction = {
-      deleteAccountClicks: rawExit.deleteAccountClicks.trim(),
-      aiOptOutFriction: rawExit.aiOptOutFriction.trim(),
-      adVettingLevel: rawExit.adVettingLevel,
-    };
+    exitFriction = { deleteAccountClicks, aiOptOutFriction, adVettingLevel: rawExit.adVettingLevel };
   }
 
-  const recommendedDefense =
-    typeof parsed.recommendedDefense === "string" && parsed.recommendedDefense.trim().length > 0
-      ? parsed.recommendedDefense.trim()
-      : undefined;
+  const recommendedDefense = cleanText(parsed.recommendedDefense) ?? undefined;
 
   return {
     quotes,

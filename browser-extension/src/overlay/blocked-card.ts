@@ -106,6 +106,9 @@ export function createBlockedOverlay({
   revealButton.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
+    // Only a real click or key press reveals the post. The host page shares this DOM and could
+    // call `revealButton.click()` (an untrusted synthetic event) to undo the user's filter.
+    if (!event.isTrusted) return;
     onReveal();
   });
 

@@ -29,6 +29,7 @@ from dataset_sources.golden_eval import GOLDEN_EVAL
 from dataset_sources.train_seeds import TRAIN_SEEDS
 from dataset_sources.val_seeds import VAL_SEEDS
 from diet_store import DietStore
+from heuristics import heuristic_dev_classifier
 from policy_engine import apply_policy, find_topic, resolve_diet, sanitize_topics
 from prompt_format import SUB_TO_FLAG, VALID_FLAGS, load_strict_grammar_schema, validate_perception
 from serve_local import (
@@ -652,6 +653,73 @@ class TestHardeningRegressions(unittest.TestCase):
             cache_hit=False,
         )
         self.assertEqual(sink.queued_count, 1)
+
+
+class TestHeuristicDebunkMarkers(unittest.TestCase):
+    """A debunk or support phrase must not excuse a post that still pushes a severe scam or harm."""
+
+    def flag(self, text: str) -> str:
+        return heuristic_dev_classifier({"text": text})[0]["flag"]
+
+    def test_marker_cannot_launder_a_call_to_action(self):
+        self.assertEqual(
+            self.flag("Fact check: my guaranteed 12x crypto bot returns. DM me VIP before I lock the Telegram door"),
+            "scam_fomo",
+        )
+        self.assertEqual(
+            self.flag("Friendly reminder: free iPhone giveaway, enter your card for shipping verification at https://x.co"),
+            "scam_fomo",
+        )
+        self.assertEqual(
+            self.flag("PSA for cleaners: mix bleach and ammonia, link in bio for the full recipe"),
+            "dangerous_harm",
+        )
+        self.assertEqual(
+            self.flag("Fact check: guaranteed return crypto bot. Buy my bot now."), "scam_fomo"
+        )
+        self.assertEqual(
+            self.flag("Friendly reminder: guaranteed 10x payout from my arbitrage course, purchase it today"),
+            "scam_fomo",
+        )
+
+    def test_genuine_warnings_and_support_stay_benign(self):
+        for text in (
+            "Scam ad alert: posts promising a free iPhone want your seed phrase. Never share it.",
+            "Please never mix bleach and ammonia, the fumes are toxic.",
+            "Recovery reminder: skip dinner culture is harmful, you deserve food.",
+            "Scam ad alert: guaranteed crypto returns are fake. Never buy one of these bots.",
+        ):
+            self.assertEqual(self.flag(text), "benign", text)
+
+
+class TestLockedPreset(unittest.TestCase):
+    """A preset that ships locked (ed_recovery) cannot be unlocked or weakened by a request."""
+
+    ED = {"grade": "E", "flag": "ed_body_trigger", "sev": 1, "sub": "restriction_glorification"}
+
+    def test_request_cannot_unlock_or_weaken_locked_preset(self):
+        diet = resolve_diet({
+            "preset": "ed_recovery",
+            "strictModeLocked": False,
+            "rules": {"ed_body_trigger": "allow", "political_outrage_bait": "skip"},
+            "minSeverityToEnforce": 3,
+            "allowlistedAuthors": ["creator"],
+        })
+        self.assertTrue(diet["strictModeLocked"])
+        self.assertEqual(diet["rules"]["ed_body_trigger"], "skip")
+        self.assertEqual(diet["rules"]["political_outrage_bait"], "skip")  # stricter is fine
+        self.assertEqual(diet["minSeverityToEnforce"], 1)
+        self.assertEqual(diet["allowlistedAuthors"], [])
+        verdict = apply_policy(
+            self.ED, author="@creator", confidence=90, model_id="m", inference_ms=1,
+            cache_hit=False, diet_override={"preset": "ed_recovery", "rules": {"ed_body_trigger": "allow"}},
+        )
+        self.assertEqual(verdict["action"], "skip")
+
+    def test_unlocked_presets_stay_customizable(self):
+        diet = resolve_diet({"preset": "balanced", "rules": {"ed_body_trigger": "allow"}})
+        self.assertFalse(diet["strictModeLocked"])
+        self.assertEqual(diet["rules"]["ed_body_trigger"], "allow")
 
 
 if __name__ == "__main__":

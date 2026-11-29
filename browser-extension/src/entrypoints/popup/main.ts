@@ -6,11 +6,7 @@ import type {
   SlmHealthRequest,
   SlmHealthResponse,
 } from '../../core/messages';
-import {
-  briefForPlatform,
-  briefForUrl,
-  type PlatformBrief,
-} from '../../core/platform-brief';
+import { briefForPlatform, briefForUrl, type PlatformBrief } from '../../core/platform-brief';
 import { popupLocks, type Restriction, restriction } from '../../core/strict-mode';
 import { blockAdsSetting, blockModeSetting, readBlockAds, readBlockMode } from '../../settings';
 import '../../styles/tokens.css';

@@ -186,6 +186,15 @@ def is_safe_clickhouse_url(raw_url: str) -> bool:
     return bool(DOMAIN_RE.match(host))
 
 
+def sends_plaintext_credentials(url: str, password: str) -> bool:
+    """True when a real password would travel over plaintext ``http://`` (loopback included).
+
+    Basic auth is only base64, so a password must never be sent without TLS. Loopback ``http://``
+    stays usable for a local, password-less ClickHouse (the Docker default).
+    """
+    return bool(password) and url.strip().lower().startswith("http://")
+
+
 def normalize_platform_domain(platform: str | None) -> str | None:
     if not platform:
         return None
@@ -299,6 +308,12 @@ class ClickHouseAnalyticsManager:
         self.url = raw_url if is_safe_clickhouse_url(raw_url) else ""
         self.user = (user if user is not None else os.environ.get("CLICKHOUSE_USER") or dotenv.get("CLICKHOUSE_USER") or "default").strip()
         self.password = password if password is not None else (os.environ.get("CLICKHOUSE_PASSWORD") or dotenv.get("CLICKHOUSE_PASSWORD") or "")
+        if sends_plaintext_credentials(self.url, self.password):
+            # Fail closed: keep telemetry local rather than send the password without TLS.
+            logging.getLogger(__name__).warning(
+                "CLICKHOUSE_PASSWORD needs an https:// CLICKHOUSE_URL; remote ClickHouse sink disabled."
+            )
+            self.url = ""
         raw_db = (database if database is not None else os.environ.get("CLICKHOUSE_DATABASE") or dotenv.get("CLICKHOUSE_DATABASE") or "nutrilabel").strip()
         self.database = raw_db if DB_IDENT_RE.match(raw_db) else "nutrilabel"
 

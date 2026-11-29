@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isFirstDegree, linkedinPostOrigin } from './linkedin';
+import { isFirstDegree, linkedinPostOrigin, linkedinProfileHandle } from './linkedin';
 
 describe('isFirstDegree', () => {
   it('reads the 1st-degree label in several languages', () => {
@@ -55,5 +55,37 @@ describe('linkedinPostOrigin', () => {
       false,
     );
     expect(origin).toEqual({ isSuggested: false, isFollowing: true });
+  });
+});
+
+describe('linkedinProfileHandle', () => {
+  it('reads the unique handle from profile and company links', () => {
+    expect(linkedinProfileHandle('/in/jane-doe-4b2a/')).toBe('@jane-doe-4b2a');
+    expect(linkedinProfileHandle('https://www.linkedin.com/in/Jane-Doe?miniProfileUrn=x')).toBe(
+      '@jane-doe',
+    );
+    expect(linkedinProfileHandle('/company/acme/')).toBe('@company/acme');
+    expect(linkedinProfileHandle('/in/j%C3%BCrgen/')).toBe('@jürgen');
+  });
+
+  it('never falls back to a display name or a foreign link', () => {
+    for (const href of [
+      null,
+      '',
+      'Jane Doe',
+      'https://evil.example/in/jane-doe/',
+      'https://linkedin.com.evil.example/in/jane-doe/',
+      'javascript:alert(1)',
+      '/in/jane/posts/',
+      '/in/%E0%A4%A/',
+    ]) {
+      expect(linkedinProfileHandle(href), String(href)).toBeNull();
+    }
+  });
+
+  it('keeps two people with the same name apart', () => {
+    expect(linkedinProfileHandle('/in/jane-doe-1/')).not.toBe(
+      linkedinProfileHandle('/in/jane-doe-2/'),
+    );
   });
 });
