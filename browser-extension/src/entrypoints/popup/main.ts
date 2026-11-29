@@ -303,19 +303,22 @@ try {
 const STATUS_TIMEOUT_MS = 1500;
 
 async function requestStatus(): Promise<{ status: GuardStatus | null; tabUrl?: string }> {
+  let tabUrl: string | undefined;
   try {
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-    if (tab?.id === undefined) return { status: null, tabUrl: tab?.url };
+    tabUrl = tab?.url;
+    if (tab?.id === undefined) return { status: null, tabUrl };
     const request: GuardRequest = { type: 'guard:status' };
     const result = await Promise.race<GuardStatus | null>([
       browser.tabs.sendMessage(tab.id, request).then((res) => (res as GuardStatus) ?? null),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), STATUS_TIMEOUT_MS)),
     ]);
     const status = result && typeof result === 'object' && 'platform' in result ? result : null;
-    return { status, tabUrl: tab.url };
+    return { status, tabUrl };
   } catch {
     // No content script in this tab: unsupported site, or the page predates the install.
-    return { status: null };
+    // Preserve tabUrl so non-feed platform dossiers (TikTok, Temu, Wikipedia) still render.
+    return { status: null, tabUrl };
   }
 }
 

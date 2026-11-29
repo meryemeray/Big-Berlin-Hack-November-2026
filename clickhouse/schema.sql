@@ -26,12 +26,17 @@ CREATE TABLE IF NOT EXISTS nutrilabel.platform_audit_snapshots (
     tavily_mapped_urls UInt16,
     tavily_extracted_docs UInt16,
     tavily_news_incidents UInt16,
+    tavily_review_signals UInt16 DEFAULT 0,
     quote_count UInt16,
     scanned_at DateTime64(3, 'UTC') DEFAULT now64(3)
 )
 ENGINE = MergeTree()
 PARTITION BY toYYYYMM(scanned_at)
 ORDER BY (domain, scanned_at);
+
+-- Idempotent migration for existing deployments created before Tavily Stage 4 review signals
+ALTER TABLE nutrilabel.platform_audit_snapshots
+    ADD COLUMN IF NOT EXISTS tavily_review_signals UInt16 DEFAULT 0 AFTER tavily_news_incidents;
 
 -- 2a. Raw Strictly-Anonymous On-Device Telemetry (ZERO post text, ZERO user IDs)
 CREATE TABLE IF NOT EXISTS nutrilabel.feed_telemetry_raw (
