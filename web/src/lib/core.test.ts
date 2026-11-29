@@ -47,38 +47,69 @@ describe('releases resolver & URL allowlist', () => {
     expect(createFallbackCatalog().modelSizeLabel).toBe('219 MB');
   });
 
-  it('matches desktop installers, extensions, and GGUF assets across GitHub releases', () => {
+  it('matches desktop installers, extensions, and latest v0.7 GGUF assets across GitHub releases', () => {
     const base = `https://github.com/${GITHUB_REPO}/releases/download`;
     const catalog = resolveReleasesCatalog([
       {
-        tag_name: 'v0.2.0',
-        html_url: `${base}/v0.2.0`,
+        tag_name: 'v0.7.0-sift',
+        html_url: `https://github.com/${GITHUB_REPO}/releases/tag/v0.7.0-sift`,
+        published_at: '2026-11-29T10:55:00Z',
         assets: [
           {
-            name: 'NutriGuard-0.2.0.dmg',
-            browser_download_url: `${base}/v0.2.0/NutriGuard-0.2.0.dmg`,
+            name: 'Sift-0.7.0.dmg',
+            browser_download_url: `${base}/v0.7.0-sift/Sift-0.7.0.dmg`,
             size: 92 * 1024 * 1024,
           },
           {
-            name: 'NutriGuard-Setup-0.2.0.exe',
-            browser_download_url: `${base}/v0.2.0/NutriGuard-Setup-0.2.0.exe`,
+            name: 'Sift-Setup-0.7.0-win-x64.exe',
+            browser_download_url: `${base}/v0.7.0-sift/Sift-Setup-0.7.0-win-x64.exe`,
             size: 84 * 1024 * 1024,
           },
           {
-            name: 'NutriGuard-0.2.0.AppImage',
-            browser_download_url: `${base}/v0.2.0/NutriGuard-0.2.0.AppImage`,
+            name: 'Sift-0.7.0.AppImage',
+            browser_download_url: `${base}/v0.7.0-sift/Sift-0.7.0.AppImage`,
             size: 96 * 1024 * 1024,
           },
           {
-            name: 'nutriguard-extension-chrome-0.2.0.zip',
-            browser_download_url: `${base}/v0.2.0/nutriguard-extension-chrome-0.2.0.zip`,
-            size: 420 * 1024,
+            name: 'sift-extension-0.7.0-chrome.zip',
+            browser_download_url: `${base}/v0.7.0-sift/sift-extension-0.7.0-chrome.zip`,
+            size: 50 * 1024,
+          },
+          {
+            name: 'sift-extension-0.7.0-firefox.zip',
+            browser_download_url: `${base}/v0.7.0-sift/sift-extension-0.7.0-firefox.zip`,
+            size: 50 * 1024,
+          },
+        ],
+      },
+      {
+        tag_name: 'v0.7-lfm25-12b',
+        html_url: `https://github.com/${GITHUB_REPO}/releases/tag/v0.7-lfm25-12b`,
+        published_at: '2026-11-29T04:28:00Z',
+        assets: [
+          {
+            name: 'nutriguard-lfm25-12b-v7-q4_k_m.gguf',
+            browser_download_url: `${base}/v0.7-lfm25-12b/nutriguard-lfm25-12b-v7-q4_k_m.gguf`,
+            size: 697 * 1024 * 1024,
+          },
+        ],
+      },
+      {
+        tag_name: 'v0.7-lfm25-350m',
+        html_url: `https://github.com/${GITHUB_REPO}/releases/tag/v0.7-lfm25-350m`,
+        published_at: '2026-11-29T04:24:00Z',
+        assets: [
+          {
+            name: 'nutriguard-lfm25-350m-v7-q4_k_m.gguf',
+            browser_download_url: `${base}/v0.7-lfm25-350m/nutriguard-lfm25-350m-v7-q4_k_m.gguf`,
+            size: 219 * 1024 * 1024,
           },
         ],
       },
       {
         tag_name: 'v0.1-lfm25-350m',
-        html_url: `${base}/v0.1-lfm25-350m`,
+        html_url: `https://github.com/${GITHUB_REPO}/releases/tag/v0.1-lfm25-350m`,
+        published_at: '2026-11-28T19:36:00Z',
         assets: [
           {
             name: 'nutriguard-lfm25-350m-v1-q4_k_m.gguf',
@@ -90,12 +121,17 @@ describe('releases resolver & URL allowlist', () => {
     ]);
 
     expect(catalog.source).toBe('github-live');
+    expect(catalog.appVersion).toBe('v0.7.0-sift');
     expect(catalog.desktop.macos[0].live).toBe(true);
     expect(catalog.desktop.macos[0].sizeLabel).toBe('92 MB');
     expect(catalog.desktop.windows[0].live).toBe(true);
     expect(catalog.desktop.linux[0].live).toBe(true);
     expect(catalog.extensionChrome.live).toBe(true);
-    expect(catalog.modelSizeLabel).toBe('229 MB');
+    expect(catalog.extensionFirefox.live).toBe(true);
+    expect(catalog.modelVersion).toBe('v0.7-lfm25-350m');
+    expect(catalog.modelSizeLabel).toBe('219 MB');
+    expect(catalog.proModelVersion).toBe('v0.7-lfm25-12b');
+    expect(catalog.proModelSizeLabel).toBe('697 MB');
   });
 
   it('formats file sizes cleanly', () => {
