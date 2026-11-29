@@ -4,7 +4,7 @@
 
 # Sift
 
-> **On-device AI Content Nutri-Score (A–E) overlay for Instagram Web & LinkedIn paired with a live Platform Claims-vs.-Reality Digital Nutrition Index.** *(Internal package & model prefix: `nutriguard` / `nutrilabel`.)*
+> **On-device AI Content Nutri-Score (A–E) overlay for Instagram Web & LinkedIn paired with a live Platform Claims-vs.-Reality Digital Nutrition Index.** *(Internal package & model prefix: `nutriguard`/`nutrilabel`.)*
 >
 > Built for **BIG BERLIN HACK** (Nov 28–29, 2026) · Primary Track: **Going Offline by Distil Labs**
 
@@ -224,3 +224,6 @@ Training a **350M-parameter model (`LFM2.5-350M`, `219 MB` v7 Q4_K_M)** — with
 - **Strict Telemetry Privacy Invariant:** `validateAnonymousTelemetry()` rejects any telemetry payload containing extra fields (`text`, `caption`, `author`, `userId`, etc.).
 - **Zero-XSS Overlays:** All extension and demo-feed DOM elements are built with `document.createElement` + `.textContent` inside Shadow DOM (zero `.innerHTML` or `dangerouslySetInnerHTML`).
 - **SSRF & SQLi Immunity:** Public domain validation blocks private/loopback/metadata/hex/decimal/userinfo vectors before Tavily calls; ClickHouse queries use strict `param_*` bindings.
+
+---
+## Team: CyberPsychos Going Dark
