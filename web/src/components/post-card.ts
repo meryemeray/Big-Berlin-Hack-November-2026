@@ -45,6 +45,172 @@ export interface PostCardOptions {
   onToggleReveal: () => void;
 }
 
+function buildInstagramBody(post: DemoPost): HTMLElement {
+  const avatar = h('div', { class: 'post-avatar ig-avatar', 'aria-hidden': 'true' }, post.initials);
+  avatar.style.background = post.avatarColor;
+
+  const avatarWrap = post.isSponsored
+    ? h('div', { class: 'ig-ring is-sponsored' }, avatar)
+    : h('div', { class: 'ig-ring' }, avatar);
+
+  const mediaFrame = h(
+    'div',
+    { class: 'post-media ig-media' },
+    h('img', {
+      class: 'post-media-img',
+      src: post.imageUrl,
+      alt: post.imageAlt,
+      loading: 'lazy',
+      decoding: 'async',
+    }),
+  );
+
+  return h(
+    'div',
+    { class: 'feed-post-body is-instagram' },
+    h(
+      'div',
+      { class: 'ig-header' },
+      h(
+        'div',
+        { class: 'post-author-wrap' },
+        avatarWrap,
+        h(
+          'div',
+          { class: 'post-author-meta' },
+          h(
+            'div',
+            { class: 'ig-handle-row' },
+            h('span', { class: 'post-author' }, post.username),
+            post.verified ? h('span', { class: 'verified-badge', 'aria-hidden': 'true' }, '✓') : false,
+            !post.isSponsored ? h('span', { class: 'ig-time' }, `· ${post.timeAgo}`) : false,
+          ),
+          h('div', { class: 'post-meta' }, post.isSponsored ? 'Sponsored' : post.author),
+        ),
+      ),
+      h('div', { class: 'post-header-right' }, createNutriScale(post.grade), h('span', { class: 'post-more', 'aria-hidden': 'true' }, icon('more'))),
+    ),
+    mediaFrame,
+    post.isSponsored && post.ctaText
+      ? h(
+          'div',
+          { class: 'ig-cta-bar', 'aria-hidden': 'true' },
+          h('span', { class: 'ig-cta-label' }, post.ctaText),
+          icon('arrowRight'),
+        )
+      : false,
+    h(
+      'div',
+      { class: 'ig-actions', 'aria-hidden': 'true' },
+      h(
+        'div',
+        { class: 'ig-actions-left' },
+        icon('heart', 'social-icon'),
+        icon('comment', 'social-icon'),
+        icon('send', 'social-icon'),
+      ),
+      icon('bookmark', 'social-icon'),
+    ),
+    h(
+      'div',
+      { class: 'ig-footer' },
+      h('div', { class: 'ig-likes' }, post.likeCount),
+      h(
+        'p',
+        { class: 'post-text ig-caption' },
+        h('strong', { class: 'ig-caption-user' }, `${post.username} `),
+        post.text,
+      ),
+      h(
+        'div',
+        { class: 'ig-meta-foot' },
+        h('span', {}, `View all ${post.commentCount}`),
+        h('span', { class: 'mono' }, `127.0.0.1 · ${post.confidence}%`),
+      ),
+    ),
+  );
+}
+
+function buildLinkedInBody(post: DemoPost): HTMLElement {
+  const avatar = h('div', { class: 'post-avatar li-avatar', 'aria-hidden': 'true' }, post.initials);
+  avatar.style.background = post.avatarColor;
+
+  return h(
+    'div',
+    { class: 'feed-post-body is-linkedin' },
+    h(
+      'div',
+      { class: 'li-header' },
+      h(
+        'div',
+        { class: 'post-author-wrap' },
+        avatar,
+        h(
+          'div',
+          { class: 'post-author-meta' },
+          h(
+            'div',
+            { class: 'li-name-row' },
+            h('span', { class: 'post-author' }, post.author),
+            post.verified ? h('span', { class: 'li-verified', 'aria-hidden': 'true' }, '✓') : false,
+            h('span', { class: 'li-degree' }, '· 1st'),
+          ),
+          h('div', { class: 'post-meta li-headline' }, post.subtitle ?? post.handle),
+          h(
+            'div',
+            { class: 'li-time-row' },
+            h('span', {}, `${post.timeAgo} ·`),
+            icon('globe', 'li-globe'),
+          ),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'post-header-right' },
+        createNutriScale(post.grade),
+        h('span', { class: 'li-follow', 'aria-hidden': 'true' }, '+ Follow'),
+      ),
+    ),
+    h('p', { class: 'post-text li-text' }, post.text),
+    h(
+      'div',
+      { class: 'post-media li-media' },
+      h('img', {
+        class: 'post-media-img',
+        src: post.imageUrl,
+        alt: post.imageAlt,
+        loading: 'lazy',
+        decoding: 'async',
+      }),
+    ),
+    h(
+      'div',
+      { class: 'li-counts' },
+      h(
+        'span',
+        { class: 'li-reactions' },
+        h(
+          'span',
+          { class: 'li-react-dots', 'aria-hidden': 'true' },
+          h('span', { class: 'li-dot is-like' }),
+          h('span', { class: 'li-dot is-insight' }),
+          h('span', { class: 'li-dot is-love' }),
+        ),
+        post.likeCount,
+      ),
+      h('span', { class: 'li-counts-right' }, `${post.commentCount} · `, h('span', { class: 'mono' }, `127.0.0.1 · ${post.confidence}%`)),
+    ),
+    h(
+      'div',
+      { class: 'li-actions', 'aria-hidden': 'true' },
+      h('span', { class: 'li-action-btn' }, icon('thumbsUp', 'social-icon-sm'), 'Like'),
+      h('span', { class: 'li-action-btn' }, icon('comment', 'social-icon-sm'), 'Comment'),
+      h('span', { class: 'li-action-btn' }, icon('repost', 'social-icon-sm'), 'Repost'),
+      h('span', { class: 'li-action-btn' }, icon('send', 'social-icon-sm'), 'Send'),
+    ),
+  );
+}
+
 export function renderPostCard({
   post,
   action,
@@ -73,50 +239,15 @@ export function renderPostCard({
   }
 
   const isBlurred = action === 'blur' && !revealed;
-
-  const avatar = h('div', { class: 'post-avatar', 'aria-hidden': 'true' }, post.initials);
-  avatar.style.background = post.avatarColor;
-
-  const bodyChildren: Array<HTMLElement | false> = [
-    h(
-      'div',
-      { class: 'post-header' },
-      h(
-        'div',
-        { class: 'post-author-wrap' },
-        avatar,
-        h(
-          'div',
-          {},
-          h('div', { class: 'post-author' }, post.author),
-          h('div', { class: 'post-meta' }, `${post.platform} · ${post.handle}`),
-        ),
-      ),
-      createNutriScale(post.grade),
-    ),
-    h('p', { class: 'post-text' }, post.text),
-    Boolean(post.mediaCaption) &&
-      h(
-        'div',
-        { class: 'post-media-mock', 'data-tone': post.mediaTone ?? 'neutral' },
-        post.mediaTag ? h('span', { class: 'post-media-tag' }, post.mediaTag) : false,
-        h('div', { class: 'post-media-caption' }, post.mediaCaption),
-      ),
-    h(
-      'div',
-      { class: 'post-actions-row' },
-      h('span', {}, post.likes),
-      h('span', { class: 'mono' }, `127.0.0.1 · ${post.confidence}%`),
-    ),
-  ];
+  const body = post.platform === 'Instagram' ? buildInstagramBody(post) : buildLinkedInBody(post);
 
   const card = h(
     'article',
     {
-      class: `feed-post${isBlurred ? ' is-blurred' : ''}`,
+      class: `feed-post platform-${post.platform.toLowerCase()}${isBlurred ? ' is-blurred' : ''}`,
       'data-post-id': post.id,
     },
-    h('div', { class: 'feed-post-body' }, bodyChildren),
+    body,
   );
 
   if (isBlurred) {

@@ -634,7 +634,7 @@ body {
   color: var(--ng-grade-e);
 }
 
-/* ---- Authentic Frosted Glass Social Post Card --------------------------- */
+/* ---- Authentic Instagram & LinkedIn Social Post Cards ------------------- */
 
 .feed-post {
   position: relative;
@@ -653,17 +653,15 @@ body {
 }
 
 .feed-post-body {
-  padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
   transition:
     filter 280ms ease,
     opacity 280ms ease;
 }
 
 .feed-post.is-blurred {
-  min-height: 296px;
+  min-height: 360px;
 }
 
 .feed-post.is-blurred .feed-post-body {
@@ -671,23 +669,21 @@ body {
   pointer-events: none;
 }
 
-.feed-post.is-blurred .post-text,
-.feed-post.is-blurred .post-header,
-.feed-post.is-blurred .post-actions-row {
-  filter: blur(6px) saturate(0.45);
-  opacity: 0.55;
+.feed-post.is-blurred .ig-header,
+.feed-post.is-blurred .ig-actions,
+.feed-post.is-blurred .ig-footer,
+.feed-post.is-blurred .ig-cta-bar,
+.feed-post.is-blurred .li-header,
+.feed-post.is-blurred .li-text,
+.feed-post.is-blurred .li-counts,
+.feed-post.is-blurred .li-actions {
+  filter: blur(5px) saturate(0.5);
+  opacity: 0.52;
 }
 
-.feed-post.is-blurred .post-media-mock {
-  filter: blur(26px) saturate(0.65);
+.feed-post.is-blurred .post-media-img {
+  filter: blur(22px) saturate(0.75);
   transform: scale(1.06);
-}
-
-.post-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
 }
 
 .post-author-wrap {
@@ -695,6 +691,17 @@ body {
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+
+.post-author-meta {
+  min-width: 0;
+}
+
+.post-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
 }
 
 .post-avatar {
@@ -713,82 +720,323 @@ body {
   font-size: 13.5px;
   font-weight: 650;
   line-height: 1.25;
+  color: var(--ng-text);
 }
 
 .post-meta {
   font-size: 11.5px;
   color: var(--ng-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.post-more {
+  display: inline-flex;
+  color: var(--ng-muted);
 }
 
 .post-text {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 13.5px;
+  line-height: 1.48;
   color: var(--ng-text);
 }
 
-.post-media-mock {
+.post-media {
   position: relative;
-  border-radius: 12px;
-  padding: 16px;
-  min-height: 92px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 6px;
+  width: 100%;
   overflow: hidden;
+  background: var(--ng-bg-subtle);
+  border-top: 1px solid var(--ng-border);
+  border-bottom: 1px solid var(--ng-border);
+}
+
+.ig-media {
+  aspect-ratio: 880 / 600;
+}
+
+.browser-frame .ig-media {
+  aspect-ratio: 16 / 10.5;
+}
+
+.li-media {
+  aspect-ratio: 16 / 9;
+}
+
+.post-media-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   transition:
     filter 280ms ease,
     transform 280ms ease;
 }
 
-.post-media-mock[data-tone='danger'] {
-  background: linear-gradient(135deg, #4b1d1d, #8c2d19 60%, #c9581a);
-  color: #fff5f5;
+.social-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--ng-text);
 }
 
-.post-media-mock[data-tone='warn'] {
-  background: linear-gradient(135deg, #3c2f14, #876314 65%, #b88a1e);
-  color: #fffbeb;
+.social-icon-sm {
+  width: 16px;
+  height: 16px;
 }
 
-.post-media-mock[data-tone='calm'] {
-  background: linear-gradient(135deg, #1b4332, #2d6a4f 65%, #52b788);
-  color: #ecfdf5;
+/* ---- Instagram layout ---- */
+
+.ig-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
 }
 
-.post-media-mock[data-tone='neutral'] {
-  background: linear-gradient(135deg, #1e293b, #334155 65%, #475569);
-  color: #f8fafc;
+.ig-ring {
+  padding: 2px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f9ce34, #ee2a7b 52%, #6228d7);
+  flex: none;
 }
 
-.post-media-tag {
-  display: inline-block;
-  width: fit-content;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: rgb(0 0 0 / 0.34);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.ig-ring.is-sponsored {
+  background: var(--ng-border-strong);
 }
 
-.post-media-caption {
-  font-size: 13px;
+.ig-avatar {
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--ng-surface);
+  font-size: 11px;
+}
+
+.ig-handle-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.verified-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #0095f6;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 900;
+  flex: none;
+}
+
+.ig-time {
+  font-size: 12px;
+  color: var(--ng-muted);
+}
+
+.ig-cta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--ng-border);
+  background: color-mix(in srgb, #0095f6 6%, var(--ng-surface));
+  color: #0095f6;
+  font-size: 12.5px;
   font-weight: 650;
-  line-height: 1.3;
 }
 
-.post-actions-row {
+.ig-cta-bar .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.ig-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px 4px;
+}
+
+.ig-actions-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ig-footer {
+  padding: 2px 14px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ig-likes {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ng-text);
+}
+
+.ig-caption {
+  font-size: 13.5px;
+  line-height: 1.44;
+}
+
+.ig-caption-user {
+  font-weight: 700;
+}
+
+.ig-meta-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 6px;
-  border-top: 1px solid var(--ng-border);
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--ng-muted);
+}
+
+/* ---- LinkedIn layout ---- */
+
+.li-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px 8px;
+}
+
+.li-avatar {
+  width: 42px;
+  height: 42px;
+  font-size: 13px;
+}
+
+.li-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.li-verified {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ng-muted);
+  color: var(--ng-muted);
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.li-degree {
   font-size: 12px;
   color: var(--ng-muted);
+}
+
+.li-headline {
+  max-width: 240px;
+}
+
+.li-time-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ng-muted);
+  margin-top: 1px;
+}
+
+.li-globe {
+  width: 12px;
+  height: 12px;
+}
+
+.li-follow {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0a66c2;
+  white-space: nowrap;
+}
+
+.li-text {
+  padding: 0 16px 11px;
+  font-size: 13.5px;
+  line-height: 1.48;
+}
+
+.li-counts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 11.5px;
+  color: var(--ng-muted);
+}
+
+.li-reactions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.li-react-dots {
+  display: inline-flex;
+  align-items: center;
+}
+
+.li-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ng-surface);
+  margin-left: -4px;
+}
+
+.li-dot:first-child {
+  margin-left: 0;
+}
+
+.li-dot.is-like {
+  background: #0a66c2;
+}
+
+.li-dot.is-insight {
+  background: #44712e;
+}
+
+.li-dot.is-love {
+  background: #df704d;
+}
+
+.li-counts-right {
+  text-align: right;
+}
+
+.li-actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 6px 12px 9px;
+  border-top: 1px solid var(--ng-border);
+}
+
+.li-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 4px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ng-text-soft);
 }
 
 .post-safe-bar {
