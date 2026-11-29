@@ -32,6 +32,7 @@ sys.path.insert(0, str(REPO_ROOT / "clickhouse"))
 from clickhouse_sink import (  # noqa: E402
     DB_IDENT_RE,
     is_safe_clickhouse_url,
+    sends_plaintext_credentials,
     load_dotenv_file,
 )
 from seed_telemetry import generate_rows  # noqa: E402
@@ -207,6 +208,10 @@ def main() -> int:
             "and CLICKHOUSE_PASSWORD to .env.local (or run with --dry-run).",
             file=sys.stderr,
         )
+        return 1
+
+    if sends_plaintext_credentials(url, password):
+        print("[ClickHouse] Refusing to send CLICKHOUSE_PASSWORD over plaintext http://; use https://.", file=sys.stderr)
         return 1
 
     auth = (user, password)

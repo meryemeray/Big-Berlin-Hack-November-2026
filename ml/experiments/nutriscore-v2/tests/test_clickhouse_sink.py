@@ -30,6 +30,7 @@ from clickhouse_sink import (  # noqa: E402
     ClickHouseAnalyticsManager,
     is_safe_clickhouse_url,
     sanitize_anonymous_event,
+    sends_plaintext_credentials,
 )
 from diet_store import DietStore  # noqa: E402
 
@@ -62,6 +63,18 @@ class TestClickHousePrivacyAndSink(unittest.TestCase):
         self.assertTrue(is_safe_clickhouse_url("http://localhost:8123"))
         self.assertFalse(is_safe_clickhouse_url("http://evil.example.com:8123"))
         self.assertFalse(is_safe_clickhouse_url("http://169.254.169.254/latest/meta-data"))
+
+    def test_password_never_sent_over_plaintext_http(self) -> None:
+        self.assertTrue(sends_plaintext_credentials("http://127.0.0.1:8123", "secret"))
+        self.assertFalse(sends_plaintext_credentials("http://127.0.0.1:8123", ""))
+        self.assertFalse(sends_plaintext_credentials("https://ch.example:8443", "secret"))
+        with self.assertLogs("clickhouse_sink", level="WARNING"):
+            sink = ClickHouseAnalyticsManager(url="http://127.0.0.1:8123", password="secret", opt_in=True)
+        self.assertEqual(sink.url, "")
+        self.assertEqual(
+            ClickHouseAnalyticsManager(url="http://127.0.0.1:8123", password="", opt_in=True).url,
+            "http://127.0.0.1:8123",
+        )
         self.assertFalse(is_safe_clickhouse_url("https://user:pass@clickhouse.cloud:8443"))
 
     def test_opt_in_flush_sends_strict_7_field_json_and_parameterized_rollup_query(self) -> None:

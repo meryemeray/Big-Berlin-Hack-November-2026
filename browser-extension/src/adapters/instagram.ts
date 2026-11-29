@@ -1,6 +1,7 @@
 import { hasAdLabel } from './ads';
 import { altTexts, outermost, OWN_UI_SELECTOR, textOf } from './dom';
 import { isInstagramCdnUrl } from './instagram-preload/parse';
+import { instagramPermalinkKey, permalinkCandidates } from './instagram-permalink';
 import type { FeedAdapter } from './types';
 
 const REEL_LINK = 'a[href*="/reel/"], a[href*="/reels/"]';
@@ -120,15 +121,13 @@ export const instagramAdapter: FeedAdapter = {
   },
 
   postKey(post) {
-    const permalink = post.querySelector<HTMLAnchorElement>(`a[href*="/p/"], ${REEL_LINK}`);
-    if (!permalink) return null;
-    // Normalise "/user/p/abc/?img_index=1" and "/p/abc/" to the same key.
-    try {
-      const match = new URL(permalink.href, location.href).pathname.match(/\/(p|reels?)\/[^/]+/);
-      return match ? match[0] : null;
-    } catch {
-      return null;
+    // The post's own permalink wraps its timestamp; a caption can link to other posts or to
+    // look-alike sites, so those links only count when no timestamp link exists.
+    for (const link of permalinkCandidates(post)) {
+      const key = instagramPermalinkKey(link.getAttribute('href'), location.href);
+      if (key) return key;
     }
+    return null;
   },
 
   extractSignal(post, location) {

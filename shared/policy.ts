@@ -239,22 +239,32 @@ export function resolveDiet(override?: Partial<UserDietProfile>): UserDietProfil
       ? override.preset
       : "balanced";
   const base = DIET_PRESETS[presetKey];
+  // A preset that ships locked (ed_recovery) can never be unlocked by a request, and while it is
+  // locked a request can only make its rules stricter (mirrors policy_engine.py).
+  const baseLocked = base.strictModeLocked === true;
   const mergedRules: Record<ContentFlag, EnforceAction> = { ...base.rules };
   if (override?.rules) {
     for (const [k, v] of Object.entries(override.rules)) {
       if (k in mergedRules && VALID_ACTIONS.has(v as EnforceAction)) {
-        mergedRules[k as ContentFlag] = v as EnforceAction;
+        const flag = k as ContentFlag;
+        const next = v as EnforceAction;
+        if (baseLocked && ACTION_STRICTNESS[next] < ACTION_STRICTNESS[base.rules[flag]]) continue;
+        mergedRules[flag] = next;
       }
     }
   }
   const rawMinSev = override?.minSeverityToEnforce ?? base.minSeverityToEnforce;
-  const minSev = Math.max(1, Math.min(3, Math.round(rawMinSev))) as 1 | 2 | 3;
+  let minSev = Math.max(1, Math.min(3, Math.round(rawMinSev))) as 1 | 2 | 3;
+  if (baseLocked) minSev = Math.min(minSev, base.minSeverityToEnforce) as 1 | 2 | 3;
+  const allowlist = baseLocked
+    ? base.allowlistedAuthors
+    : (override?.allowlistedAuthors ?? base.allowlistedAuthors);
   return {
     preset: override?.preset ?? base.preset,
     rules: mergedRules,
     minSeverityToEnforce: minSev,
-    allowlistedAuthors: (override?.allowlistedAuthors ?? base.allowlistedAuthors).map(normalizeAuthor),
-    strictModeLocked: override?.strictModeLocked ?? base.strictModeLocked,
+    allowlistedAuthors: allowlist.map(normalizeAuthor),
+    strictModeLocked: baseLocked || (override?.strictModeLocked ?? base.strictModeLocked),
     alwaysShowFollowing:
       typeof override?.alwaysShowFollowing === "boolean" ? override.alwaysShowFollowing : true,
     customTopics: sanitizeTopics(override?.customTopics),

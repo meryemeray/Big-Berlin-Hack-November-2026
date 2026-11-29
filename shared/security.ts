@@ -24,6 +24,26 @@ const BLOCKED_HOSTS = new Set([
   "instance-data",
 ]);
 
+/**
+ * Public wildcard-DNS services that resolve any name to the IP written inside it
+ * (`10.0.0.1.nip.io`, `app.localtest.me` → 127.0.0.1). They pass a syntax check but reach
+ * private addresses, so they are blocked by suffix.
+ */
+const WILDCARD_DNS_SUFFIXES = [
+  "nip.io",
+  "sslip.io",
+  "xip.io",
+  "traefik.me",
+  "localtest.me",
+  "lvh.me",
+  "vcap.me",
+  "lacolhost.com",
+  "localhost.direct",
+  "1u.ms",
+];
+/** A dotted or dashed IPv4 written into a hostname label run: `10.0.0.1.x.com`, `127-0-0-1.x.com`. */
+const EMBEDDED_IPV4_RE = /(?:^|[.-])(?:\d{1,3}[.-]){3}\d{1,3}(?:[.-]|$)/;
+
 export interface SafeDomainResult {
   ok: boolean;
   domain?: string;
@@ -91,6 +111,13 @@ export function validatePublicDomain(rawInput: string): SafeDomainResult {
     IPV4_RE.test(hostname)
   ) {
     return { ok: false, reason: "Private, loopback, IP-literal, or metadata host blocked." };
+  }
+
+  if (
+    WILDCARD_DNS_SUFFIXES.some((suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`)) ||
+    EMBEDDED_IPV4_RE.test(hostname)
+  ) {
+    return { ok: false, reason: "Wildcard-DNS or IP-embedding host blocked." };
   }
 
   if (!DOMAIN_RE.test(hostname)) {

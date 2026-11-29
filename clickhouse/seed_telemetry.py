@@ -29,6 +29,7 @@ from clickhouse_sink import (  # noqa: E402
     DB_IDENT_RE,
     INSERT_TELEMETRY_SQL,
     is_safe_clickhouse_url,
+    sends_plaintext_credentials,
 )
 
 PLATFORMS: list[tuple[str, dict[str, float]]] = [
@@ -92,6 +93,8 @@ def upload_to_clickhouse(rows: list[dict[str, Any]], batch_size: int = 25000) ->
         raise RuntimeError("CLICKHOUSE_URL must be a valid https:// ClickHouse Cloud or loopback URL.")
     if not DB_IDENT_RE.match(db):
         raise RuntimeError(f"Unsafe CLICKHOUSE_DATABASE identifier: {db!r}")
+    if sends_plaintext_credentials(url, password):
+        raise RuntimeError("Refusing to send CLICKHOUSE_PASSWORD over plaintext http://; use https://.")
 
     # Disable redirects so Basic Auth credentials are never forwarded off-host; pass `database`
     # as an HTTP query param so the INSERT statement remains a static constant (zero SQLi).
