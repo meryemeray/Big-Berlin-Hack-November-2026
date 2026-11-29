@@ -12,7 +12,7 @@ type Bridge = Pick<BridgeClient, 'status' | 'pushDiet' | 'selectModel'>;
  * Keeps the local bridge in step with the saved settings, whether or not the app is
  * unlocked: pushes the filters once the bridge is (back) online and re-applies the chosen
  * model after a bridge restart. The browser extension filters through the bridge, so this
- * keeps your filters applied while NutriGuard is locked ("logged out").
+ * keeps your filters applied while Sift is locked ("logged out").
  */
 export class BridgeKeeper {
   private syncedBridgeUrl: string | null = null;
