@@ -31,7 +31,7 @@ ml/.venv/bin/python ml/experiments/nutriscore-v2/serve_local.py
 
 - **App lock:** a password plus a code texted with Vonage Verify (or a one-time backup code) on every launch, after 15 minutes idle, on sleep and when the window closes. Optional strict mode: loosening filters needs a fresh code even while unlocked. See [App lock](#app-lock).
 - **Content filters:** presets from `shared/policy.ts`, per-category Show / Blur / Remove for the model's taxonomy (`shared/contracts.ts`), Nutri-Score A–E floor (`maxGrade`), _Always show people I follow_, and _Your topics_ (custom blur/remove rules).
-- **Local model:** bridge status, 1-click SHA-256 verified download of our fine-tuned `219 MB` LFM2.5-350M v7 GGUF from GitHub Releases, model switching (re-applied after a bridge restart), cache clearing, and a "Try your filters" box that classifies a post with the saved filters.
+- **Local model:** bridge status, 1-click SHA-256 verified download of our fine-tuned `219 MB` LFM2.5-350M v7 GGUF from GitHub Releases, uninstalling downloaded local models (removes the Ollama model and any cached GGUF/Modelfile, with automatic fallback if active), model switching (re-applied after a bridge restart), cache clearing, and a "Try your filters" box that classifies a post with the saved filters.
 - Settings are saved as `settings.json` (`0600`) in the app's user-data folder and synced live to the local bridge (`PUT /admin/diet`), which immediately updates the browser extension via `configVersion`.
 
 ## Security

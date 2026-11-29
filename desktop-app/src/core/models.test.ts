@@ -4,7 +4,9 @@ import {
   FINE_TUNED_MODEL_ID,
   isFineTunedModel,
   isOlderFineTunedModel,
+  isUninstallableModel,
   MODEL_ID_PATTERN,
+  ollamaModelFor,
   preferredModel,
 } from './models.ts';
 
@@ -111,5 +113,14 @@ describe('the latest fine-tuned model', () => {
     const older = ['heuristic-dev', 'distil-lfm2-350m-v2'];
     expect(preferredModel('distil-lfm2-350m-v2', older)).toBe('distil-lfm2-350m-v2');
     expect(preferredModel(null, older)).toBeNull();
+  });
+
+  it('allowlists only known Ollama-backed models for uninstall', () => {
+    expect(isUninstallableModel(FINE_TUNED_MODEL_ID)).toBe(true);
+    expect(ollamaModelFor(FINE_TUNED_MODEL_ID)).toBe('nutriguard-lfm2-350m-v7');
+    expect(ollamaModelFor('distil-lfm25-12b-v7')).toBe('nutriguard-lfm25-12b-v7');
+    expect(isUninstallableModel('heuristic-dev')).toBe(false);
+    expect(isUninstallableModel('__proto__')).toBe(false);
+    expect(ollamaModelFor('../evil')).toBeNull();
   });
 });

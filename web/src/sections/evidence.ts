@@ -309,7 +309,7 @@ export function createTrustAndFooter(): HTMLElement {
           h(
             'a',
             { href: GITHUB_RELEASES_URL, target: '_blank', rel: 'noopener noreferrer' },
-            'Releases & GGUF',
+            'GitHub Releases',
           ),
           h(
             'a',
