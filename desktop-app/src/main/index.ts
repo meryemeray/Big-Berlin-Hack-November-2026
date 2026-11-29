@@ -23,7 +23,14 @@ import {
   lockDownWebContents,
 } from './security.ts';
 import { SettingsStore } from './settings-store.ts';
-import { createVonageVerifier, loadVonageKeys, redirectVonageTo } from './verifier.ts';
+import {
+  createRelayVerifier,
+  createVonageVerifier,
+  HOSTED_VERIFY_URL,
+  loadVonageKeys,
+  redirectVonageTo,
+  type Verifier,
+} from './verifier.ts';
 
 const isMac = process.platform === 'darwin';
 const devServerUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
@@ -42,8 +49,9 @@ function devOverride(name: string): string | undefined {
 }
 
 /**
- * Vonage keys come from .env.local (see .env.example): next to the app data in the
- * packaged app, the repo root or desktop-app/ in development. Never sent to the renderer.
+ * Optional own Vonage keys come from .env.local (see .env.example): next to the app data
+ * in the packaged app, the repo root or desktop-app/ in development. Never sent to the
+ * renderer.
  */
 function envFiles(): string[] {
   const override = devOverride('NUTRIGUARD_ENV_FILE');
@@ -53,15 +61,28 @@ function envFiles(): string[] {
   return [join(desktopDir, '..', '.env.local'), join(desktopDir, '.env.local')];
 }
 
-function createAppLock(store: SettingsStore): AppLock {
-  // E2E: a fake Vonage on loopback; real Vonage can't be reached from a test run.
+/**
+ * Who texts the codes: your own Vonage keys from .env.local if you set them, otherwise
+ * Sift's hosted relay, so the app lock works out of the box.
+ */
+function createVerifier(): Verifier {
+  const keys = loadVonageKeys(envFiles());
+  // E2E: a fake Vonage on loopback; real Vonage and the relay can't be reached from a test run.
   const fakeVonage = devOverride('NUTRIGUARD_FAKE_VONAGE_URL');
-  const fetchImpl = fakeVonage ? redirectVonageTo(fakeVonage) : fetch;
-  if (!fetchImpl) throw new Error('NUTRIGUARD_FAKE_VONAGE_URL must be a loopback http address.');
+  if (fakeVonage) {
+    const fetchImpl = redirectVonageTo(fakeVonage);
+    if (!fetchImpl) throw new Error('NUTRIGUARD_FAKE_VONAGE_URL must be a loopback http address.');
+    return createVonageVerifier(keys, fetchImpl);
+  }
+  if (keys) return createVonageVerifier(keys);
+  return createRelayVerifier(devOverride('NUTRIGUARD_VERIFY_URL') ?? HOSTED_VERIFY_URL);
+}
+
+function createAppLock(store: SettingsStore): AppLock {
   const idleOverride = Number(devOverride('NUTRIGUARD_IDLE_LOCK_MS'));
   return new AppLock({
     persistence: new LockFileStore(join(app.getPath('userData'), 'lock.json')),
-    verifier: createVonageVerifier(loadVonageKeys(envFiles()), fetchImpl),
+    verifier: createVerifier(),
     strictStore: store,
     // Shared with the local bridge, which enforces strict mode on PUT /admin/diet.
     bridgeLock: new BridgeLockWriter(

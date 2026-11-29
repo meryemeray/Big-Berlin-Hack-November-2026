@@ -47,7 +47,9 @@ There's no account and no server: the lock lives on this computer. Because conte
 3. **Locked = logged out:** "Lock Sift" in the sidebar (or quitting, sleep, idle). Your filters keep working: the app keeps the bridge's filters and model in sync in the background, and the extension filters through the bridge. While locked, the bridge hides your filters, recent posts, and local stats (`GET /admin/diet`, `GET /live-log`, `GET /analytics/stats`), only takes admin changes the app signed, and the extension popup locks its looser switches.
 4. **Strict mode** (App lock page): loosening a filter, switching bridge URLs or to a non-fine-tuned model, turning strict mode off, regenerating backup codes, or removing the lock needs a fresh code, even while unlocked. The browser extension's popup locks its looser switches, and the bridge only takes admin changes the app signed.
 
-Texting codes needs Vonage keys. Copy `.env.example` to `.env.local` in the repo root (or `desktop-app/`) and fill in `VONAGE_API_KEY`, `VONAGE_API_SECRET` and optionally `VONAGE_BRAND_NAME`. The packaged app reads `.env.local` from its app data folder. Keys stay in the main process.
+Texting codes works out of the box: the app sends them through Sift's SMS relay on Vercel (`web/api/verify.ts`, `https://web-jade-theta-17.vercel.app/api/verify`), which holds the team's Vonage keys. The relay only reports whether a code matched. The unlock tokens are still signed on this computer with its own key, and nothing about the lock leaves it.
+
+To text through your own Vonage account instead, copy `.env.example` to `.env.local` in the repo root (or `desktop-app/`) and fill in `VONAGE_API_KEY`, `VONAGE_API_SECRET` and optionally `VONAGE_BRAND_NAME`. The packaged app reads `.env.local` from its app data folder. Keys stay in the main process. In development, `NUTRIGUARD_VERIFY_URL` points the app at another relay (for example `vercel dev` on loopback).
 
 **Security choices**
 
