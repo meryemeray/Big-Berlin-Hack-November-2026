@@ -1,14 +1,8 @@
 # NutriGuard browser extension
 
-Manifest V3 Chrome extension (built with [WXT](https://wxt.dev)) that blurs posts on
-**Instagram (posts + reels)** and **LinkedIn (posts)** and shows a "Content blocked" card
-with a health meter and a reason.
+Manifest V3 Chrome & Firefox extension (built with [WXT](https://wxt.dev)) that scores and shields posts on **Instagram (posts + reels)** and **LinkedIn (posts)** behind a frosted Shadow DOM overlay showing a **Nutri-Score (A–E)** badge, category tags, and reason.
 
-> Current state (demo mode): **every 3rd post or reel** is blocked automatically
-> (`src/core/policy.ts`), and every blocked item shows the **same mocked verdict**
-> (`MOCK_VERDICT` in `src/core/classifier.ts`). Wiring in the local SLM bridge
-> (`http://127.0.0.1:8787/classify`, see `MASTER_PLAN.md`) means swapping the classifier
-> and letting its `action` decide instead of the every-3rd policy.
+> **Live local AI + automatic demo fallback:** When the local NutriGuard bridge (`http://127.0.0.1:8787`) is running, the background service worker classifies every post privately on-device (plus optional Reel speech-to-text on `http://127.0.0.1:8788`), syncing live with your Desktop App filters and 2FA lock / strict mode. When the local bridge is offline, the extension falls back to demo mode (blurring every 3rd post with `MOCK_VERDICT`) so mock-feed tests and previews still work out of the box.
 
 ## Quick start
 
@@ -106,15 +100,17 @@ blocked), so you can also check by hand in DevTools:
 ```text
 src/
 ├── entrypoints/
-│   ├── feed.content/   # content script: wires adapter + guard, answers the popup
-│   └── popup/          # toolbar popup (vanilla TS)
-├── adapters/           # one file per platform: find posts, stable keys, scrape text
-├── guard/              # FeedGuard: counts items, blocks every Nth, keeps overlays alive
-├── overlay/            # Shadow-DOM UI: the blocked card
-├── styles/tokens.css   # shared design tokens (colors, type, radii, shadows)
-└── core/               # pure logic + types (policy, classifier, rules, messages)
-e2e/                    # Playwright tests with mock Instagram / LinkedIn pages
-e2e/live/               # Playwright checks against the real sites (npm run test:live)
+│   ├── background.ts          # MV3 service worker: loopback proxy to :8787 SLM bridge & :8788 STT
+│   ├── feed.content/          # content script: wires adapter + FeedGuard, answers the popup
+│   ├── instagram-tap.content.ts # MAIN-world preload tap reading Instagram GraphQL feed payloads
+│   └── popup/                 # toolbar popup (vanilla TS, respects Desktop App strict/locked state)
+├── adapters/                  # Instagram (feed + Reels + preload parser), LinkedIn & ad detection
+├── guard/                     # FeedGuard: SPA-safe observer, live SLM / demo mode, overlay lifecycle
+├── overlay/                   # Shadow-DOM UI: zero-innerHTML blocked card with Nutri-Score A–E
+├── styles/tokens.css          # shared design tokens (colors, type, radii, shadows)
+└── core/                      # pure logic + types (policy, classifier, rules, strict-mode, messages)
+e2e/                           # Playwright tests with mock Instagram / LinkedIn pages
+e2e/live/                      # Playwright checks against the real sites (npm run test:live)
 ```
 
 ### Adding a platform
@@ -127,10 +123,13 @@ e2e/live/               # Playwright checks against the real sites (npm run test
 
 ## Design notes
 
-- **Minimal permissions.** Only `storage`, for the blur/destroy setting
-  (`src/settings.ts`, `browser.storage.local`). The popup talks to our own content script
-  via `tabs.sendMessage`, which needs no permission. Adding a permission means a one-time
-  reload of the unpacked extension in `chrome://extensions`.
+- **Minimal permissions.** Only `storage` (for Blur/Destroy and Block Ads settings in
+  `browser.storage.local`) plus loopback-only `host_permissions` (`http://127.0.0.1:8787/*`
+  and `http://127.0.0.1:8788/*`) so the background SW can reach the local SLM bridge and
+  optional Reel STT server with zero cloud egress. The popup talks to our own content script
+  via `tabs.sendMessage`, which needs no permission.
+- **Zero-HTML sinks.** ESLint bans `innerHTML`, `outerHTML`, and `insertAdjacentHTML` across
+  `src/**`; all scraped text and model reasons render strictly via Text nodes (`overlay/h.ts`).
 - **Destroy mode.** FeedGuard sets `data-nutriguard-mode` on `<html>` before its first scan
   (so nothing flashes) and the stylesheet hides blocked posts with `display: none` in
   destroy mode. Blocked posts stay in the DOM (paused, counted), so switching back to blur

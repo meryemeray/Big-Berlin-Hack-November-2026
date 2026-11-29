@@ -81,8 +81,8 @@ caption alone.
 ## Try it on your own feed
 
 This runs real videos from your feed through the whole chain (audio → transcript →
-classifier verdict) without the extension, which doesn't call this service yet. Three
-terminals:
+classifier verdict) directly from the command line without loading the extension (useful
+for standalone CLI evaluation). Three terminals:
 
 **1. Speech-to-text** (this folder):
 

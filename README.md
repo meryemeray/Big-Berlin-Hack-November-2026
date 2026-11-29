@@ -11,13 +11,14 @@
 Every food item in Europe carries a **Nutri-Score (A–E)** so people know what they consume before they eat it. Social feeds have the opposite: political ragebait, eating-disorder / body-image triggers, crypto/AI-guru scams, doom manipulation, and dark-pattern urgency hit users before they can react — while sending private feed content to cloud LLMs destroys privacy and fails offline.
 
 **NutriLabel × NutriGuard** closes that loop privately on-device:
-1. **Micro Layer — 100% Local & Offline Chrome Extension (`browser-extension/`):**
+1. **Micro Layer — 100% Local & Offline Extension + Desktop Companion (`browser-extension/`, `desktop-app/`):**
    - Intercepts posts on **Instagram Web** (feed + Reels) and **LinkedIn** via semantic DOM + preload network tapping.
-   - Sends text/metadata strictly to localhost (`http://127.0.0.1:8787/classify`) backed by fine-tuned **Distil Labs** Small Language Models (`Qwen3.5-0.8B` & `LFM2.5-350M`).
-   - Stamps each post with a live **A–E Content Nutri-Score** and applies user-configurable mental-health & Digital Diet controls (`allow`, `warn`, `blur`, `skip` — always preserving *Show post anyway* / *Undo*). **Zero feed text leaves the device.**
-2. **Macro Layer — Platform Claims-vs.-Reality Index (`src/lib/partners/`, `clickhouse/`):**
+   - Sends text/metadata strictly to localhost (`http://127.0.0.1:8787/classify`) backed by fine-tuned **Distil Labs** Small Language Models (`LFM2.5-350M` 219 MB Q4_K_M & `Qwen3.5-0.8B`), plus optional offline RapidOCR and `faster-whisper` Reel speech-to-text (`127.0.0.1:8788`).
+   - Stamps each post with a live **A–E Content Nutri-Score** and applies user-configurable Digital Diet controls (per-category Show/Blur/Remove, Nutri-Score A–E floor, *Always show people I follow*, *Your topics*, always preserving *Show post anyway*). **Zero feed text leaves the device.**
+   - Protects personal filters with an optional **2FA Privacy Lock & Logged-Out Privacy Mode** (password + Vonage Verify SMS / backup codes): because filter settings can reveal sensitive topics like eating-disorder recovery or mental-health triggers, locking the desktop app hides settings and recent logs across both the app and local bridge while keeping feed protection running silently.
+2. **Macro Layer — Platform Claims-vs.-Reality Index (`src/lib/partners/`, `clickhouse/`, `web/`):**
    - Audits what platforms *claim* in ToS & Privacy Policies via a 3-stage **Tavily** pipeline (`map → extract → news`) + **Google DeepMind Gemini** dual-engine (`gemini-decision-1` calibrated rubric + `gemini-4-hydrogen` verbatim citations & multimodal screenshot audit).
-   - Contrasts policy claims against opt-in, strictly anonymous aggregate Nutri-Score rollups in **ClickHouse** (`AggregatingMergeTree` + Materialized Views), protected by **Vonage Verify v2** Strict-Mode 2FA and verified with **Aikido Security**.
+   - Contrasts policy claims against opt-in, strictly anonymous aggregate Nutri-Score rollups in **ClickHouse** (`AggregatingMergeTree` + Materialized Views), verified with **Aikido Security** and showcased in the zero-dependency **Web Portal** (`web/`).
 
 ---
 
@@ -34,24 +35,29 @@ Every food item in Europe carries a **Nutri-Score (A–E)** so people know what 
 │   ├── security.ts                  # SSRF public-domain validator & strict anonymous telemetry privacy gate
 │   ├── schemas/verdict.schema.json  # Canonical JSON Schema shared by Ollama/llama-server, Pydantic & Zod
 │   └── fixtures/                    # Golden Instagram + LinkedIn posts & seeded Macro platform labels
-├── desktop-app/                     # Electron settings app: content filters & local model (macOS, Windows, Linux)
-├── browser-extension/               # Manifest V3 Chrome Extension (WXT + TypeScript + Vitest + Playwright)
-│   ├── src/adapters/                # Live-verified Instagram (feed + Reels) & LinkedIn semantic extractors
-│   ├── src/core/                    # Classifier interface, bridge transport, policy & rules
-│   ├── src/entrypoints/             # MV3 background service worker, content script & popup UI
+├── desktop-app/                     # Electron settings app: filters, 2FA privacy lock & 1-click GGUF download
+├── browser-extension/               # Manifest V3 Chrome/Firefox Extension (WXT + TypeScript + Vitest + Playwright)
+│   ├── src/adapters/                # Live-verified Instagram (feed + Reels + preload tap) & LinkedIn extractors
+│   ├── src/core/                    # Classifier interface, bridge transport, strict-mode & Nutri-Score rules
+│   ├── src/entrypoints/             # MV3 background SW, feed content script, preload tap & popup UI
 │   ├── src/guard/                   # FeedGuard (SPA-safe MutationObserver, display:contents blur, media pause)
 │   └── src/overlay/                 # Shadow-DOM blocked card (100% DOM nodes, zero innerHTML)
+├── web/                             # Static landing page, Digital Diet playground, benchmarks & download portal
 ├── ml/
-│   ├── distil-content-guard/        # Distil Labs Qwen3.5-0.8B SLM pipeline & local bridge
+│   ├── desktop_lock.py              # Shared HMAC-SHA256 desktop lock verifier across all local Python bridges
+│   ├── distil-content-guard/        # Distil Labs Qwen3.5-0.8B & Apple Silicon MPS local bridges
 │   ├── speech-to-text/              # Offline faster-whisper Reel/video-ad STT service (127.0.0.1:8788)
 │   └── experiments/                 # Parallel post-training variants evaluated on the frozen 168-row suite
-│       ├── nutriscore-v2/           # LFM2.5-350M (229 MB Q4_K_M), 378-row zero-leakage dataset, OCR trial & benchmark
+│       ├── nutriscore-v2/           # LFM2.5-350M (219 MB v2 / 229 MB v1), 378→508-row dataset, RapidOCR & bridge
 │       ├── lfm2_12b_user_diet/      # Policy-conditioned counterfactual natural-language User-Diet experiment
 │       └── qwen3_06b_multisurface/  # Multi-surface (social + checkout dark patterns + unfair ToS) experiment
 ├── src/lib/partners/                # Typed partner REST clients (Tavily, Gemini, ClickHouse, Vonage, orchestrator)
 ├── clickhouse/                      # 3-layer OLAP schema (MergeTree + AggregatingMergeTree MVs + AI traces) & seeder
-├── demo-offline/                    # Same-origin offline IG + LinkedIn demo feed (Wi-Fi OFF proof)
-└── scripts/                         # Automated verification, partner tests & Aikido pre-flight security gate
+├── demo-offline/                    # Same-origin offline IG + LinkedIn 3-Tab Judge Cockpit (Wi-Fi OFF proof)
+├── scripts/                         # Model pullers, automated tests & cross-platform Aikido security gates
+├── JUDGES_DEMO_GUIDE.md             # 3-minute live demo script & 6-partner judging rubric map
+├── SECURITY.md                      # Threat model, 2FA privacy lock, scanner hygiene & reviewed findings
+└── vercel.json                      # Vercel root deployment config with strict CSP & HSTS headers
 ```
 
 ---
@@ -85,7 +91,7 @@ Distil Labs runs are scoped per user account and always train fresh from the bas
 2. **One person trains the official release on Distil Labs:**
    - After dataset PRs merge to `main`, one designated trainer runs the Distil Labs pipeline (`distil dataset create` → `expand-synthetic` → `slm create-from-dataset` → `slm download`), exports the merged `Q4_K_M` GGUF, and benchmarks it with `benchmark.py` to confirm it beats the previous release.
 3. **One weight distribution channel (GitHub Releases + `scripts/pull-model.sh`):**
-   - The trainer publishes the winning checkpoint (`Modelfile`, `*-q4_k_m.gguf`, and `*-lora.tar`) to a versioned GitHub Release and updates `MODEL_RELEASE_TAG` in `scripts/pull-model.sh`:
+   - The trainer publishes the winning checkpoint (`Modelfile`, `*-q4_k_m.gguf`, and `*-lora.tar`) to a versioned GitHub Release and updates `NUTRIGUARD_MODEL_TAG` (and asset defaults) in `scripts/pull-model.sh`, `scripts/pull-model.ps1`, and `desktop-app/src/main/model-downloader.ts`:
      ```bash
      gh release create v0.2-lfm25-350m \
        --repo meryemeray/Big-Berlin-Hack-November-2026 \
@@ -95,7 +101,7 @@ Distil Labs runs are scoped per user account and always train fresh from the bas
      ```bash
      ./scripts/pull-model.sh
      ```
-     This downloads the pinned release (`v0.1-lfm25-350m`), extracts the LoRA adapter into gitignored `ml/experiments/nutriscore-v2/slm-artifact/` (for PyTorch / Apple Metal), and registers `nutriguard-lfm2-350m-v1` in local Ollama if installed.
+     This downloads the pinned release (`v0.2-lfm25-350m`, `219 MB` Q4_K_M), extracts the LoRA adapter into gitignored `ml/experiments/nutriscore-v2/slm-artifact/` (for PyTorch / Apple Metal), and registers `nutriguard-lfm2-350m-v2` in local Ollama if installed.
 
 ---
 
@@ -108,7 +114,7 @@ Distil Labs runs are scoped per user account and always train fresh from the bas
 | **Tavily** | Visible 3-stage forensic pipeline: `map()` legal URLs → batched `extract()` Markdown → `search(topic:"news")` regulatory incidents | `src/lib/partners/tavily.ts` |
 | **ClickHouse** | 3-layer OLAP (`MergeTree` snapshots + `raw → MV → AggregatingMergeTree` hourly rollups + `ai_benchmark_traces`) with parameterized HTTP bindings | `clickhouse/schema.sql`, `src/lib/partners/clickhouse.ts` |
 | **Vonage** | Verify v2 SMS 2FA flow + server-signed HMAC-SHA256 unlock tokens for Strict Mental-Health Mode & Maker Claims | `src/lib/partners/vonage.ts` |
-| **Aikido Security** | Continuous SAST, SCA, secret scanning & automated local pre-flight gate (`0` `.innerHTML`, strict CORS, SSRF guard, parameterized SQL) | `shared/security.ts`, `scripts/security-gate.ps1` |
+| **Aikido Security** | Continuous SAST, SCA, secret scanning & automated local pre-flight gates (`0` `.innerHTML`, strict CORS, SSRF guard, parameterized SQL) | `shared/security.ts`, `scripts/security-gate.mjs`, `scripts/security-gate.ps1` |
 
 ---
 
@@ -133,11 +139,19 @@ npm run dev       # builds browser-extension/dist/chrome-mv3-dev for Chrome Load
 cd desktop-app
 npm install
 npm run check     # typecheck + lint + Vitest + Playwright Electron E2E
-npm run dev       # content filters & local model settings
+npm run dev       # content filters, 2FA privacy lock & local model settings
+```
+
+### 2c. Run the Landing Page & Download Portal (`web/`)
+```bash
+cd web
+npm install
+npm run check     # TypeScript check + Vitest unit tests + Vite production build
+npm run dev       # http://127.0.0.1:5173
 ```
 
 ### 3. Pull the Fine-Tuned Model & Run the Canonical Local Bridge (`127.0.0.1:8787`)
-Pull our published post-trained **Distil Labs `LFM2.5-350M` (229 MB Q4_K_M)** directly into Ollama (or use the 1-click download button inside `desktop-app/`):
+Pull our published post-trained **Distil Labs `LFM2.5-350M` v2 (`219 MB` Q4_K_M)** directly into Ollama (or use the 1-click download button inside `desktop-app/`):
 ```bash
 # macOS / Linux
 bash scripts/pull-model.sh
@@ -147,16 +161,16 @@ powershell -ExecutionPolicy Bypass -File scripts/pull-model.ps1
 Then launch the single canonical bridge (serves Extension + Desktop App + RapidOCR + optional Reel STT `:8788` + offline demo feed):
 ```bash
 pip install -r ml/experiments/nutriscore-v2/requirements.txt
-NUTRIGUARD_MODEL=distil-lfm2-350m-v1 python ml/experiments/nutriscore-v2/serve_local.py
+NUTRIGUARD_MODEL=distil-lfm2-350m-v2 python ml/experiments/nutriscore-v2/serve_local.py
 # Optional offline Reel speech-to-text service (127.0.0.1:8788):
 # python ml/speech-to-text/serve.py
 # Same-origin offline demo feed (works with Wi-Fi physically OFF):
 # http://127.0.0.1:8787/demo-feed
-# Live in-memory inspection of recent browser classifications (hidden while the
-# desktop app's lock is locked):
+# Live in-memory inspection & local stats (hidden with 423 Locked while
+# the desktop app's 2FA privacy lock is locked):
 # http://127.0.0.1:8787/live-log
-# Live local session stats + ClickHouse AggregatingMergeTree platform rollups:
 # http://127.0.0.1:8787/analytics/stats
+# Public ClickHouse AggregatingMergeTree platform rollups:
 # http://127.0.0.1:8787/analytics/platforms
 ```
 
@@ -168,25 +182,33 @@ python clickhouse/bootstrap_clickhouse.py                    # apply schema.sql,
 ```
 
 ### 4. Run All Automated Checks & Aikido Security Gate
+```bash
+# Cross-platform security gate (macOS / Linux / Windows) + Node suites
+node scripts/security-gate.mjs
+node --test scripts/test-shared.mjs scripts/test-partners.mjs scripts/test-demo.mjs
+python -m unittest discover -s ml/experiments/nutriscore-v2/tests -v
+```
 ```powershell
+# Windows all-in-one runner
 powershell -ExecutionPolicy Bypass -File scripts/verify-all.ps1
 ```
 Verifies:
-1. Strict zero-leakage dataset audit (`0` schema errors, `0` shared authors, `0` golden 5-gram collisions, max TF-IDF cosine `< 0.65`)
-2. Python ML, Local Policy Engine, dual-shape bridge & strict CORS tests
+1. Strict zero-leakage dataset audit (`0` schema errors, `0` shared authors, `0` golden 5-gram collisions, max TF-IDF cosine `< 0.65`; evolved from `378` v1 rows to `508` v4 rows)
+2. Python ML, Local Policy Engine, dual-shape bridge, 2FA lock enforcement & strict CORS/Host tests
 3. Node shared contract, 17-vector SSRF blocklist & strict anonymous telemetry privacy tests
-4. Node WP 3 partner client tests (Tavily, Gemini Dual-Engine, ClickHouse, Vonage 2FA, Orchestrator)
+4. Node partner client tests (Tavily, Gemini Dual-Engine, ClickHouse, Vonage 2FA, Orchestrator) & offline demo suite
 5. Frozen 168-row benchmark export (`shared/artifacts/benchmark.json`)
-6. Repo-wide Aikido pre-flight static security gate (`0` SAST antipatterns, `0` leaked secrets, `0` tracked weights/envs)
+6. Repo-wide Aikido pre-flight static security gate (`0` SAST antipatterns, `0` leaked secrets, `0` tracked weights/envs, `0` broken doc links)
 
 ---
 
 ## Consumer Deployment Path (PC & Phone — 100% Offline)
-Training a **350M-parameter model (`LFM2.5-350M`, 229 MB Q4_K_M)** unlocks zero-cloud consumer packaging across every device:
-- **PC (1-Click Browser Extension):** Runs quantized `LFM2.5-350M` inside an MV3 Offscreen Document via WebGPU / ONNX Runtime Web (cached once in `IndexedDB`), with zero external installer.
-- **PC (Desktop Companion — Built in `desktop-app/`):** Signed Electron `.exe`/`.dmg`/`.AppImage` bundling `llama-server` + `LFM2.5-350M` + RapidOCR/Whisper ONNX over Chrome Native Messaging for multi-browser & strict-mode control.
-- **Android:** Native app bundling the ~229 MB model via ExecuTorch / `llama.cpp` JNI (NPU-accelerated) + `AccessibilityService` + `SYSTEM_ALERT_WINDOW` to blur/remove flagged posts inside native Instagram, TikTok, and LinkedIn apps without root.
-- **iOS:** Companion app + Safari Web Extension running `LFM2.5-350M` on Apple Neural Engine (CoreML / MLX via App Group) paired with `FamilyControls` / `ManagedSettings` for strict mental-health mode.
+Training a **350M-parameter model (`LFM2.5-350M`, `219 MB` v2 / `229 MB` v1 Q4_K_M)** unlocks zero-cloud consumer packaging across every device:
+- **Shipped Today (`desktop-app/` + `browser-extension/` + `web/`):** Cross-platform Electron companion app (macOS/Windows/Linux, 2FA privacy lock, 1-click `219 MB` GGUF downloader) paired over `127.0.0.1:8787` with the Manifest V3 Chrome/Firefox extension and the canonical local Python/Ollama bridge (`serve_local.py`).
+- **Roadmap — 1-Click WebGPU Browser Extension:** Run quantized `LFM2.5-350M` directly inside an MV3 Offscreen Document via WebGPU / ONNX Runtime Web (cached once in `IndexedDB`), eliminating the local bridge install.
+- **Roadmap — Signed All-in-One Desktop Installer:** Code-signed Electron `.exe`/`.dmg`/`.AppImage` bundling `llama-server` + RapidOCR/Whisper ONNX directly over Chrome Native Messaging.
+- **Roadmap — Android:** Native app bundling the ~219 MB model via ExecuTorch / `llama.cpp` JNI (NPU-accelerated) + `AccessibilityService` + `SYSTEM_ALERT_WINDOW` to blur/remove flagged posts inside native Instagram, TikTok, and LinkedIn apps without root.
+- **Roadmap — iOS:** Companion app + Safari Web Extension running `LFM2.5-350M` on Apple Neural Engine (CoreML / MLX via App Group) paired with `FamilyControls` / `ManagedSettings` for strict mental-health mode.
 
 ---
 

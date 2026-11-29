@@ -1,10 +1,13 @@
 # Dependencies
 node_modules/
 browser-extension/node_modules/
-extension/node_modules/
+desktop-app/node_modules/
+web/node_modules/
 .venv/
 ml/.venv/
 ml/distil-content-guard/.venv/
+ml/speech-to-text/.venv/
+ml/experiments/*/.venv/
 __pycache__/
 *.py[cod]
 *$py.class
@@ -16,7 +19,9 @@ out/
 dist/
 browser-extension/dist/
 browser-extension/.auth/
-extension/dist/
+desktop-app/out/
+desktop-app/release/
+web/dist/
 coverage/
 playwright-report/
 test-results/
